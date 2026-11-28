@@ -39,7 +39,7 @@ export const OBRA_F = [
     await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), P = await import('./js/piles.js?v=1'); await A.canvia(db => P.afegeix(id, 'Ningú', 'A la Platja', null)(db)); }, p.id);
     await esperaDesat(); await reobre(pagina);
     await pagina.click('[data-sub="pref"]'); await pagina.click('[data-asub="esc"]').catch(() => {});
-    await pagina.click(`#piles [data-pila="${p.id}"]`); await pagina.click(`#piles [data-treupila="${p.id}"]`);
+    await pagina.click(`#piles [data-pila="${p.id}"]`); await pagina.click(`#piles [data-fitxapila="${p.id}"]`); await pagina.click(`#full [data-treupila="${p.id}"]`);   // retocs (ACT-896 b): des de la fitxa de la Pila
     await pagina.waitForSelector('#full [data-treupilasi]'); await pagina.click('#full [data-treupilasi]'); await esperaDesat();
     igual((await llegeix(pagina, `SELECT COUNT(*) AS n FROM pila WHERE id = ${p.id}`))[0].n, 0, 'la Pila treta');
     igual((await llegeix(pagina, `SELECT COUNT(*) AS n FROM pila_entrada WHERE pila_id = ${p.id}`))[0].n, 0, 'les entrades de la Pila treta');

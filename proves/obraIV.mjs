@@ -43,20 +43,14 @@ export const OBRA_IV = [
     igual(consulta("SELECT COUNT(*) AS n FROM llista_canco WHERE llista_id = (SELECT id FROM llista WHERE nom = 'AA Händel')")[0].n, 5, 'cançons a AA Händel (la d\'abans i les quatre noves)');
     igual(consulta("SELECT COUNT(*) AS n FROM scrobble WHERE recording_msid LIKE 'msid-banc-iv%' AND llista_id = (SELECT id FROM llista WHERE nom = 'AA Händel')")[0].n, 4, 'Scrobble.llista_id de les quatre');
   } },
-  { nom: 'agrupacions (ACT-849 b): dues subpantalles, «Discos Agrupats» i «Llistes de Reproducció», com L\'Aparador; la darrera triada es recorda', sintetic: true, async fes({ pagina }) {
-    await pagina.evaluate(() => { try { localStorage.removeItem('tria-agrupacions-sub'); } catch {} });
-    await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.click('[data-psub="agr"]'); await pagina.waitForTimeout(300);
-    igual(JSON.stringify(await pagina.locator('#agrupacions .ag-tabs [data-agsub]').allInnerTexts()), JSON.stringify(['Discos Agrupats', 'Llistes de Reproducció']), 'les dues pastilles d\'Agrupacions');
-    cal(await pagina.locator('#ag-disc.activa').count() === 1 && await pagina.locator('#ag-ll.activa').count() === 0, 'per defecte, Discos Agrupats');
-    cal((await pagina.locator('#ag-disc').innerText()).includes('Careful Now'), 'el grup Careful Now a Discos Agrupats');
-    igual(await pagina.locator('#ag-disc [data-llista]').count(), 0, 'cap llista a Discos Agrupats');
-    await pagina.click('[data-agsub="ll"]'); await pagina.waitForTimeout(200);
-    cal(await pagina.locator('#ag-ll.activa').count() === 1 && await pagina.locator('#ag-disc.activa').count() === 0, 'Llistes de Reproducció, activa');
-    cal(await pagina.locator('#ag-ll [data-llista]', { hasText: 'AA Händel' }).isVisible(), 'la llista AA Händel es veu a Llistes de Reproducció');
-    igual(await pagina.locator('#ag-ll [data-grup]').count(), 0, 'cap grup a Llistes de Reproducció');
-    await reobre(pagina); await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.click('[data-psub="agr"]'); await pagina.waitForTimeout(300);
-    igual(await pagina.locator('#ag-ll.activa').count(), 1, 'en tornar a obrir, la darrera subpantalla triada (Llistes de Reproducció)');
-    await pagina.click('[data-agsub="disc"]'); await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
+  { nom: 'agrupacions (ACT-849 b, canviada pels retocs, ACT-895 d): els grups a Agrupacions i les llistes a la seva secció, Llistes de reproducció', sintetic: true, async fes({ pagina }) {
+    await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.evaluate(() => document.querySelector('[data-psub="agr"]').click()); await pagina.waitForTimeout(300);
+    cal((await pagina.locator('#agrupacions').innerText()).includes('Careful Now'), 'el grup Careful Now a Agrupacions');
+    igual(await pagina.locator('#agrupacions [data-llista]').count(), 0, 'cap llista a Agrupacions');
+    await pagina.evaluate(() => document.querySelector('[data-psub="llis"]').click()); await pagina.waitForTimeout(200);
+    cal(await pagina.locator('#llistes [data-llista]', { hasText: 'AA Händel' }).isVisible(), 'la llista AA Händel es veu a Llistes de reproducció');
+    igual(await pagina.locator('#llistes [data-grup]').count(), 0, 'cap grup a Llistes de reproducció');
+    await pagina.evaluate(() => document.querySelector('[data-psub="agr"]').click()); await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
   } },
   { nom: 'segells (ACT-849 d): s\'ordenen com els Artistes Preferents — A-Z, Z-A, Inclusió (segell_preferent.id), Darrera escolta (Escolta.data_hora per Edició.segell) — i «Ordena la llista» desa segell_preferent.ordre', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await alsSegells(pagina);

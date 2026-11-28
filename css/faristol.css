@@ -952,3 +952,50 @@ body.sense-copia .ini-cabina .alerta{display:block}
 .bt-rodo.afinar, .bt-rodo.afinar.marcat{margin:0; width:66px; padding:0; border:0; border-radius:0; background:none; color:var(--os-2)}
 .bt-rodo.afinar small, .bt-rodo.afinar.marcat small{font-weight:400; font-size:11px; color:var(--os-2)}
 .bt-rodo.afinar.marcat small{color:var(--taronja,#FF6B3D)}
+
+/* ---------- retocs del 28-11 (ACT-894 a ACT-896) ---------- */
+/* Pantalles fixes: res es desplaça més enllà del que té dins (el peu de 78 px era de la barra de baix, que ja no hi és); la
+   secció ocupa tota l'alçada, perquè el dit llisqui també on no hi ha res. El tirar avall del navegador no es toca. */
+#telefon{min-height:100vh; min-height:100dvh}
+main{padding:0 0 calc(18px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column}
+.superficie.activa{flex:1}
+/* La capçalera: Tornar · La Meva Discoteca (!) · safata, repartit a tot l'ample; el títol és Inici. */
+header.barra{gap:10px}
+#btInici.marca{appearance:none; background:none; border:0; padding:4px 0; margin:0; cursor:pointer; text-align:left; white-space:nowrap; width:auto; height:auto;
+  border-radius:0; display:inline-flex; align-items:center; gap:7px; flex:1; min-width:0}
+#btInici.marca[hidden]{display:none}
+#btInici.marca[aria-pressed="true"]{background:none; color:inherit}
+#btInici.marca .alerta{position:static; flex:none; width:20px; height:20px; line-height:20px; font-size:12px}
+.tornar-cap:not([hidden]) + .marca{display:inline-flex}
+.tornar-cap{padding:0 11px 0 7px}
+/* Inici: rodones com un vinil; Afinació i Cabina, a sota, una al costat de l'altra. */
+.ini-tile{border-radius:50%; box-shadow:0 10px 20px rgba(0,0,0,.55)}
+.ini-peu{display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:20px 0 0}
+.ini-peu .ini-baix{flex-direction:row; align-items:center; gap:10px; text-align:left; background:var(--fons-2); border:1px solid var(--vora);
+  border-radius:40px; padding:7px 12px 7px 7px; position:relative; width:100%}
+.ini-peu .ini-baix .ini-tile{width:56px; flex:none; border-radius:50%}
+.ini-peu .ini-cab-txt b{font-size:22px}
+.ini-peu .ini-cab-txt small{display:block; font-size:11.5px; line-height:1.2}
+.ini-peu .ini-cabina .alerta{position:absolute; top:-6px; right:-4px}
+.ini-peu #btAfinacio .punt{top:2px; right:2px}
+/* Afinació: el seu títol, sense les pestanyes de la Prestatgeria. */
+#s-prestatgeria .h-afi{display:none}
+#s-prestatgeria.es-afi .h-prest{display:none}
+#s-prestatgeria.es-afi .h-afi{display:inline}
+#s-prestatgeria.es-afi .subpestanyes{display:none}
+/* La fitxa del disc: una fila per dada, a tot l'ample, fàcil de tocar. */
+.fitxa-dades{display:flex; flex-direction:column; gap:7px; margin:14px 0 6px}
+.fd-fila{appearance:none; display:flex; align-items:center; gap:12px; width:100%; min-height:48px; padding:6px 8px 6px 16px; border-radius:24px;
+  background:var(--fons-2); border:1px solid var(--vora); color:var(--os); text-align:left; cursor:pointer; font:inherit}
+.fd-et{width:62px; flex:none; font-size:12.5px; color:var(--os-3)}
+.fd-val{flex:1; min-width:0; overflow-wrap:anywhere; font-size:14.5px}
+.fd-val.min{font-family:var(--titol); font-weight:800; font-size:19px; color:var(--accent)}
+.fd-val.falta{color:var(--taronja,#FF6B3D)}
+.fd-ed{flex:none; width:36px; height:36px; border-radius:18px; display:grid; place-items:center; color:var(--os-2); background:rgba(255,255,255,.05)}
+/* Piles: el nom obre la fitxa de la Pila. */
+.pila-nom{appearance:none; display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; padding:12px 2px 8px; color:var(--os); cursor:pointer; text-align:left}
+.pila-nom b{font-family:var(--titol); font-weight:800; font-stretch:80%; font-size:22px; flex:1}
+.pila-nom .fp-ic{width:30px; height:30px; border-radius:15px; display:grid; place-items:center}
+.pila-nom .fp-ic svg{width:18px; height:18px}
+.pila-nom .fl{font-size:22px; color:var(--os-3)}
+body[data-estil="ricard"] .afegeix.sota-pila{margin:4px 0 12px}

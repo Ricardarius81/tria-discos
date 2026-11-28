@@ -14,8 +14,8 @@ export const OBRA_VI = [
     await pagina.click('#btInici'); await pagina.waitForSelector('#s-inici.activa');
     igual(JSON.stringify(await pagina.locator('#s-inici .ini-col h2').allInnerTexts()), JSON.stringify(['Prestatgeria', 'Faristol', 'Gramola']), 'els títols de columna');
     igual(JSON.stringify((await pagina.locator('#s-inici .ini-sec .ini-nom').allInnerTexts()).map(s => s.trim())),
-      JSON.stringify(['Tots els discos', 'Agrupacions', 'L\'Afinació', 'Discos en rotació', 'L\'Aparador', 'Historial', 'aviat']), 'les seccions, en ordre');
-    igual(await pagina.locator('#s-inici .ini-sec .ini-tile svg').count(), 7, 'una il·lustració per secció');
+      JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'Discos en rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions, en ordre (retocs, ACT-895)');
+    igual(await pagina.locator('#s-inici .ini-sec .ini-tile svg').count(), 9, 'una il·lustració per secció, Afinació i Cabina incloses (retocs, ACT-895)');
     cal(await visible(pagina, '#s-inici #btAjustos'), 'La Cabina no és al menú');
     const f = await pagina.evaluate(() => [getComputedStyle(document.querySelector('#s-inici .ini-nom')).fontFamily, getComputedStyle(document.querySelector('#s-inici .ini-col h2')).fontFamily]);
     cal(f.every(x => /Archivo/.test(x)), 'els títols i les seccions, en la lletra del títol (Archivo): ' + f.join(' | '));
@@ -23,7 +23,7 @@ export const OBRA_VI = [
   { nom: 'il·lustracions (ACT-887 c, ACT-888): vuit, totes diferents, cadascuna amb el seu fons; cap bitllet de fora', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => { const I = await import('./js/icones-inici.js?v=1');
       const v = Object.values(I.ICONES); return { n: v.length, unics: new Set(v).size, fons: new Set(v.map(s => (s.match(/<stop offset="0" stop-color="([^"]+)"/) || [])[1])).size, fora: v.some(s => /https?:/.test(s.replace('http://www.w3.org', ''))) }; });
-    igual(r.n, 8, 'il·lustracions'); igual(r.unics, 8, 'il·lustracions diferents'); igual(r.fons, 8, 'colors de fons diferents');
+    igual(r.n, 9, 'il·lustracions'); igual(r.unics, 9, 'il·lustracions diferents'); igual(r.fons, 9, 'colors de galeta diferents');   // retocs (ACT-895): 9, amb Llistes
     cal(!r.fora, 'una il·lustració carrega alguna cosa de fora');
   } },
   { nom: 'Tornar (ACT-883 b, c): una secció del menú porta Tornar, que torna al menú i després a on era; l\'«enrere» del mòbil fa el mateix; a l\'inici no n\'hi ha', sintetic: true, async fes({ pagina }) {
@@ -49,7 +49,7 @@ export const OBRA_VI = [
     await pagina.evaluate(() => document.body.classList.add('sense-copia'));
     cal(await visible(pagina, '#btInici .alerta'), 'l\'exclamació no surt sobre Inici');
     await pagina.click('#btInici'); await pagina.waitForTimeout(150);
-    cal(await visible(pagina, '#s-inici .ini-cabina .alerta'), 'l\'exclamació no surt al costat de La Cabina');
+    cal(await visible(pagina, '#s-inici .ini-cabina .alerta'), 'l\'exclamació no surt al costat de Cabina');
     await pagina.evaluate(() => document.body.classList.remove('sense-copia'));
     cal(await pagina.locator('#s-inici #btAfinacio #afiPunt').count() === 1, 'el punt de L\'Afinació no és a la seva il·lustració');
     await pagina.click('#s-inici #btAfinacio'); await pagina.waitForTimeout(200);

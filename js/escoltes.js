@@ -308,7 +308,7 @@ export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LL
 // canviï una regla de recalcula, i també quan una migració canviï alguna cosa que recalcula llegeix (la migració el puja
 // ella mateixa, al mateix canvi). El banc ho vigila: migra una foto de l'arxiu sintètic feta amb l'estructura anterior,
 // ho torna a calcular tot i, si surt diferent i CALCUL no ha pujat, falla.
-export const CALCUL = 7;   // 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
+export const CALCUL = 8;   // 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
                            // 4: ACT-730, l'última pista comptada de fiat es pot reprendre 7 dies · 5: ACT-777, l'acte del nom de la pista
 const MARCA = 'calcul-escoltes';
 const marcaDelCodi = () => String(CALCUL);
@@ -454,9 +454,18 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
     let u = oberta.get(ku);
     const completa = u && s.t - u.t0 >= FINESTRA_ESCOLTA && s.t - u.tn <= FINESTRA_COMPLETAR
       && cobertura(u) < ENTERA - 1e-9 && (!compta(u) || clauDe(u, s) < 0);   // ACT-701, ACT-719
+    // TORNAR A COMENÇAR (ACT-898, 28-11, Ricard: «ok metela», cas In Moll del 27-11): després de més de 30 minuts de silenci
+    // (SILENCI_TARGETA, des del final de l'última pista de la unió), una pista que ja va sonar en una escolta a mitges obre
+    // una escolta nova: és tornar a posar el disc, no acabar el d'abans. «Repetir una pista» feia dues feines: repetir-la
+    // dins la mateixa escolta (ACT-695, segueix igual) i tornar a començar el disc un altre rato. Les dues excepcions d'abans
+    // es queden: acabar un altre dia el que faltava sense repetir cap pista (ACT-701) i reprendre l'última pista de fiat
+    // (ACT-730, es mira abans). Camps: Scrobble.listened_at, Scrobble.duration_ms, mateixaPista, Escolta.unio.
+    // Dany dit i acceptat: parar més de mitja hora, tornar a començar des del principi i deixar-lo abans de la meitat: cap
+    // dels dos trossos compta.
+    const reinicia = !!u && !!u.ultima && s.t - (u.ultima.t + (u.ultima.duration_ms || 0)) > SILENCI_TARGETA && clauDe(u, s) >= 0;
     if (retoma(u, s)) { if (s.t - u.t0 >= FINESTRA_ESCOLTA) { u.t0 = s.t; u.represa++; } }   // ACT-730
-    else if (completa) { u.t0 = s.t; u.represa++; }
-    else if (!u || s.t - u.t0 >= FINESTRA_ESCOLTA || (clauDe(u, s) >= 0 && cobertura(u) >= ENTERA - 1e-9)) {
+    else if (completa && !reinicia) { u.t0 = s.t; u.represa++; }
+    else if (!u || reinicia || s.t - u.t0 >= FINESTRA_ESCOLTA || (clauDe(u, s) >= 0 && cobertura(u) >= ENTERA - 1e-9)) {
       // ACT-815: l'escolta que compta d'abans, si aquesta comença dins de les 15 hores següents a la seva última pista
       const prev = u && compta(u) && s.t - u.tn <= FINESTRA_ESCOLTA ? u : null;
       u = { ed, part, t0: s.t, tn: s.t, represa: 0, inicis: [], arriba: null, durada: durDe(ed, part), trossos: new Map(), millor: new Map(), pistes: [], id: null, prev };

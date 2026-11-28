@@ -37,6 +37,7 @@ import * as EM from './escoltama.js?v=1';
 import * as ANYS from './anys.js?v=1';
 import * as PG from './progres.js?v=1';
 import * as O4 from './obra4.js?v=1';
+import * as RT from './retocs.js?v=1';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -160,7 +161,7 @@ async function fes(fn, text, { desfes = true, abans = null, auto = false, proper
   const rotAbans = auto || !proper ? null : PR.enRotacio(A.estat.db);   // ACT-812 (1.1): què entra en rotació amb aquest canvi
   // Les Piles (ACT-707, ACT-744): dins de cada canvi, les entrades que una escolta nova ha tret de la seva Pila.
   const p = A.canvia(d => { res = fn(d); P.sortides(d); }, { auto });
-  if (!auto) puntBrut = true;   // ACT-796: un canvi seu (no una lectura automàtica) pot moure L'Afinació
+  if (!auto) puntBrut = true;   // ACT-796: un canvi seu (no una lectura automàtica) pot moure Afinació
   pinta();
   if (rotAbans) { const nous = [...PR.enRotacio(A.estat.db)].filter(id => !rotAbans.has(id)), dub = nous.length ? PR.dubtesProper(A.estat.db, nous) : [];
                   if (dub.length) { estat.dubteProper = dub[0]; setTimeout(obreDubteProper, 350); } }
@@ -516,7 +517,7 @@ const MIN_MS = 60e3;
 const minutsDe = ms => Math.round(ms / MIN_MS);
 function pintaPrestatgeria() {
   if (!A.estat.db) return;
-  if (estat.psub === 'agr') pintaAgrupacions(); else if (estat.psub === 'afi') pintaAfinacio(); else pintaArxiu();
+  if (estat.psub === 'agr') pintaAgrupacions(); else if (estat.psub === 'llis') pintaLlistes(); else if (estat.psub === 'afi') pintaAfinacio(); else pintaArxiu();
 }
 // Obra 6 (ACT-774): Tots els discos és una pantalla de rajoles (rajoles.js), amb el cercador a dalt. «Tots» obre la llista
 // d'abans; cercar sense rajola triada busca a tot l'arxiu. estat.rajola: la rajola oberta (null, les rajoles).
@@ -583,10 +584,14 @@ function fullNovaPila(repinta = false) {
 function pintaPiles() {
   const caixa = $('#piles'); if (!caixa) return;
   const ps = P.piles(db()), p = darreraPila(ps);
-  if (!p) { caixa.innerHTML = ''; return; }
-  const ents = P.entrades(db(), p.id), ja = P.jaEscoltats(db(), p.id);
-  caixa.innerHTML = `<div class="apar-tabs pila-tabs" role="tablist">${ps.map(x => `<button role="tab" data-pila="${x.id}" aria-selected="${x.id === p.id}">${esc(x.nom)}</button>`).join('')}</div>
-    <div class="pila-gestio"><button class="afegeix" data-afegeixpila="${p.id}">＋ Afegeix</button><button class="mes" data-novapila="1">＋ Pila</button><button class="mes discret" data-treupila="${p.id}">Treu la Pila</button></div>
+  // Retocs (ACT-896 b, «metela»): «＋ Nova pila» a dalt, a tot l'ample; el nom de la Pila obre la seva fitxa (canviar-li el nom,
+  // treure-la), com «cada nom és una porta»; i «＋ Afegeix a X», a tot l'ample, sobre la llista.
+  const nova = '<button class="afegeix" data-novapila="1">＋ Nova pila</button>';
+  if (!p) { caixa.innerHTML = nova; return; }
+  const ents = P.entrades(db(), p.id), ja = P.jaEscoltats(db(), p.id), c = P.colorsPiles(db()).get(p.id) || '#5d6e84';
+  caixa.innerHTML = `${nova}<div class="apar-tabs pila-tabs" role="tablist">${ps.map(x => `<button role="tab" data-pila="${x.id}" aria-selected="${x.id === p.id}">${esc(x.nom)}</button>`).join('')}</div>
+    <button class="pila-nom" data-fitxapila="${p.id}" aria-label="La fitxa de la Pila ${esc(p.nom)}"><span class="fp-ic" style="background:${c};color:${P.tintaSobre(c)}">${P.figura(p.nom)}</span><b>${esc(p.nom)}</b><span class="fl">›</span></button>
+    <button class="afegeix sota-pila" data-afegeixpila="${p.id}">＋ Afegeix a ${esc(p.nom)}</button>
     <div class="llista-grup pila-llista">${ents.map(filaPila).join('') || '<p class="subtitol" style="margin:14px 0 0">La Pila és buida.</p>'}</div>
     ${ja.length ? `<button class="ar-fila pila-ja" data-jaescoltats="${p.id}"><span class="htxt"><span class="htit">Ja escoltats</span></span><span class="m">${ja.length}</span></button>` : ''}`;
   I.omple(caixa);   // ACT-814 (4.2): les portades de les entrades
@@ -625,6 +630,14 @@ function fullEntradaText(x) {
   obreFull(`<h3>${esc(x.titol)}</h3><p>${esc(x.artista)}</p>
     <div class="barra-accions" style="position:static;padding:0 0 10px">${canals.map(k => `<a class="bt" ${aAttrs(enllac(k, { art: x.artista, tit: x.titol }))}>${esc(CANALS[k].nom)}</a>`).join('')}</div>
     <div class="barra-accions" style="position:static;padding:0 0 10px"><button class="bt" data-treuentrada="${x.id}">Treu de la Pila</button></div>`);
+}
+// La fitxa d'una Pila (ACT-896 b): el nom (Pila.nom), els contextos per on surten els discos (Pila.contextos) i treure-la.
+function fullFitxaPila(id) {
+  const p = P.piles(db()).find(x => x.id === id); if (!p) { tancaFull(); return; }
+  obreFull(`<h3>${esc(p.nom)}</h3><p>Els discos en surten quan sonen ${p.contextos.length ? 'en ' + p.contextos.map(esc).join(', ') : 'en el seu context'}: tres quarts del disc, com a mínim.</p>
+    <label class="camp"><span>Nom</span><input id="inNomPila" type="text" autocomplete="off" value="${esc(p.nom)}"></label>
+    <div class="barra-accions" style="position:static;padding:4px 0 12px"><button class="bt principal" data-desanompila="${p.id}">Desa el nom</button></div>
+    <div class="barra-accions" style="position:static;padding:0"><button class="bt discret" data-treupila="${p.id}">Treu la Pila</button></div>`);
 }
 function fullAfegeixPila(pilaId) {
   const p = P.piles(db()).find(x => x.id === pilaId); if (!p) return;
@@ -681,9 +694,21 @@ const mosaic = (refs, nom = '') => refs.length
   ? `<span class="hcob collage n${Math.min(refs.length, 4)}"><span class="trossos">${refs.slice(0, 4).map(r => `<span class="tros">${IMG(r)}</span>`).join('')}</span></span>`
   : `<span class="hcob collage buit">${esc(inicials(nom))}</span>`;
 const textDurLlista = l => l.durada_ms ? minutsDe(l.durada_ms) + '′' + (l.incompleta ? '+' : '') : (l.n ? '—' : '0′');
+const filaLlista = l => `<button class="ar-fila ag-fila" data-llista="${l.id}">${mosaic(l.portades, l.nom)}
+      <span class="htxt"><span class="htit">${esc(l.nom)}</span><span class="hart">${l.n === 1 ? 'una cançó' : l.n + ' cançons'}</span>
+        <span class="hmeta">${l.darrera ? 'l\'última, ' + esc(quan(l.darrera)) : 'encara no ha sonat'}</span></span>
+      <span class="m">${textDurLlista(l)}</span></button>`;
+// Llistes de reproducció (ACT-895 d), la seva pròpia secció de la Prestatgeria. Les mateixes files que a l'obra IV.
+function pintaLlistes() {
+  const caixa = $('#llistes'); if (!caixa) return;
+  const ls = L.llistes(db());
+  caixa.innerHTML = (ls.map(filaLlista).join('') || '<p class="subtitol">Encara no hi ha cap llista. Es fa des de la safata, amb les cançons soltes d\'una sessió: «Això és una llista».</p>')
+    + (ls.some(l => l.incompleta) ? '<p class="subtitol" style="font-size:12px;margin:10px 0 0">Una durada amb «+» és incompleta: alguna cançó va arribar sense durada.</p>' : '');
+  I.omple(caixa);
+}
 function pintaAgrupacions() {
   const caixa = $('#agrupacions'); if (!caixa) return;
-  const gs = D.grupsArxiu(db()), ls = L.llistes(db());
+  const gs = D.grupsArxiu(db());
   const filaGrup = g => {
     const m = g.membres, total = m.every(x => x.min) ? m.reduce((a, x) => a + x.min, 0) : null;
     return `<button class="ar-fila ag-fila" data-grup="${esc(g.nom)}">${mosaic(m.map(x => x.portada).filter(Boolean), titolGrup(g.nom, m))}
@@ -691,18 +716,9 @@ function pintaAgrupacions() {
         <span class="hmeta">${m.length} discos${m.some(x => x.rotacio_actual) ? ' · ' + m.filter(x => x.rotacio_actual).length + ' en rotació' : ''}</span></span>
       <span class="m">${total ? total + '′' : ''}</span></button>`;
   };
-  const filaLlista = l => `<button class="ar-fila ag-fila" data-llista="${l.id}">${mosaic(l.portades, l.nom)}
-      <span class="htxt"><span class="htit">${esc(l.nom)}</span><span class="hart">${l.n === 1 ? 'una cançó' : l.n + ' cançons'}</span>
-        <span class="hmeta">${l.darrera ? 'l\'última, ' + esc(quan(l.darrera)) : 'encara no ha sonat'}</span></span>
-      <span class="m">${textDurLlista(l)}</span></button>`;
-  // Obra IV (b): dues subpantalles, com L'Aparador, perquè les llistes no quedin enterrades sota els grups. La darrera
-  // triada es recorda al mòbil (obra4.js).
-  const v = O4.agSub();
-  caixa.innerHTML = `<div class="apar-tabs ag-tabs" role="tablist">${O4.SUBS_AGR.map(([k, n]) =>
-      `<button id="agtab-${k}" role="tab" aria-selected="${v === k}" data-agsub="${k}">${n}</button>`).join('')}</div>
-    <div class="apanell ${v === 'disc' ? 'activa' : ''}" id="ag-disc">${gs.map(filaGrup).join('') || '<p class="subtitol">Encara no hi ha cap grup. Es fa des de la fitxa d\'un disc: «agrupa\'l amb…».</p>'}</div>
-    <div class="apanell ${v === 'll' ? 'activa' : ''}" id="ag-ll">${ls.map(filaLlista).join('') || '<p class="subtitol">Encara no hi ha cap llista. Es fa des de la safata, amb les cançons soltes d\'una sessió: «Això és una llista».</p>'}
-    ${ls.some(l => l.incompleta) ? '<p class="subtitol" style="font-size:12px;margin:10px 0 0">Una durada amb «+» és incompleta: alguna cançó va arribar sense durada.</p>' : ''}</div>`;
+  // Retocs (ACT-895 d): Agrupacions «pasa a referirse unicamente a las agrupaciones de discos»; les llistes, a la seva
+  // pròpia secció (pintaLlistes). Canvia l'obra IV (b): ja no hi ha subpantalles.
+  caixa.innerHTML = gs.map(filaGrup).join('') || '<p class="subtitol">Encara no hi ha cap grup. Es fa des de la fitxa d\'un disc: «Unifica».</p>';
   I.omple(caixa);
 }
 // La fitxa d'una llista (ACT-635): les cançons en ordre, canviar-li el nom, treure'n una i esborrar-la. Sense ▶: viu fora.
@@ -726,13 +742,17 @@ function fullNomLlista(id) {
     <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-desanomllista="${id}">Desa'l</button></div>`);
   setTimeout(() => $('#inNomLlista')?.select(), 30);
 }
-const PSUBS = ['tots', 'agr', 'afi'];
+// Retocs (ACT-895 d): la Prestatgeria és Tots els discos · Agrupacions · Llistes de reproducció, i el dit passa entre aquestes
+// tres (PSUBS_DIT). Afinació hi segueix vivint com a panell, però només s'hi arriba pel menú: sense pestanya i amb el seu títol.
+const PSUBS = ['tots', 'agr', 'llis', 'afi'], PSUBS_DIT = ['tots', 'agr', 'llis'];
+const marcaAfi = v => $('#s-prestatgeria').classList.toggle('es-afi', v === 'afi');
 function psub(v) {
   const de = PSUBS.indexOf(estat.psub || 'tots'), a = PSUBS.indexOf(v), p = $('#q-' + v);
   p.classList.remove('entra-dreta', 'entra-esquerra');
   if (a !== de) { void p.offsetWidth; p.classList.add(a > de ? 'entra-dreta' : 'entra-esquerra'); window.scrollTo(0, 0); }
   estat.psub = v;
-  PSUBS.forEach(k => { $('#ptab-' + k).setAttribute('aria-selected', v === k); $('#q-' + k).classList.toggle('activa', v === k); });
+  PSUBS.forEach(k => { $('#ptab-' + k)?.setAttribute('aria-selected', v === k); $('#q-' + k).classList.toggle('activa', v === k); });
+  marcaAfi(v);
   pintaPrestatgeria();
 }
 
@@ -851,7 +871,7 @@ function artistesDe(clau) {
   return out;
 }
 function ignoraSempreArt(nom) {
-  fes(E.afegeixIgnoraSempre(nom), r => `«${nom}» s'ignorarà sempre${r.n ? ' (' + (r.n === 1 ? 'una pista' : r.n + ' pistes') + ' ja fora)' : ''}. La llista és a La Cabina.`);
+  fes(E.afegeixIgnoraSempre(nom), r => `«${nom}» s'ignorarà sempre${r.n ? ' (' + (r.n === 1 ? 'una pista' : r.n + ' pistes') + ' ja fora)' : ''}. La llista és a Cabina.`);
 }
 // Les claus de resposta: «t<primera pista>» per a la targeta sencera, «d<primera pista>:<disc>» per a un disc separat.
 // La targeta sencera només toca les pistes encara per contestar: un disc ja contestat sol no es trepitja (ACT-528).
@@ -1304,6 +1324,15 @@ function marcadorBandcamp() {
       || '<p class="subtitol">No hi ha cap disc de Bandcamp a l\'arxiu.</p>'}</div>`, true);
 }
 
+// Retocs (ACT-896 d): la durada, l'edició i el segell, una fila a tot l'ample per dada, amb el llapis gran a la dreta, en lloc
+// dels enllaços petits i junts de sota el títol. Ara la fila sencera edita; amb l'obra VIII el segell serà porta a la seva
+// fitxa i el llapis, el que edita. Camps: Edició.durada_total, Edició.nom_edicio, Edició.segell.
+const LLAPIS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
+const filaDada = (attr, id, et, val, cls = '') => `<button class="fd-fila" data-${attr}="${id}"><span class="fd-et">${et}</span><span class="fd-val ${cls}">${val}</span><span class="fd-ed">${LLAPIS}</span></button>`;
+const filesDades = (d, edicio) => `<div class="fitxa-dades">
+    ${filaDada('durada', d.id, 'Durada', d.min ? d.min + '′' : 'falta la durada', d.min ? 'min' : 'falta')}
+    ${filaDada('canviaedicio', d.id, 'Edició', edicio)}
+    ${filaDada('segellfitxa', d.id, 'Segell', esc(SG.segellDe(db(), d.id) || 'cap'))}</div>`;
 function fullFitxa(d) {
   const canal = d.app_escolta ? CANALS[d.app_escolta]?.nom || nomCanal(d.app_escolta) : (d.fisic ? 'disc físic' : '');
   const codi = d.app_escolta === 'bandcamp' ? (d.bc ? ' · amb codi' : d.bce ? ' · amb enllaç' : ' · sense codi') : '';
@@ -1321,13 +1350,11 @@ function fullFitxa(d) {
       <div class="cap-txt">
         <h3><button class="tit-edita" data-canvianoms="${d.id}" aria-label="Canvia el títol o el nom">${esc(d.titol)}</button></h3><p class="cap-art">${esc(d.art)}</p>
         ${botoPrefCap(d)}
-        <div class="cap-ed"><span class="min ${d.min ? '' : 'falta'}">${d.min ? d.min + '′' : 'falta la durada'}</span><button class="sf-link" data-durada="${d.id}">canvia</button><br>
-          Edició <button class="sf-link" data-canviaedicio="${d.id}">${edicio}</button>
-          <br>Segell <button class="sf-link" data-segellfitxa="${d.id}">${esc(SG.segellDe(db(), d.id) || 'cap')} · canvia'l</button>
-          ${d.parts.length ? `<br>${d.esperant ? 'Cap part viva: la caixa espera' : 'Part viva: ' + esc(d.viva.nom || '') + ' · ' + d.viva.numero + ' de ' + d.parts.length}` : ''}
+        ${d.parts.length ? `<div class="cap-ed">${d.esperant ? 'Cap part viva: la caixa espera' : 'Part viva: ' + esc(d.viva.nom || '') + ' · ' + d.viva.numero + ' de ' + d.parts.length}</div>` : ''}
 </div>
       </div>
     </div>
+    ${filesDades(d, edicio)}
     ${q ? `<div class="avis-durada"><b>Durada?</b> ${avisDurada(d.id, q)}</div>` : ''}
     <div class="barra-accions fitxa-accions">
       ${d.esperant ? `<button class="bt principal" data-repren="${d.id}">Reprèn</button>` : `<button class="bt principal" data-escoltar="${d.id}">▶ Escoltar ara</button>`}
@@ -1852,19 +1879,20 @@ function fullRepren(d) {
     <div class="canals">${d.parts.map(p => `<button data-reprenpart="${d.id}:${p.numero}">${esc(p.nom || 'Part ' + p.numero)} <small>${p.durada ? p.durada + '′' : 'sense durada'}</small></button>`).join('')}</div>`);
 }
 
-function fullAfegeixDisc(pre = null) {
+// arxiu (ACT-896 a, ACT-883 g): el mateix full des de Tots els discos, per afegir un disc a l'arxiu sense posar-lo en rotació.
+function fullAfegeixDisc(pre = null, arxiu = false) {
   estat.nouCanal = pre?.canal || 'amazon';
   const botons = () => [...Object.keys(CANALS), ...Object.keys(NOMS_FISICS)]
     .map(k => `<button data-noucanal="${k}" class="${estat.nouCanal === k ? 'triat' : ''}">${CANALS[k]?.nom || NOMS_FISICS[k]}</button>`).join('');
-  obreFull(`<h3>Posa un disc en rotació</h3>
-    <p>Els discos que sonen arriben sols a la safata. Aquí en poses un a mà: un de físic, o un que encara no ha sonat. Cap disc entra sense durada: llegeix-la del disc o de l'app, no de memòria.</p>
+  obreFull(`<h3>${arxiu ? 'Afegeix un disc a l\'arxiu' : 'Posa un disc en rotació'}</h3>
+    <p>${arxiu ? 'Entra a l\'arxiu sense entrar en rotació.' : 'Els discos que sonen arriben sols a la safata. Aquí en poses un a mà: un de físic, o un que encara no ha sonat.'} Cap disc entra sense durada: llegeix-la del disc o de l'app, no de memòria.</p>
     <label class="camp"><span>Artista</span><input id="inArt" type="text" autocomplete="off" value="${esc(pre?.art || '')}"></label>
     <label class="camp"><span>Títol</span><input id="inTit" type="text" autocomplete="off" value="${esc(pre?.tit || '')}"></label>
     <label class="camp"><span>Durada en minuts <small class="gris" id="fontMin"></small></span><input id="inMin" type="number" inputmode="numeric" min="1"><span class="ajuda">Si el disc ja té fitxa a l'arxiu, es queda la seva durada i aquí no cal res.</span></label>
     ${pre ? `<div class="canals"><button data-buscaa="1">Busca-ho a ${esc(nomCanal(estat.nouCanal))} <small>per validar la durada a l'app</small></button></div>` : ''}
     <div class="camp"><span>Per on l'escoltes</span></div>
     <div class="canals-tria" id="nousCanals">${botons()}</div>
-    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desaama="1">Posa'l en rotació</button></div>`);
+    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desaama="${arxiu ? 'arxiu' : '1'}">${arxiu ? 'Afegeix-lo a l\'arxiu' : 'Posa\'l en rotació'}</button></div>`);
   estat.pintaCanals = () => { $('#nousCanals').innerHTML = botons(); };
   // ACT-812 (1.2 A): amb el proper, la durada que proposa MusicBrainz; la valida ell a l'app del canal.
   if (pre) PR.duradaMB(pre.art, pre.tit).then(x => { const m = $('#inMin'); if (x && m && !m.value) { m.value = x.minuts; $('#fontMin').textContent = '· ' + x.font + ', valida-la'; } });
@@ -2013,7 +2041,7 @@ function fullAfegeixArtista() {
 
 function fullCabina() {
   const r = A.recomptes(), conn = !document.body.classList.contains('desconnectat');
-  obreFull(`<div class="menu-net"><h3>La Cabina</h3>
+  obreFull(`<div class="menu-net"><h3>Cabina</h3>
     <ul class="dades-arxiu">
       <li><span>Arxiu</span><span>${A.NOM_CARPETA} / ${A.NOM_ARXIU}</span></li>
       <li><span>Drive</span><span class="${conn ? 'ok' : 'mal'}">${conn ? 'connectat' : 'sense connectar'}</span></li>
@@ -2081,7 +2109,7 @@ async function despresDeCopia(r, manual) {
   estat.copiaError = null;
   if (r.vermelles.length) await fes(C.posaAlarma({ data: r.data, anterior: r.anterior, baixades: r.vermelles }), null, { desfes: false, auto: true });
   if (r.nota.length) await fes(C.posaNota({ data: r.data, anterior: r.anterior, baixades: r.nota }), null, { desfes: false, auto: true });
-  if (manual) avisa(r.vermelles.length ? 'Còpia feta, però han desaparegut dades: mira La Cabina.' : `Còpia de seguretat feta: l'arxiu i l'Excel, al Drive${r.paperera ? ` (${r.paperera === 1 ? 'una de vella' : r.paperera + ' fitxers vells'} a la paperera)` : ''}.`);
+  if (manual) avisa(r.vermelles.length ? 'Còpia feta, però han desaparegut dades: mira Cabina.' : `Còpia de seguretat feta: l'arxiu i l'Excel, al Drive${r.paperera ? ` (${r.paperera === 1 ? 'una de vella' : r.paperera + ' fitxers vells'} a la paperera)` : ''}.`);
   alertaCopia();
 }
 // La còpia automàtica (ACT-566): en obrir i en tornar a primer pla, una consulta petita al Drive com a molt cada 15 minuts.
@@ -2146,7 +2174,7 @@ function fullIgnorats() {
     ${l.length ? `<div class="llista-grup">${l.map(n => `<div class="membre"><span class="txt"><b>${esc(n)}</b></span>
       <button class="treu" data-treuignora="${esc(n)}">Treu-lo</button></div>`).join('')}</div>`
       : `<p class="gris">Cap. Es posa amb «Ignora sempre…» a una targeta de la safata.</p>`}
-    <div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt discret" data-cabina="1">← La Cabina</button></div>`, true);
+    <div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt discret" data-cabina="1">← Cabina</button></div>`, true);
 }
 function fullLloc() {
   obreFull(`<h3>On ets?</h3>
@@ -2276,6 +2304,9 @@ document.addEventListener('click', e => {
   if (t.id === 'btAfinacio') { if (!A.estat.db) return; if (estat.superficie === 'inici') INI.empeny(llocAra()); tancaFull(); vesA('prestatgeria'); if (estat.psub === 'afi') pintaPrestatgeria(); else psub('afi'); return; }
   if (d.asub) { aparador(d.asub); return; }
   if (d.novapila) { fullNovaPila(); return; }
+  if (d.fitxapila) { fullFitxaPila(+d.fitxapila); return; }
+  if (d.desanompila) { const nom = $('#inNomPila')?.value; if (!String(nom || '').trim()) { avisa('Posa-li nom.'); return; }
+    tancaFull(); fes(RT.reanomenaPila(+d.desanompila, nom), `La Pila es diu «${String(nom).trim()}».`); pintaPiles(); return; }
   if (d.ctxnovapila) { const s = (estat.novaPilaCtx ||= new Set()); s.has(d.ctxnovapila) ? s.delete(d.ctxnovapila) : s.add(d.ctxnovapila); fullNovaPila(true); return; }
   if (d.desanovapila) { const nom = $('#inNovaPila')?.value, cx = [...(estat.novaPilaCtx || [])];
     if (!String(nom || '').trim()) { avisa('Posa-li nom.'); return; } if (!cx.length) { avisa('Tria almenys un context: per ell surten els discos de la Pila.'); return; }
@@ -2319,11 +2350,15 @@ document.addEventListener('click', e => {
 
   // Discos en Rotació
   if (t.id === 'btAfegeixDisc') { fullAfegeixDisc(); return; }
+  if (t.id === 'btAfegeixArxiu') { fullAfegeixDisc(null, true); return; }
   if (d.noucanal) { estat.nouCanal = d.noucanal; estat.pintaCanals?.(); return; }
   if (d.desaama) {
     const art = $('#inArt').value.trim(), tit = $('#inTit').value.trim(), min = parseInt($('#inMin').value, 10);
     if (!art || !tit) { avisa('Calen l\'artista i el títol.'); return; }
     if ((!min || min < 1) && !D.trobaEdicio(db(), art, tit)) { avisa('Cap disc entra sense durada.'); return; }
+    if (d.desaama === 'arxiu') { let r; tancaFull();
+      fes(y => (r = RT.afegeixAlArxiu({ art, tit, min, canal: estat.nouCanal })(y)), () => r?.nou ? `${tit} és a l'arxiu` : `${tit} ja era a l'arxiu`);
+      pintaPrestatgeria(); const x = r && rot(r.id); if (x) fullFitxa(x); return; }
     tancaFull(); vesA('faristol'); sub('rot');
     fes(D.posaEnRotacio({ art, tit, min, canal: estat.nouCanal }), r => r.nou ? `${tit} entra a Discos en Rotació` : `${tit} ja era a l'arxiu: torna a la rotació amb la seva fitxa`);
     return;
@@ -2394,7 +2429,7 @@ document.addEventListener('click', e => {
     const ids = restaDe(c); if (!ids.length) return;
     estat.nomLlistaDe = null; estat.nomLlistaTxt = '';
     fes(L.crea(nom, ids), r => r.existia ? `Ja hi havia «${r.nom}»: ${r.noves ? (r.noves === 1 ? 'una cançó afegida' : r.noves + ' cançons afegides') : 'ja hi eren totes'}`
-                                         : `Llista «${r.nom}», amb ${r.noves === 1 ? 'una cançó' : r.noves + ' cançons'}. És a La Prestatgeria, Agrupacions.`);
+                                         : `Llista «${r.nom}», amb ${r.noves === 1 ? 'una cançó' : r.noves + ' cançons'}. És a Prestatgeria, Agrupacions.`);
     refrescaLlista(); return; }
   if (d.sfllistasi) { const [clau, id] = d.sfllistasi.split('|').map(Number), c = targetaDe(clau); if (!c) return;
     const ids = restaDe(c); if (!ids.length) return;
@@ -2411,7 +2446,7 @@ document.addEventListener('click', e => {
     fes(D.esborraEdicio(x.id), `«${x.titol}» esborrat`); return; }
 
   // L'afinació a la fitxa (v1.49)
-  if (d.perafinar) { const id = +d.perafinar; fes(F.marcaPerAfinar(id), 'Marcat per afinar: és a L\'Afinació fins que toquis «Ja està afinat».'); const x = rot(id); if (x) fullFitxa(x); return; }
+  if (d.perafinar) { const id = +d.perafinar; fes(F.marcaPerAfinar(id), 'Marcat per afinar: és a Afinació fins que toquis «Ja està afinat».'); const x = rot(id); if (x) fullFitxa(x); return; }
   // ACT-696: la durada sospitosa, des de la safata o des de la fitxa.
   if (d.posadurada) { const [id, m] = d.posadurada.split(':').map(Number); const obert = $('#full').classList.contains('obert');
     fes(y => { D.canviaDurada(id, m)(y); recalculaEdicio(y, id); }, `Durada: ${m}′`); if (obert) { const x = rot(id); if (x) fullFitxa(x); } return; }
@@ -2527,7 +2562,7 @@ document.addEventListener('click', e => {
     fes(E.ignora(ids), 'Ignorat. No compta i no tornarà.'); return; }
   if (d.sfignorasempre) { const arts = artistesDe(d.sfignorasempre); if (!arts.length) { avisa('Aquestes pistes no porten nom d\'artista.'); return; }
     if (arts.length === 1) { ignoraSempreArt(arts[0]); return; }
-    obreFull(`<h3>Ignora sempre</h3><p>Tot el que arribi amb un artista que comenci per aquest nom s'ignorarà sol. La llista és a La Cabina, per treure'n un nom.</p>
+    obreFull(`<h3>Ignora sempre</h3><p>Tot el que arribi amb un artista que comenci per aquest nom s'ignorarà sol. La llista és a Cabina, per treure'n un nom.</p>
       <div class="canals">${arts.map(a => `<button data-ignoraart="${esc(a)}">${esc(a)}</button>`).join('')}</div>`); return; }
   if (d.ignoraart) { tancaFull(); ignoraSempreArt(d.ignoraart); return; }
   if (d.treuignora) { const nom = d.treuignora; fes(E.treuIgnoraSempre(nom), `«${nom}» ja no s'ignora sol. El que ja estava ignorat, s'hi queda.`); fullIgnorats(); return; }
@@ -2801,7 +2836,8 @@ function tornaPantalla() {
   if (sota === 'prestatgeria') {   // com psub(), sense pintar: mostraMaquina pinta tot just després
     estat.psub = PSUBS.includes(p.psub) ? p.psub : 'tots';
     estat.rajola = R.esRajola(p.rajola) ? p.rajola : null;
-    PSUBS.forEach(k => { $('#ptab-' + k).setAttribute('aria-selected', estat.psub === k); $('#q-' + k).classList.toggle('activa', estat.psub === k); });
+    PSUBS.forEach(k => { $('#ptab-' + k)?.setAttribute('aria-selected', estat.psub === k); $('#q-' + k).classList.toggle('activa', estat.psub === k); });
+    marcaAfi(estat.psub);
   }
   const x = p.fitxa && p.sup !== 'safata' ? D.edicio(db(), p.fitxa) || D.fitxa(db(), p.fitxa) : null;
   if (x) fullFitxa(x);
@@ -2946,7 +2982,7 @@ A.vigilaPendents(r => {
 $('#s-inici').innerHTML = INI.htmlInici();   // obra VI: el menú es pinta un cop; el punt i l'exclamació hi viuen
 lliscar($('#s-faristol'));
 aparador(N.darrerAparador());
-lliscar($('#s-prestatgeria'), PSUBS, () => estat.psub || 'tots', psub);
+lliscar($('#s-prestatgeria'), PSUBS_DIT, () => estat.psub || 'tots', psub);
 $('#cercaArxiu').addEventListener('input', () => pintaArxiu());
 $('#ordrePref').innerHTML = R.ORDRES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 $('#ordrePref').value = R.ordrePref();

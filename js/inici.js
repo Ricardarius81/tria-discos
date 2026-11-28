@@ -12,25 +12,27 @@
 //    faristol.js); dins de L'Aparador, Agrupacions i L'Afinació, les germanes només es toquen.
 import { ICONES, FILTRES } from './icones-inici.js?v=1';
 
+// Retocs del 28-11 (ACT-895): les il·lustracions, rodones com un vinil; L'Afinació i La Cabina baixen juntes, a sota, rodones
+// («porque son conceptos parecidos»), i el forat de L'Afinació el pren Llistes de reproducció. Els noms, sense article
+// («si, a todo, me parece mas limpio»): Afinació, Cabina, Aparador.
 export const COLUMNES = [
-  { nom: 'Prestatgeria', seccions: [['prestatgeria:tots', 'Tots els discos', 'tots'], ['prestatgeria:agr', 'Agrupacions', 'agr'], ['prestatgeria:afi', 'L\'Afinació', 'afi']] },
-  { nom: 'Faristol', seccions: [['faristol:rot', 'Discos en rotació', 'rot'], ['faristol:pref', 'L\'Aparador', 'apa'], ['faristol:hist', 'Historial', 'hist']] },
+  { nom: 'Prestatgeria', seccions: [['prestatgeria:tots', 'Tots els discos', 'tots'], ['prestatgeria:agr', 'Agrupacions', 'agr'], ['prestatgeria:llis', 'Llistes de reproducció', 'llis']] },
+  { nom: 'Faristol', seccions: [['faristol:rot', 'Discos en rotació', 'rot'], ['faristol:pref', 'Aparador', 'apa'], ['faristol:hist', 'Historial', 'hist']] },
   { nom: 'Gramola', seccions: [['gramola:', 'aviat', 'gram']] },
 ];
 
-const boto = ([on, nom, ic]) => {
-  // L'Afinació porta l'id i el punt de sempre (btAfinacio, afiPunt): el toc i el punt fan el que feien a la capçalera.
-  const afi = ic === 'afi';
-  return `<button class="ini-sec${ic === 'gram' ? ' ini-aviat' : ''}" ${afi ? 'id="btAfinacio" aria-label="L\'Afinació"' : `data-menu="${on}"`}>
-    <span class="ini-tile">${ICONES[ic]}${afi ? '<span class="punt" id="afiPunt" hidden></span>' : ''}</span>
-    <span class="ini-nom">${nom}</span></button>`;
-};
+const boto = ([on, nom, ic]) => `<button class="ini-sec${ic === 'gram' ? ' ini-aviat' : ''}" data-menu="${on}">
+    <span class="ini-tile">${ICONES[ic]}</span><span class="ini-nom">${nom}</span></button>`;
 
 export const htmlInici = () => `${FILTRES}
   <div class="ini-cap"><h1>La Meva<br>Discoteca</h1></div>
   <div class="ini-cols">${COLUMNES.map(c => `<div class="ini-col"><h2>${c.nom}</h2>${c.seccions.map(boto).join('')}</div>`).join('')}</div>
-  <div class="ini-peu"><button class="ini-cabina" id="btAjustos" aria-label="La Cabina"><span class="ini-tile">${ICONES.cab}</span>
-    <span class="ini-cab-txt"><b>La Cabina</b><small>còpies de seguretat, Excel, comptes</small></span><span class="alerta" aria-hidden="true">!</span></button></div>`;
+  <div class="ini-peu">
+    <button class="ini-sec ini-baix" id="btAfinacio" aria-label="Afinació"><span class="ini-tile">${ICONES.afi}<span class="punt" id="afiPunt" hidden></span></span>
+      <span class="ini-cab-txt"><b>Afinació</b><small>el que falta per catalogar</small></span></button>
+    <button class="ini-sec ini-baix ini-cabina" id="btAjustos" aria-label="Cabina"><span class="ini-tile">${ICONES.cab}</span>
+      <span class="ini-cab-txt"><b>Cabina</b><small>còpies, Excel, comptes</small></span><span class="alerta" aria-hidden="true">!</span></button>
+  </div>`;
 
 // El camí enrere: on era abans de cada pas que no és entre germanes (Inici, una secció del menú). Cada pas és una entrada de
 // l'historial del navegador, perquè l'«enrere» del mòbil torni pel mateix camí (ACT-883 c).

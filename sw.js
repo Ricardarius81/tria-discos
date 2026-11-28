@@ -9,7 +9,7 @@
 //
 // Només es toca el que és d'aquest lloc. Google, el Drive, ListenBrainz, MusicBrainz i les portades passen de llarg.
 
-const VERSIO = '72ffd5c2af28';
+const VERSIO = 'a054e7e2e2a5';
 const FITXERS = [
   'index.html',
   'manifest.webmanifest',
@@ -33,7 +33,7 @@ const FITXERS = [
   'js/esquema.js',
   'js/excel.js',
   'js/fitxa.js',
-  'js/faristol.js', 'js/inici.js', 'js/icones-inici.js',
+  'js/faristol.js', 'js/inici.js', 'js/icones-inici.js', 'js/retocs.js',
   'js/imatges.js',
   'js/listenbrainz.js',
   'js/llistes.js',
