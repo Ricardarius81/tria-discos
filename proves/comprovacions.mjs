@@ -2086,7 +2086,8 @@ export const COMPROVACIONS = [
     await recarrega();
     igual(await pagina.locator('#s-prestatgeria.activa #q-afi.activa').count(), 1, 'la pestanya Prestatgeria, a Afinació');
     // 3. Una fulla oberta des de la fitxa: torna la fitxa, no la fulla
-    await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click());   // a Afinació no hi ha pestanyes (ACT-895 c) await pagina.click('[data-rajola="tots"]'); await pagina.locator(`#arxiu [data-fitxa="${id}"]`).click(); await pagina.waitForTimeout(250);
+    // a Afinació no hi ha pestanyes (ACT-895 c): el toc a «Tots els discos», per JavaScript
+    await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.click('[data-rajola="tots"]'); await pagina.locator(`#arxiu [data-fitxa="${id}"]`).click(); await pagina.waitForTimeout(250);
     await pagina.click('#full [data-tagsfitxa]'); await pagina.waitForTimeout(150);
     await recarrega();
     cal(await pagina.locator('#full.obert [data-escoltesfitxa]').count() === 1, 'no torna la fitxa');
