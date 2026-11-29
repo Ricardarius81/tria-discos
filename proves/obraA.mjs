@@ -9,11 +9,11 @@ async function reobre(pagina) {
 }
 const llegeix = (pagina, sql) => pagina.evaluate(async sql => { const A = await import('./js/arxiu.js?v=21');
   const r = A.estat.db.exec(sql)[0]; return r ? r.values.map(v => Object.fromEntries(r.columns.map((c, i) => [c, v[i]]))) : []; }, sql);
-// Un artista preferent sense discos, amb un proper.
+// Un artista preferent sense discos, amb un proper (estructura 16, ACT-914: el proper viu a Artista).
 async function preferentAmbProper(pagina, nom, proper) {
   const r = await pagina.evaluate(async ([nom, proper]) => { const A = await import('./js/arxiu.js?v=21');
     return A.canvia(db => { db.run('INSERT INTO artista (nom_canonic) VALUES (?)', [nom]); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
-      db.run('INSERT INTO preferent (artista_id, ordre, proper_titol) VALUES (?, 0, ?)', [ar, proper]); }); }, [nom, proper]);
+      db.run('INSERT INTO preferent (artista_id, ordre) VALUES (?, 0)', [ar]); db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [proper, ar]); }); }, [nom, proper]);
   cal(r.desat, 'la preparació no s\'ha desat: ' + r.motiu);
 }
 async function posaAMa(pagina, art, tit, min) {
@@ -32,12 +32,12 @@ export const OBRA_A = [
     await esperaDesat(); await reobre(pagina);
     await posaAMa(pagina, 'Banc Proper U', 'This Warm, This Late!', 41); await esperaDesat(); await pagina.waitForTimeout(700);
     igual(await pagina.locator('#full.obert [data-eraproper]').count(), 0, 'el títol que només canvia de majúscules i signes no pregunta');
-    igual((await llegeix(pagina, "SELECT pr.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Banc Proper U'"))[0]?.t, null, 'Preferent.proper_titol de Banc Proper U, normalitzat');
+    igual((await llegeix(pagina, "SELECT ar.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Banc Proper U'"))[0]?.t, null, 'Preferent.proper_titol de Banc Proper U, normalitzat');
     await posaAMa(pagina, 'Banc Proper Dos', 'Silent Shores (Deluxe)', 52);
     await pagina.waitForSelector('#full.obert [data-eraproper]', { timeout: 5000 }).catch(() => {});
     cal((await pagina.locator('#full.obert').innerText().catch(() => '')).includes('Era aquest el proper?'), 'falta la pregunta «Era aquest el proper?»');
     await pagina.click('#full [data-eraproper]'); await esperaDesat();
-    igual((await llegeix(pagina, "SELECT pr.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Banc Proper Dos'"))[0]?.t, null, 'Preferent.proper_titol de Banc Proper Dos després del Sí');
+    igual((await llegeix(pagina, "SELECT ar.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Banc Proper Dos'"))[0]?.t, null, 'Preferent.proper_titol de Banc Proper Dos després del Sí');
   } },
   { nom: 'proper (ACT-812, 1.2 i 1.3): amb disc en rotació es pot triar el proper a mà; en sortir, «I ara, de X?» porta el proper primer i «Posa\'l en rotació» obre el disc nou amb el títol', async fes({ pagina, esperaDesat }) {
     await preferentAmbProper(pagina, 'Banc Proper Tres', null);
@@ -47,9 +47,12 @@ export const OBRA_A = [
     const ed = (await llegeix(pagina, "SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Primer Disc'"))[0].id;
     await reobre(pagina);
     await pagina.evaluate(() => document.querySelector('[data-sub="pref"]')?.click());
-    await pagina.locator(`[data-artista="${pid}"]`).first().click(); await pagina.waitForSelector('#s-artista [data-triaproper]', { timeout: 5000 }).catch(() => {});
-    igual(await pagina.locator('#s-artista [data-triaproper]').count(), 1, 'amb disc en rotació, «Tria el proper disc» a la pantalla de l\'artista');
-    await pagina.click('#s-artista [data-triaproper]'); await pagina.waitForSelector('#inProper');
+    await pagina.locator(`[data-artista="${pid}"]`).first().click(); await pagina.waitForSelector('#s-artista [data-properde]', { timeout: 5000 }).catch(() => {});
+    // Obra VIII b (ACT-912): «Tria el proper» obre «El proper de X»; sense discografia (cap font al banc), «Escriu-lo tu».
+    igual(await pagina.locator('#s-artista [data-properde]').count(), 1, 'amb disc en rotació, «Tria el proper» a la pantalla de l\'artista');
+    await pagina.click('#s-artista [data-properde]'); await pagina.waitForSelector('#full #veins [data-triaproper]', { timeout: 15000 });
+    await pagina.click('#full #veins [data-triaproper]');
+    await pagina.waitForFunction(() => document.activeElement?.id === 'inProper', null, { timeout: 5000 });
     await pagina.fill('#inProper', 'Segon Disc'); await pagina.click('#full [data-desaproper]'); await esperaDesat();
     await reobre(pagina);
     await pagina.locator(`[data-fitxa="${ed}"]`).first().click(); await pagina.waitForSelector('#full.obert');
@@ -57,20 +60,20 @@ export const OBRA_A = [
     await pagina.locator('#full [data-punt]').first().click();
     await pagina.waitForSelector('#full.obert [data-posaproper]', { timeout: 5000 }).catch(() => {});
     cal((await pagina.locator('#full.obert').innerText().catch(() => '')).includes('El proper: Segon Disc'), '«I ara, de X?» no porta el proper primer');
-    igual(await pagina.locator('#full.obert [data-veisortida]').count(), 2, 'l\'anterior i el següent continuen');
+    igual(await pagina.locator('#full.obert [data-veisortida]').count(), 0, 'ni anterior ni següent (ACT-912): el bloc del proper a la mateixa fulla (ACT-915)');
     await pagina.click('#full [data-posaproper]'); await pagina.waitForSelector('#full.obert #inTit');
     igual(await pagina.inputValue('#inTit'), 'Segon Disc', '«Posa\'l en rotació» porta el títol del proper');
     igual(await pagina.inputValue('#inArt'), 'Banc Proper Tres', '«Posa\'l en rotació» porta l\'artista');
     igual(await pagina.locator('#full [data-buscaa]').count(), 1, 'falta «Busca-ho a [canal]»');
     await pagina.fill('#inMin', '44'); await pagina.click('#full [data-desaama]'); await esperaDesat(); await pagina.waitForTimeout(500);
     igual(await pagina.locator('#full.obert [data-eraproper]').count(), 0, 'el mateix títol no pregunta');
-    igual((await llegeix(pagina, `SELECT proper_titol AS t FROM preferent WHERE id = ${pid}`))[0].t, null, 'Preferent.proper_titol després d\'entrar el proper');
+    igual((await llegeix(pagina, `SELECT ar.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE pr.id = ${pid}`))[0].t, null, 'Artista.proper_titol després d\'entrar el proper');
   } },
   { nom: 'proper (ACT-812, 1.2 B): a la safata, un disc nou que és el proper d\'un preferent ho diu', async fes({ pagina }) {
     const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), PR = await import('./js/proper.js?v=1');
       let o; await A.canvia(db => { db.run("INSERT INTO artista (nom_canonic, variants) VALUES ('Banc Proper Quatre', '[\"BPQ\"]')");
         const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
-        db.run("INSERT INTO preferent (artista_id, ordre, proper_titol) VALUES (?, 0, 'Nit Clara')", [ar]);
+        db.run("INSERT INTO preferent (artista_id, ordre) VALUES (?, 0)", [ar]); db.run("UPDATE artista SET proper_titol = 'Nit Clara' WHERE id = ?", [ar]);
         o = { si: PR.properDelDisc(db, 'bpq', 'NIT CLARA'), no: PR.properDelDisc(db, 'Banc Proper Quatre', 'Nit Fosca') }; });
       return o; });
     cal(r.si && r.si.proper === 'Nit Clara', 'el proper no es reconeix per variant i títol normalitzat');

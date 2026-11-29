@@ -68,7 +68,8 @@ export async function arxiu(ara = Date.now()) {
       emparellaments, data_referencia_rotacio) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, a, d, r, c, bc, emp ? JSON.stringify(emp) : null, iso(ara - 5 * D + i * MIN)]));
   run('INSERT INTO preferent (artista_id, ordre) VALUES (1, 1)');
-  run('INSERT INTO preferent (artista_id, ordre, proper_titol) VALUES (4, 2, ?)', ['Kind of Blue']);
+  run('INSERT INTO preferent (artista_id, ordre) VALUES (4, 2)');
+  run('UPDATE artista SET proper_titol = ? WHERE id = 4', ['Kind of Blue']);   // estructura 16 (ACT-914): el proper viu a Artista
   run('INSERT INTO preferent (artista_id, ordre) VALUES (2, 3)');
   const bytes = db.export(); db.close();
   return bytes;

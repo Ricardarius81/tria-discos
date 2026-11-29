@@ -46,7 +46,8 @@ export const OBRA_F = [
   } },
   { nom: 'fitxa (ACT-799, ACT-800): «Tria el proper de X» ofereix el següent i, amb un toc, l\'anterior; ACT-787 (c): «Sense parts» a la targeta de disc nou', async fes({ pagina }) {
     const codi = (await import('node:fs')).readFileSync(new URL('../js/faristol.js', import.meta.url), 'utf8');
-    cal(codi.includes('Tria el proper de ${esc(d.art)}') && codi.includes('data-veinou='), 'falta «Tria el proper de X» amb l\'anterior');
+    // Obra VIII b (ACT-914): la porta «Tria el proper de X» que feia preferent desapareix, i amb ella l'anterior (ACT-912).
+    cal(!codi.includes('data-triaseguent=') && !codi.includes('data-veinou='), '«Tria el proper de X», que feia preferent, encara hi és');
     cal(codi.includes('data-sfsenseparts=') && codi.includes("parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts"), 'falta «Sense parts» a la targeta de disc nou');
   } },
 ];

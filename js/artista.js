@@ -2,7 +2,7 @@
 // ACT-888). Fitxer propi (ACT-756). Aquí només el que es pregunta a l'arxiu; la pantalla és a faristol.js.
 //  · ACT-884 c: tots els artistes de l'arxiu tenen fitxa, igual per a tots; el preferent porta l'estrella i el seu proper
 //    (ACT-884 b: el disc propi només als preferents). Camps: Artista.id, Artista.nom_canonic, Artista.retrat, Artista.retrat_origen,
-//    Preferent.artista_id, Preferent.proper_titol.
+//    Preferent.artista_id, Artista.proper_titol (estructura 16, ACT-914).
 //  · ACT-888: les tres portades «por escucha»: les tres edicions de l'artista (o del segell) amb l'escolta més recent
 //    (MAX(Escolta.data_hora) de cada edició). Si n'hi ha menys de tres amb escoltes, s'omple amb les entrades més noves (Edició.id).
 //  · El segell (ACT-887 b): la fitxa d'un nom de segell (Edició.segell, comparat normalitzat); el preferent (segell_preferent)
@@ -28,12 +28,12 @@ const tres = eds => {
 };
 
 export function artista(db, id) {
-  const a = un(db, 'SELECT id, nom_canonic AS nom, retrat, retrat_origen FROM artista WHERE id = ?', [id]); if (!a) return null;
-  const p = un(db, 'SELECT id, proper_titol FROM preferent WHERE artista_id = ?', [id]);
+  const a = un(db, 'SELECT id, nom_canonic AS nom, retrat, retrat_origen, proper_titol FROM artista WHERE id = ?', [id]); if (!a) return null;
+  const p = un(db, 'SELECT id FROM preferent WHERE artista_id = ?', [id]);
   const eds = files(db, EDS + ' WHERE a.artista_id = ?', [id]);
   const rot = eds.find(e => e.rotacio_actual) || null;
   const darrer = tres(eds.filter(e => e.darrera))[0] || null;
-  return { ...a, artista_id: a.id, pid: p?.id ?? null, proper_titol: p?.proper_titol ?? null, n: eds.length, tres: tres(eds), rot, darrer,
+  return { ...a, artista_id: a.id, pid: p?.id ?? null, proper_titol: a.proper_titol ?? null, n: eds.length, tres: tres(eds), rot, darrer,
            // la imatge (regla del 10-10): la foto de l'artista i, si no n'hi ha, la portada de l'últim que ha sonat
            imatge: a.retrat || darrer?.portada || null };
 }

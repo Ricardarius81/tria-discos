@@ -21,6 +21,7 @@ import { OBRA_VII } from './obraVII.mjs';
 import { RETOCS } from './retocs.mjs';
 import { OBRA_CABINA } from './obraCabina.mjs';
 import { OBRA_VIII } from './obraVIII.mjs';
+import { OBRA_VIIIb } from './obraVIIIb.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -1184,12 +1185,12 @@ export const COMPROVACIONS = [
   // ───────── el proper d'un preferent (ACT-619) ─────────
   { bloc: 'el proper d\'un preferent (ACT-619)' },
   { nom: 'proper: si entra un altre disc de l\'artista es queda amagat i torna; només l\'esborra el mateix títol', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol }) {
-    const proper = () => consulta(`SELECT proper_titol AS t FROM preferent WHERE artista_id = 4`)[0].t;
+    const proper = () => consulta(`SELECT proper_titol AS t FROM artista WHERE id = 4`)[0].t;   // estructura 16 (ACT-914)
     igual(proper(), 'Kind of Blue', 'proper de Miles Davis abans de res');
     const id = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25');
       let r; await A.canvia(db => { r = D.posaEnRotacio({ art: 'Miles Davis', tit: 'Sketches of Spain', min: 41, canal: 'youtube' })(db); }); return r.id; });
     await esperaDesat();
-    igual(proper(), 'Kind of Blue', 'preferent.proper_titol després d\'entrar un altre disc seu');
+    igual(proper(), 'Kind of Blue', 'artista.proper_titol després d\'entrar un altre disc seu');
     await reobre(pagina); await tornaFaristol('pref');   // A.canvia no repinta: es torna a obrir
     let t = await pagina.locator('#files').innerText();
     cal(/Ara estudies\s+Sketches of Spain/.test(t) && !t.includes('El proper: Kind of Blue'), 'amb disc en rotació el proper no s\'ha de pintar: ' + JSON.stringify(t));
@@ -1200,90 +1201,41 @@ export const COMPROVACIONS = [
     await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25');
       await A.canvia(D.posaEnRotacio({ art: 'Miles Davis', tit: 'kind of blue', min: 46, canal: 'youtube' })); });
     await esperaDesat();
-    igual(proper(), null, 'preferent.proper_titol després d\'entrar el mateix disc (amb majúscules diferents)');
+    igual(proper(), null, 'artista.proper_titol després d\'entrar el mateix disc (amb majúscules diferents)');
   } },
   // ───────── el disc anterior i el següent d'un preferent (ACT-626, ACT-627, ACT-646 a ACT-652) ─────────
   { nom: 'veïns (ACT-627): a la pantalla de l\'artista el proper surt sota «Ara estudies» i a la fila continua amagat; hi ha anterior i següent (ACT-646)', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol }) {
-    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'); await A.canvia(D.posaProper(2, 'Bitches Brew')); });
+    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'); await A.canvia(D.posaProper(4, 'Bitches Brew')); });   // obra VIII b: D.posaProper pren Artista.id (estructura 16)
     await esperaDesat(); await reobre(pagina); await tornaFaristol('pref');
-    igual(consulta('SELECT proper_titol AS t FROM preferent WHERE id = 2')[0].t, 'Bitches Brew', 'preferent.proper_titol de Miles Davis');
+    igual(consulta('SELECT proper_titol AS t FROM artista WHERE id = 4')[0].t, 'Bitches Brew', 'artista.proper_titol de Miles Davis');
     const fila = await pagina.locator('#files').innerText();
     cal(!fila.includes('Bitches Brew'), 'a la fila, amb disc en rotació, el proper ha de seguir amagat: ' + JSON.stringify(fila.slice(0, 200)));
     await pagina.click('[data-artista="2"]'); await pagina.waitForSelector('#s-artista.activa');
     const t = await pagina.locator('#s-artista').innerText();
     cal(/Ara estudies kind of blue/i.test(t) && t.includes('El proper: Bitches Brew'), 'a la pantalla de l\'artista falten «Ara estudies» i el proper: ' + JSON.stringify(t.slice(0, 300)));
-    cal(t.includes('Disc anterior') && t.includes('Disc següent') && !t.includes('Tria de la discografia'), 'amb partida han de sortir anterior i següent, no la discografia: ' + JSON.stringify(t.slice(0, 400)));
+    // Obra VIII b (ACT-912): sense anterior ni següent; el proper es canvia a «El proper de X».
+    cal(!t.includes('Disc anterior') && !t.includes('Disc següent') && !t.includes('Tria de la discografia'), 'ja no hi ha d\'haver anterior, següent ni «Tria de la discografia»: ' + JSON.stringify(t.slice(0, 400)));
+    igual(await pagina.locator('#s-artista [data-properde="4"]').count(), 1, '«Canvia\'l» obre «El proper de X»');
   } },
-  { nom: 'veïns (ACT-647, 651, 652): següent des de la Wikipedia salta el recopilatori, avisa del proper que substitueix i el desa amb «Desfés»; anterior, un directe', sintetic: true, async fes({ pagina, consulta, esperaDesat, fonts }) {
-    const ib = (name, type, prev, next) => `{{Infobox album\n| name = ${name}\n| type = ${type}\n| artist = [[Miles Davis]]\n| chronology = [[Miles Davis discography|Miles Davis]]\n${prev ? `| prev_title = ''[[${prev}]]''\n| prev_year = 1958\n` : ''}${next ? `| next_title = ''[[${next}]]''\n| next_year = 1960\n` : ''}}}`;
-    fonts.actiu = true;
-    fonts.wp.cerques['kind of blue'] = ['Kind of Blue (disambiguation)', 'Kind of Blue'];
-    fonts.wp.pagines['Kind of Blue'] = ib('Kind of Blue', 'studio', 'Jazz at the Plaza', "Miles Davis' Greatest Hits");
-    fonts.wp.pagines["Miles Davis' Greatest Hits"] = ib("Miles Davis' Greatest Hits", 'compilation', 'Kind of Blue', 'Sketches of Spain (album)');
-    fonts.wp.pagines['Sketches of Spain (album)'] = ib('Sketches of Spain', 'studio', "Miles Davis' Greatest Hits", null);
-    fonts.wp.pagines['Jazz at the Plaza'] = ib('Jazz at the Plaza', 'live', null, 'Kind of Blue');
-    try {
-      await pagina.click('[data-vei="2:seg"]'); await pagina.waitForSelector('#veins [data-triavei]', { timeout: 15000 });
-      let t = await pagina.locator('#full').innerText();
-      cal(t.includes('Sketches of Spain') && t.includes('Segons la Wikipedia') && !t.includes('Greatest Hits'), 'el següent havia de ser Sketches of Spain, segons la Wikipedia, sense el recopilatori: ' + JSON.stringify(t));
-      cal(/Substitueix «Bitches Brew»/.test(await pagina.locator('#full .substitueix').innerText()), 'falta l\'avís «Substitueix «Bitches Brew»» abans de triar');
-      await pagina.click('#veins [data-triavei="0"]'); await esperaDesat();
-      igual(consulta('SELECT proper_titol AS t FROM preferent WHERE id = 2')[0].t, 'Sketches of Spain', 'preferent.proper_titol després de triar el següent');
-      cal(await pagina.isVisible('#avisBt'), 'després de triar, l\'avís ha de portar «Desfés»');
-      await pagina.click('#avisBt'); await esperaDesat();
-      igual(consulta('SELECT proper_titol AS t FROM preferent WHERE id = 2')[0].t, 'Bitches Brew', 'preferent.proper_titol després de «Desfés»');
-      await pagina.click('[data-vei="2:ant"]'); await pagina.waitForSelector('#veins [data-triavei]', { timeout: 15000 });
-      t = await pagina.locator('#veins').innerText();
-      cal(t.includes('Jazz at the Plaza') && t.includes('directe'), 'l\'anterior havia de ser el directe Jazz at the Plaza: ' + JSON.stringify(t));
-      await pagina.click('[data-tornafull]');
-    } finally { fonts.actiu = false; }
-  } },
-  { nom: 'veïns (ACT-648, 651, 652): dos discos en rotació pregunten «Des de quin?»; una fitxa d\'un altre artista passa a MusicBrainz, que deixa fora remescles i recopilatoris', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol, fonts }) {
-    fonts.actiu = true;
-    fonts.wp.cerques['careful now'] = ['Careful Now'];
-    fonts.wp.pagines['Careful Now'] = `{{Infobox album\n| name = Careful Now\n| type = studio\n| artist = [[Someone Else]]\n| prev_title = [[Something]]\n| next_title = [[Other]]\n}}`;
-    fonts.mb.artistes['James Murray'] = [{ id: 'mb-jm', name: 'James Murray', disambiguation: 'UK ambient' }];
-    const g = (id, title, d, p, s = []) => ({ id, title, 'first-release-date': d, 'primary-type': p, 'secondary-types': s });
-    fonts.mb.grups['mb-jm'] = [g('g6', 'Killing Ground', '2015-03-01', 'Album', ['Live']), g('g1', 'Floods', '2010-01-01', 'Album'), g('g2', 'Collected', '2011-01-01', 'Album', ['Compilation']),
-      g('g3', 'Careful Now', '2012-05-01', 'Album'), g('g4', 'Careful Now Remixed', '2013-01-01', 'Album', ['Remix']), g('g5', 'Mount Ida Lights', '2014-02-01', 'EP'), g('g7', 'Single', '2014-06-01', 'Single')];
-    try {
-      await tornaFaristol('pref'); await pagina.click('[data-artista="3"]'); await pagina.waitForSelector('#s-artista.activa');
-      await pagina.click('[data-vei="3:seg"]'); await pagina.waitForSelector('[data-veides]');
-      igual(await pagina.locator('[data-veides]').count(), 2, 'files de «Des de quin?» (Careful Now i Careful Now (Unmasked), tots dos en rotació)');
-      await pagina.evaluate(() => [...document.querySelectorAll('[data-veides]')].find(b => b.firstChild.textContent.trim() === 'Careful Now').click());
-      await pagina.waitForSelector('#veins [data-triavei]', { timeout: 20000 });
-      let t = await pagina.locator('#full').innerText();
-      cal(t.includes('Mount Ida Lights') && t.includes('Killing Ground') && t.includes('Segons MusicBrainz'), 'el següent havia de sortir de MusicBrainz amb l\'EP i el directe: ' + JSON.stringify(t));
-      cal(!t.includes('Remixed') && !t.includes('Collected') && !/\bSingle\b/.test(t), 'les remescles, els recopilatoris i els senzills no hi han de ser: ' + JSON.stringify(t));
-      cal(t.includes('d\'un altre artista'), 'havia de dir per què no ha servit la Wikipedia (cas 3): ' + JSON.stringify(t));
-      cal(!(await pagina.locator('#full .substitueix').count()), 'James Murray no té proper: no hi ha res a substituir');
-      await pagina.click('#veins [data-triavei="0"]'); await esperaDesat();
-      igual(consulta('SELECT proper_titol AS t FROM preferent WHERE id = 3')[0].t, 'Mount Ida Lights', 'preferent.proper_titol de James Murray');
-      await pagina.click('[data-vei="3:ant"]'); await pagina.waitForSelector('[data-veides]');
-      await pagina.evaluate(() => [...document.querySelectorAll('[data-veides]')].find(b => b.firstChild.textContent.trim() === 'Careful Now').click());
-      await pagina.waitForSelector('#veins [data-triavei]', { timeout: 20000 });
-      t = await pagina.locator('#veins').innerText();
-      cal(t.includes('Floods') && !t.includes('Collected'), 'l\'anterior havia de ser Floods, sense el recopilatori: ' + JSON.stringify(t));
-      cal(/Substitueix «Mount Ida Lights»/.test(await pagina.locator('#full .substitueix').innerText()), 'ara sí que hi ha un proper a substituir');
-      await pagina.click('[data-tornafull]');
-      await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'); await A.canvia(D.posaProper(3, null)); });
-      await esperaDesat();
-    } finally { fonts.actiu = false; }
-  } },
+  // Obra VIII b (ACT-912, decisió de Ricard): fora tots els botons d'anterior i següent. Les dues comprovacions del disc
+  // següent i l'anterior des de la partida (ACT-647, ACT-648, ACT-651, ACT-652) proven una cosa que ja no és a la pantalla:
+  // es retiren i ho diu l'acta (ACT-924). La discografia sencera, els homònims i «Sense connexió» continuen a la de sota, i
+  // la marca de l'últim que ha sonat, a proves/obraVIIIb.mjs.
   { nom: 'veïns (ACT-649, 650): sense partida, «Tria de la discografia» amb els homònims a triar; sense connexió, «Sense connexió»; l\'última escolta resolta fa de partida', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol, fonts }) {
     await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21');
       await A.canvia(db => { db.run("INSERT INTO artista (id, nom_canonic) VALUES (930, 'Federico Durand')"); db.run('INSERT INTO preferent (id, artista_id, ordre) VALUES (930, 930, 99)'); }); });
     await esperaDesat(); await reobre(pagina); await tornaFaristol('pref');
     await pagina.click('[data-artista="930"]'); await pagina.waitForSelector('#s-artista.activa');
     let t = await pagina.locator('#s-artista').innerText();
-    cal(t.includes('Tria de la discografia') && !t.includes('Disc anterior'), 'sense partida, només «Tria de la discografia»: ' + JSON.stringify(t.slice(0, 400)));
+    // Obra VIII b (ACT-912): «Tria el proper» obre «El proper de X», la discografia sencera; ni anterior ni següent.
+    cal(t.includes('Tria el proper') && !t.includes('Disc anterior'), 'sense proper, «Tria el proper»: ' + JSON.stringify(t.slice(0, 400)));
     fonts.actiu = true;
     fonts.mb.artistes['Federico Durand'] = [{ id: 'mb-fd1', name: 'Federico Durand', disambiguation: 'Argentine ambient' }, { id: 'mb-fd2', name: 'Federico Durand', disambiguation: 'footballer' }];
     fonts.mb.grups['mb-fd1'] = [{ id: 'f2', title: 'Pequeñas melodías', 'first-release-date': '2015', 'primary-type': 'Album', 'secondary-types': [] },
       { id: 'f1', title: 'El idioma de las luciérnagas', 'first-release-date': '2011', 'primary-type': 'Album', 'secondary-types': [] },
       { id: 'f3', title: 'Lo mejor', 'first-release-date': '2019', 'primary-type': 'Album', 'secondary-types': ['Compilation'] }];
     try {
-      await pagina.click('[data-discografia="930"]'); await pagina.waitForSelector('#veins [data-veimb]', { timeout: 15000 });
+      await pagina.click('[data-properde="930"]'); await pagina.waitForSelector('#veins [data-veimb]', { timeout: 15000 });
       igual(await pagina.locator('#veins [data-veimb]').count(), 2, 'homònims de MusicBrainz per triar');
       await pagina.click('#veins [data-veimb="mb-fd1"]'); await pagina.waitForSelector('#veins [data-triavei]', { timeout: 15000 });
       t = await pagina.locator('#veins').innerText();
@@ -1291,7 +1243,7 @@ export const COMPROVACIONS = [
       await pagina.click('[data-tornafull]');
       const ctx = pagina.context(); await ctx.setOffline(true);
       try {
-        await pagina.click('[data-discografia="930"]'); await pagina.waitForSelector('#veins');
+        await pagina.click('[data-properde="930"]'); await pagina.waitForSelector('#veins');
         await pagina.waitForFunction(() => /Sense connexió/.test(document.getElementById('veins')?.textContent || ''), null, { timeout: 5000 });
       } finally { await ctx.setOffline(false); }
       await pagina.click('[data-tornafull]');
@@ -1319,7 +1271,7 @@ export const COMPROVACIONS = [
   // ───────── L'Afinació (v1.49, ACT-656 a ACT-686) ─────────
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
-    igual(consulta('PRAGMA user_version')[0].user_version, 15, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V)');
+    igual(consulta('PRAGMA user_version')[0].user_version, 16, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');
@@ -2602,6 +2554,7 @@ export const COMPROVACIONS = [
   ...RETOCS,   // els retocs del 28-11 (ACT-894 a ACT-898), en fitxer propi
   ...OBRA_CABINA,   // els retocs del 29-11: Inici amb fotos, La Cabina pantalla i obrir l'app (ACT-901 a ACT-919), en fitxer propi
   ...OBRA_VIII,     // l'obra VIII: la fitxa d'artista i de segell per a tots (ACT-884 c, ACT-887 b, ACT-888), en fitxer propi
+  ...OBRA_VIIIb,    // l'obra VIII b: el proper en un sol lloc (ACT-912 a ACT-915, estructura 16), en fitxer propi
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2680,48 +2633,13 @@ export const COMPROVACIONS = [
     igual(await pagina.locator('#full [data-vesartista]').count(), 0, '«Ves a l\'artista» ja no hi és: el nom de l\'artista és la porta (obra VIII, ACT-887 b)');
     await pagina.click('#full .cap-art [data-fitxaartista]'); await pagina.waitForSelector('#s-artista.activa');
     const t = await pagina.locator('#s-artista').innerText();
-    cal(t.includes('Disc anterior') && t.includes('Disc següent'), 'la pàgina de l\'artista havia de portar anterior i següent: ' + JSON.stringify(t.slice(0, 300)));
+    // Obra VIII b (ACT-912): ni anterior ni següent; el proper, a «El proper de X».
+    cal(!t.includes('Disc anterior') && !t.includes('Disc següent'), 'la pàgina de l\'artista ja no porta anterior i següent: ' + JSON.stringify(t.slice(0, 300)));
+    igual(await pagina.locator('#s-artista [data-properde]').count(), 1, 'la porta a «El proper de X»');
   } },
-  { nom: 'fitxa (ACT-771): un no preferent porta «Tria el següent de X»; triar-lo el fa preferent amb aquell disc de proper, i en sortir de rotació es pregunta pel següent', sintetic: true, async fes({ pagina, consulta, esperaDesat, fonts }) {
-    const ib = (name, prev, next) => `{{Infobox album\n| name = ${name}\n| type = studio\n| artist = [[Talk Talk]]\n| chronology = [[Talk Talk discography|Talk Talk]]\n${prev ? `| prev_title = ''[[${prev}]]''\n| prev_year = 1986\n` : ''}${next ? `| next_title = ''[[${next}]]''\n| next_year = 1991\n` : ''}}}`;
-    fonts.actiu = true;
-    fonts.wp.cerques['spirit of eden'] = ['Spirit of Eden'];
-    fonts.wp.pagines['Spirit of Eden'] = ib('Spirit of Eden', 'The Colour of Spring', 'Laughing Stock');
-    fonts.wp.pagines['Laughing Stock'] = ib('Laughing Stock', 'Spirit of Eden', null);
-    fonts.wp.pagines['The Colour of Spring'] = ib('The Colour of Spring', null, 'Spirit of Eden');
-    try {
-      const ids = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25');
-        let r, s; await A.canvia(db => { r = D.posaEnRotacio({ art: 'Talk Talk', tit: 'Spirit of Eden', min: 41, canal: 'youtube' })(db);
-          s = D.posaEnRotacio({ art: 'Banc Ningú', tit: 'Banc Res', min: 30, canal: 'youtube' })(db); }); return [r.id, s.id]; });
-      await esperaDesat(); await reobre(pagina);
-      await pagina.locator(`[data-fitxa="${ids[0]}"]`).first().click(); await pagina.waitForSelector('#full.obert');
-      igual(await pagina.locator('#full [data-vesartista]').count(), 0, 'un no preferent no porta «Ves a l\'artista»');
-      // ACT-800 (obra F): el botó es diu «Tria el proper de X» (ofereix el següent i l'anterior); abans, «Tria el següent de X».
-      cal(/Tria el proper de Talk Talk/.test(await pagina.locator('#full [data-triaseguent]').innerText().catch(() => '')), 'falta «Tria el proper de Talk Talk»');
-      await pagina.click('#full [data-triaseguent]'); await pagina.waitForSelector('#veins [data-triavei]', { timeout: 15000 });
-      cal((await pagina.locator('#veins').innerText()).includes('Laughing Stock'), 'el següent havia de ser Laughing Stock');
-      await pagina.click('#veins [data-triavei="0"]'); await esperaDesat();
-      igual(consulta(`SELECT pr.proper_titol AS t FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Talk Talk'`)[0]?.t, 'Laughing Stock', 'Preferent.proper_titol de Talk Talk després de triar el següent');
-      // Sortir de rotació: després de la nota, la pregunta pel següent o l'anterior, perquè ara és preferent.
-      await reobre(pagina);
-      await pagina.locator(`[data-fitxa="${ids[0]}"]`).first().click(); await pagina.waitForSelector('#full.obert');
-      await pagina.click('#full [data-treure]'); await pagina.waitForSelector('#full [data-punt]');
-      await pagina.locator('#full [data-punt]').first().click();
-      await pagina.waitForSelector('#full.obert [data-veisortida]', { timeout: 5000 }).catch(() => {});
-      igual(await pagina.locator('#full.obert [data-veisortida]').count(), 2, 'després de la nota d\'un preferent, anterior i següent');
-      await pagina.click('#full [data-veisortida*=":seg:"]'); await pagina.waitForSelector('#veins [data-triavei]', { timeout: 15000 });
-      cal((await pagina.locator('#full').innerText()).includes('des de «Spirit of Eden»'), 'el següent es compta des del disc que surt');
-      await pagina.click('[data-tornafull]'); await esperaDesat();
-      // Un no preferent: la nota i prou.
-      await reobre(pagina);
-      await pagina.locator(`[data-fitxa="${ids[1]}"]`).first().click(); await pagina.waitForSelector('#full.obert');
-      await pagina.click('#full [data-treure]'); await pagina.waitForSelector('#full [data-punt]');
-      await pagina.locator('#full [data-punt]').first().click(); await pagina.waitForTimeout(600);
-      igual(await pagina.locator('#full.obert [data-veisortida]').count(), 0, 'un no preferent no porta la pregunta');
-      igual(consulta(`SELECT COUNT(*) AS n FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE ar.nom_canonic = 'Banc Ningú'`)[0].n, 0, 'Banc Ningú continua sense Preferent');
-      await esperaDesat();
-    } finally { fonts.actiu = false; }
-  } },
+  // Obra VIII b (ACT-914, decisió de Ricard): desapareix la porta «Tria el proper de X» que feia preferent un no preferent, i
+  // la pregunta d'anterior i següent en sortir (ACT-915). La comprovació que la provava es retira (ACT-924); el que la
+  // substitueix (el proper d'un no preferent sense fer-lo preferent, i el bloc en sortir) és a proves/obraVIIIb.mjs.
   { nom: 'fitxa (ACT-772 a): «Com els altres de X» posa d\'un toc el gènere més repetit de l\'artista; amb empat no surt', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const ids = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'), F = await import('./js/afinacio.js?v=4');
       const o = {};

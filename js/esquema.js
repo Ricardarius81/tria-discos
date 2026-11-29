@@ -307,6 +307,14 @@ export const MIGRACIONS = [
   `
   ALTER TABLE edicio ADD COLUMN data_ordre_rotacio TEXT;
   UPDATE edicio SET data_ordre_rotacio = data_referencia_rotacio WHERE rotacio_actual = 1;
+  `,
+  // v16 · obra VIII b (v1.61, ACT-914): artista.proper_titol, el proper de qualsevol artista, sigui preferent o no. Abans
+  //   vivia a preferent.proper_titol, i triar-ne un en un no preferent el feia preferent sense dir-ho. En migrar: els
+  //   propers d'avui passen de preferent a artista, i el de preferent es buida (deixa de fer-se servir: un sol lloc).
+  `
+  ALTER TABLE artista ADD COLUMN proper_titol TEXT;
+  UPDATE artista SET proper_titol = (SELECT p.proper_titol FROM preferent p WHERE p.artista_id = artista.id AND p.proper_titol IS NOT NULL AND TRIM(p.proper_titol) <> '' LIMIT 1);
+  UPDATE preferent SET proper_titol = NULL;
   `
 ];
 

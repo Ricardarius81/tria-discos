@@ -178,8 +178,10 @@ export function carrega(db, ara = new Date().toISOString()) {
         parts++;
       });
     }
-    PREFERENTS.forEach(([n, proper], i) =>
-      db.run('INSERT INTO preferent (artista_id, ordre, proper_titol) VALUES (?, ?, ?)', [id[n], i + 1, proper]));
+    PREFERENTS.forEach(([n, proper], i) => {   // estructura 16 (ACT-914): el proper viu a Artista
+      db.run('INSERT INTO preferent (artista_id, ordre) VALUES (?, ?)', [id[n], i + 1]);
+      if (proper) db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [proper, id[n]]);
+    });
     db.run('INSERT INTO meta (clau, valor) VALUES (?, ?)', ['llavor', JSON.stringify({
       lot: LOT, data: ara, artistes: ARTISTES.length, albums: Object.keys(albums).length, edicions, parts, preferents: PREFERENTS.length })]);
     db.exec('COMMIT');
@@ -198,7 +200,7 @@ export function resum(db) {
     FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id
     WHERE e.rotacio_actual = 1 ORDER BY e.id DESC`)[0]?.values || [];
   const pref = db.exec(`
-    SELECT ar.nom_canonic, p.proper_titol FROM preferent p JOIN artista ar ON ar.id = p.artista_id ORDER BY p.ordre`)[0]?.values || [];
+    SELECT ar.nom_canonic, ar.proper_titol FROM preferent p JOIN artista ar ON ar.id = p.artista_id ORDER BY p.ordre`)[0]?.values || [];
   return {
     rotacio: files.map(([tit, art, ed, min, canal, viva, nParts, conjunt]) => ({ tit, art, ed, min, canal, viva, nParts, conjunt })),
     preferents: pref.map(([nom, proper]) => ({ nom, proper }))

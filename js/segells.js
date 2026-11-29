@@ -130,6 +130,23 @@ function ordena(eds) {
   for (const e of eds) { const n = numeroCataleg(e.cataleg); if (n !== null && !per.has(n)) per.set(n, { ...e, n }); }
   return [...per.values()].sort((a, b) => a.n - b.n);
 }
+// La fulla «El proper de X» d'un segell (obra VIII b, ACT-912, ACT-913): tot el catàleg per número (com a molt 300 entrades,
+// el límit de sempre), amb la marca a l'últim que ha sonat o és en rotació (s.rot, s.darrer: Escolta.data_hora). Sense
+// connexió o sense llista: { error } i, a la pantalla, només «Escriu-lo tu». { font, eds, marca } amb eds ordenades.
+export async function catalegDeSegell(db, s) {
+  if (!navigator.onLine) return { sense: true };
+  const ref = s.rot || s.darrer;
+  const numFitxa = ref ? llista(ref.codis_cataleg).map(numeroCataleg).find(n => n !== null) ?? null : null;
+  for (const [k, via] of [['mb', () => deMusicBrainz(s.nom)], ['dg', () => deDiscogs(s.discogs_id)]]) {
+    let l = memo.get(k + '|' + s.nom);
+    if (!l) { try { l = await via(); } catch { l = null; } if (l) memo.set(k + '|' + s.nom, l); }
+    if (!l) continue;
+    const ord = ordena(l.eds).slice(0, 300);
+    const marca = ref ? ord.find(e => norm(e.titol) === norm(ref.titol))?.n ?? numFitxa : null;
+    return { font: l.font, eds: ord, marca };
+  }
+  return { error: `No he trobat la llista de ${s.nom} a MusicBrainz ni a Discogs.` };
+}
 // { font, partida, anterior, seguent } o { error }.
 export async function veinsDeSegell(db, s) {
   const ref = s.rot || s.darrer;

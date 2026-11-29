@@ -39,11 +39,16 @@ export const OBRA_G = [
       r('Banc Anterior', 'Banc Abans', 'H|N043'), r('Banc Següent', 'Banc Altre', 'no.230'), r('Banc Sense', 'Y', null)] };
     await alsSegells(pagina);
     await pagina.locator('#segells [data-segell]').nth(1).click(); await pagina.waitForSelector('#full.obert');
-    await pagina.click('#full [data-segvei]');
-    await pagina.waitForSelector('#full [data-segposaproper]', { timeout: 15000 }).catch(() => {});
-    const t = await pagina.locator('#full').innerText();
-    cal(/Anterior: Banc Anterior/.test(t) && /Següent ▶: Banc Següent/.test(t) && /226/.test(t), 'anterior (43) i següent (230) des del 226: ' + JSON.stringify(t.slice(0, 400)));
-    await pagina.locator('#full [data-segposaproper]').nth(1).click(); await esperaDesat();
+    // Obra VIII b (ACT-912, ACT-913): sense anterior i següent; «El proper de X» porta tot el catàleg pel número de darrere,
+    // marcat el de la rotació o l'últim que ha sonat (226).
+    igual(await pagina.locator('#full [data-segvei]').count(), 0, 'ni anterior ni següent al segell');
+    await pagina.click('#full [data-segproperde]');
+    await pagina.waitForSelector('#full #segcat [data-segtriacat]', { timeout: 15000 }).catch(() => {});
+    const t = await pagina.locator('#segcat').innerText();
+    cal(t.indexOf('Banc Anterior') >= 0 && t.indexOf('Banc Anterior') < t.indexOf('Banc Disc G') && t.indexOf('Banc Disc G') < t.indexOf('Banc Següent') && t.indexOf('Banc Següent') < t.indexOf('Banc Lluny') && !t.includes('Banc Sense'),
+      'el catàleg pel número (43, 226, 230, 300; sense número, fora): ' + JSON.stringify(t.slice(0, 400)));
+    cal((await pagina.locator('#segcat [data-darrer]').innerText().catch(() => '')).includes('Banc Disc G'), 'la marca és al 226');
+    await pagina.locator('#segcat [data-segtriacat]', { hasText: 'Banc Següent' }).click(); await esperaDesat();
     const p = consulta(`SELECT proper_artista, proper_titol FROM segell_preferent WHERE nom = 'Home Normal'`)[0];
     igual(JSON.stringify(p), JSON.stringify({ proper_artista: 'Banc Altre', proper_titol: 'Banc Següent' }), 'segell_preferent.proper_artista i proper_titol');
     await posa(pagina, 'Banc Altre', 'Banc Següent'); await esperaDesat();

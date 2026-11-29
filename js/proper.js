@@ -1,7 +1,7 @@
 // Obra A (ACT-812, ACT-813): el proper i la fitxa. Fitxer nou perquè faristol.js no creixi (ACT-756).
 //  · «Era aquest el proper?» (ACT-812, 1.1): el proper es compara normalitzat (ACT-557, escoltes.norm); si el disc que entra
 //    en rotació no hi coincideix però és del mateix artista (o d'un altre nom seu, Persona), la màquina pregunta UNA vegada,
-//    en aquell moment. Sense camp nou: la pregunta viu només a la pantalla. Camps: preferent.proper_titol, album.titol,
+//    en aquell moment. Sense camp nou: la pregunta viu només a la pantalla. Camps: artista.proper_titol (estructura 16), album.titol,
 //    artista.persona, edicio.rotacio_actual.
 //  · El proper reconegut a la safata (ACT-812, 1.2 B): un disc nou que és el proper d'un preferent ho diu a la targeta.
 //  · La durada de MusicBrainz per al proper (ACT-812, 1.2 A): la proposta; ningú entra sense durada.
@@ -21,44 +21,61 @@ const llista = s => { try { return s ? JSON.parse(s) : []; } catch { return []; 
 // Les edicions que ara són en rotació (per saber, després d'un canvi, quines hi acaben d'entrar).
 export const enRotacio = db => new Set(files(db, 'SELECT id FROM edicio WHERE rotacio_actual = 1').map(x => x.id));
 
-// Per a cada edició que acaba d'entrar: els preferents del mateix artista (Persona) amb un proper que NO és aquest títol.
-// (Si coincidís, esborraProperSiEsAquest ja l'hauria esborrat: aquí només queden els dubtes.)
+// Estructura 16 (obra VIII b, ACT-914): el proper viu a Artista (artista.proper_titol) per a tots els artistes; aquí
+// la clau és sempre Artista.id (aid), ja no Preferent.id.
+const AMB_PROPER = `SELECT ar.id, ar.proper_titol, ar.nom_canonic AS nom, ar.variants, COALESCE(ar.persona, ar.nom_canonic) AS p
+                    FROM artista ar WHERE ar.proper_titol IS NOT NULL AND TRIM(ar.proper_titol) <> ''`;
+
+// Per a cada edició que acaba d'entrar: els artistes del mateix nom (Persona) amb un proper que NO és aquest títol.
+// (Si coincidís, esborraProperSiEsAquest ja l'hauria esborrat: aquí només queden els dubtes.) Ara per a tots els artistes.
 export function dubtesProper(db, ids) {
   const out = [];
   for (const id of ids) {
     const e = un(db, `SELECT e.id, a.titol, COALESCE(ar.persona, ar.nom_canonic) AS p FROM edicio e JOIN album a ON a.id = e.album_id
                       JOIN artista ar ON ar.id = a.artista_id WHERE e.id = ? AND e.rotacio_actual = 1`, [id]);
     if (!e) continue;
-    for (const x of files(db, `SELECT pr.id, pr.proper_titol, ar.nom_canonic AS nom, COALESCE(ar.persona, ar.nom_canonic) AS p FROM preferent pr
-                               JOIN artista ar ON ar.id = pr.artista_id WHERE pr.proper_titol IS NOT NULL`))
+    for (const x of files(db, AMB_PROPER))
       if (norm(x.p) === norm(e.p) && norm(x.proper_titol) !== norm(e.titol))
-        out.push({ pid: x.id, nom: x.nom, proper: x.proper_titol, edicio: e.id, titol: e.titol });
+        out.push({ aid: x.id, nom: x.nom, proper: x.proper_titol, edicio: e.id, titol: e.titol });
   }
   return out;
 }
-export const esborraProper = pid => db => db.run('UPDATE preferent SET proper_titol = NULL WHERE id = ?', [pid]);
+export const posaProper = (aid, titol) => db => db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [String(titol ?? '').trim() || null, aid]);
+export const esborraProper = aid => posaProper(aid, null);
 
-// El preferent (i el seu proper) d'un artista, per Persona.
+// El proper d'un artista: el seu o, si no en té, el d'un altre nom seu (Persona). { aid, nom, proper_titol } o null.
 export function properDe(db, artistaId) {
   const a = un(db, 'SELECT COALESCE(persona, nom_canonic) AS p FROM artista WHERE id = ?', [artistaId]); if (!a) return null;
-  return files(db, `SELECT pr.id, pr.proper_titol, ar.nom_canonic AS nom, COALESCE(ar.persona, ar.nom_canonic) AS p FROM preferent pr
-                    JOIN artista ar ON ar.id = pr.artista_id WHERE pr.proper_titol IS NOT NULL`)
-    .find(x => norm(x.p) === norm(a.p)) || null;
+  const tots = files(db, AMB_PROPER).filter(x => norm(x.p) === norm(a.p));
+  const x = tots.find(y => y.id === artistaId) || tots[0];
+  return x ? { aid: x.id, id: x.id, nom: x.nom, proper_titol: x.proper_titol } : null;
 }
 
-// La targeta de disc nou de la safata (1.2 B): és el proper d'algun preferent? Per nom d'artista (canònic o variant) i títol.
+// La targeta de disc nou de la safata (1.2 B): és el proper d'algun artista? Per nom d'artista (canònic o variant) i títol.
 export function properDelDisc(db, artista, titol) {
   const n = norm(artista), t = norm(titol); if (!n || !t) return null;
-  for (const x of files(db, `SELECT pr.id, pr.proper_titol, ar.nom_canonic AS nom, ar.variants, COALESCE(ar.persona, ar.nom_canonic) AS p
-                             FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE pr.proper_titol IS NOT NULL`)) {
+  for (const x of files(db, AMB_PROPER)) {
     if (norm(x.proper_titol) !== t) continue;
     const noms = new Set([x.nom, x.p, ...llista(x.variants)].map(norm));
     for (const o of files(db, 'SELECT nom_canonic, variants FROM artista WHERE COALESCE(persona, nom_canonic) = ?', [x.p]))
       for (const v of [o.nom_canonic, ...llista(o.variants)]) noms.add(norm(v));
-    if (noms.has(n)) return { pid: x.id, nom: x.nom, proper: x.proper_titol };
+    if (noms.has(n)) return { aid: x.id, nom: x.nom, proper: x.proper_titol };
   }
   return null;
 }
+
+// La marca de la fulla «El proper de X» (ACT-913): el títol del disc de l'artista (o d'un altre nom seu, Persona) amb
+// l'Escolta més recent (Escolta.data_hora). Sense escoltes, null: la fulla s'obre per dalt.
+export function darrerQueHaSonat(db, artistaId) {
+  const a = un(db, 'SELECT COALESCE(persona, nom_canonic) AS p FROM artista WHERE id = ?', [artistaId]); if (!a) return null;
+  const ids = files(db, 'SELECT id, COALESCE(persona, nom_canonic) AS p FROM artista').filter(x => norm(x.p) === norm(a.p)).map(x => Number(x.id));
+  if (!ids.length) return null;
+  return un(db, `SELECT al.titol FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id
+                 WHERE al.artista_id IN (${ids.join(',')}) ORDER BY s.data_hora DESC, s.id DESC LIMIT 1`)?.titol || null;
+}
+
+// Qui porta el bloc del proper en sortir de rotació (ACT-915, 5): els preferents i els no preferents que ja tenen proper.
+export const portaBlocProper = (db, artistaId) => !!un(db, 'SELECT id FROM preferent WHERE artista_id = ?', [artistaId]) || !!properDe(db, artistaId);
 
 // La durada de MusicBrainz d'un àlbum per artista i títol: la primera edició oficial que en dona la llargada de les pistes.
 // Torna { minuts, font } o null. MusicBrainz demana una consulta per segon: aquí en són dues, seguides d'una espera.

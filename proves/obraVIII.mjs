@@ -33,7 +33,8 @@ export const OBRA_VIII = [
     await pagina.click('#s-artista [data-estrella]'); await esperaDesat();
     igual(consulta('SELECT COUNT(*) AS n FROM preferent WHERE artista_id = ?', [x.aid])[0].n, 1, 'Preferent amb l\'estrella');
     await pagina.waitForSelector('#s-artista [data-estrella][aria-pressed="true"]');
-    cal(await pagina.locator('#s-artista [data-triaproper], #s-artista [data-discografia], #s-artista [data-vei]').count() >= 1, 'el preferent no porta el seu proper');
+    // obra VIII b: la porta al proper és data-properde («El proper de X»)
+    cal(await pagina.locator('#s-artista [data-properde], #s-artista [data-triaproper], #s-artista [data-discografia], #s-artista [data-vei]').count() >= 1, 'el preferent no porta el seu proper');
     await pagina.click('#s-artista [data-estrella]'); await esperaDesat();
     igual(consulta('SELECT COUNT(*) AS n FROM preferent WHERE artista_id = ?', [x.aid])[0].n, 0, 'Preferent després de treure l\'estrella');
   } },

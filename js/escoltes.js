@@ -53,15 +53,15 @@ export const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(
 // ACT-619 (opció B de Ricard, 5-11): el «proper» d'un preferent només s'esborra quan entra en rotació el disc que diu,
 // amb el mateix títol (la normalització de la ACT-557) i d'aquest artista o d'un altre nom seu (Persona). Si entra un altre
 // disc seu, el proper es queda: no es pinta mentre l'artista té disc en rotació, i torna quan se'n queda sense.
-// Camps: preferent.proper_titol, album.titol, artista.persona.
+// Camps: artista.proper_titol (estructura 16, ACT-914: per a tots els artistes; abans preferent.proper_titol), album.titol,
+// artista.persona.
 export function esborraProperSiEsAquest(db, edicioId) {
   const e = un(db, `SELECT a.titol, COALESCE(ar.persona, ar.nom_canonic) AS p FROM edicio e JOIN album a ON a.id = e.album_id
                     JOIN artista ar ON ar.id = a.artista_id WHERE e.id = ?`, [edicioId]);
   if (!e || !norm(e.titol)) return 0;
-  const ps = files(db, `SELECT pr.id, pr.proper_titol, COALESCE(ar.persona, ar.nom_canonic) AS p FROM preferent pr
-                        JOIN artista ar ON ar.id = pr.artista_id WHERE pr.proper_titol IS NOT NULL`)
+  const ps = files(db, `SELECT ar.id, ar.proper_titol, COALESCE(ar.persona, ar.nom_canonic) AS p FROM artista ar WHERE ar.proper_titol IS NOT NULL`)
     .filter(x => norm(x.p) === norm(e.p) && norm(x.proper_titol) === norm(e.titol));
-  for (const x of ps) db.run('UPDATE preferent SET proper_titol = NULL WHERE id = ?', [x.id]);
+  for (const x of ps) db.run('UPDATE artista SET proper_titol = NULL WHERE id = ?', [x.id]);
   // Obra G (7.1): el proper d'un Segell Preferent, igual: el mateix títol normalitzat i, si en té, el mateix artista.
   try {
     for (const s of files(db, 'SELECT id, proper_artista, proper_titol FROM segell_preferent WHERE proper_titol IS NOT NULL'))

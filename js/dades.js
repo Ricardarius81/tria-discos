@@ -97,7 +97,7 @@ export function edicio(db, id) {
 // ───────── Artistes Preferents ─────────
 export function preferents(db) {
   const ps = files(db, `
-    SELECT p.id, p.ordre, p.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, ar.retrat, ar.retrat_origen, ar.variants
+    SELECT p.id, p.ordre, ar.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, ar.retrat, ar.retrat_origen, ar.variants
     FROM preferent p JOIN artista ar ON ar.id = p.artista_id ORDER BY p.ordre, p.id`);
   const rot = rotacio(db);
   for (const p of ps) p.rot = rot.find(e => e.artista_id === p.artista_id) || null;
@@ -110,7 +110,7 @@ export function preferents(db) {
 // (una escolta amb alguna pista pendent encara no està resolta; les cançons de les llistes no fan escolta, ACT-640).
 // Cada disc porta els noms de l'artista (nom canònic i variants, normalitzats) per reconèixer-lo a fora.
 export function partidesVei(db, preferentId) {
-  const p = un(db, `SELECT pr.id, pr.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, COALESCE(ar.persona, ar.nom_canonic) AS pers
+  const p = un(db, `SELECT pr.id, ar.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, COALESCE(ar.persona, ar.nom_canonic) AS pers
                     FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE pr.id = ?`, [preferentId]);
   if (!p) return null;
   const abast = files(db, 'SELECT id, nom_canonic, variants, COALESCE(persona, nom_canonic) AS pers FROM artista').filter(a => norm(a.pers) === norm(p.pers));
@@ -310,7 +310,8 @@ export const afegeixPreferentId = artistaId => db => {
 };
 export const treuPreferent = id => db => db.run('DELETE FROM preferent WHERE id = ?', [id]);
 export const ordenaPreferents = ids => db => ids.forEach((id, i) => db.run('UPDATE preferent SET ordre = ? WHERE id = ?', [i + 1, id]));
-export const posaProper = (id, titol) => db => db.run('UPDATE preferent SET proper_titol = ? WHERE id = ?', [titol || null, id]);
+// El proper d'un artista, sigui preferent o no (estructura 16, ACT-914): id és Artista.id. Triar-lo no el fa preferent.
+export const posaProper = (artistaId, titol) => db => db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [String(titol ?? '').trim() || null, artistaId]);
 
 // ───────── portades i retrats (bloc 3.2) ─────────
 // edicio.portada: la referència a Cover Art Archive, «release-group/<mbid>» o «release/<mbid>».
