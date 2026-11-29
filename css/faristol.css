@@ -999,3 +999,32 @@ header.barra{gap:10px}
 .pila-nom .fp-ic svg{width:18px; height:18px}
 .pila-nom .fl{font-size:22px; color:var(--os-3)}
 body[data-estil="ricard"] .afegeix.sota-pila{margin:4px 0 12px}
+
+/* Retocs del 29-11 (ACT-901, ACT-902, ACT-909 a ACT-911, ACT-917 a ACT-919). */
+/* Inici: fotos quadrades com les portades (radi 12, la seva ombra), tres per fila, el nom en Archivo; el títol en una línia. */
+.ini-tile, .ini-peu .ini-baix .ini-tile{border-radius:12px; box-shadow:0 12px 26px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06)}
+.ini-tile img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block}
+.ini-peu .ini-baix{border-radius:16px; padding:8px 10px 8px 8px}
+.ini-peu .ini-baix .ini-tile{width:58px; border-radius:10px}
+.ini-peu #btAfinacio .punt{top:5px; right:5px; width:12px; height:12px; z-index:1}
+.ini-cap{padding:2px 18px 20px}
+.ini-cap h1{white-space:nowrap; overflow:hidden; font-stretch:62%; font-size:min(52px, 13.2vw); line-height:.9; letter-spacing:-.02em}
+/* A Inici, ni Tornar ni títol petit: l'«enrere» del mòbil tanca l'app. */
+body[data-sup="inici"] #btTornar{visibility:hidden}
+body[data-sup="inici"] header.barra{justify-content:flex-end}
+/* El títol petit i els títols de les subpantalles, en Archivo; els de les subpantalles, centrats al seu espai. */
+body[data-estil="ricard"] #btInici.marca{font-family:var(--titol)}
+body[data-estil="ricard"] .subpestanyes button{text-align:center; font-family:var(--titol)}
+/* La fitxa: el botó de preferent més avall, perquè el nom de l'artista respiri. */
+.cap-txt .pref-cap{margin:12px 0 8px}
+/* L'exclamació de les còpies: una icona pròpia, a l'esquerra del Lloc, sense forat reservat (ACT-902, ACT-919). */
+.alerta-cap{display:none; appearance:none; border:0; cursor:pointer; flex:none; width:30px; height:30px; border-radius:15px; background:#E5484D; color:#fff;
+  font:900 17px/1 var(--titol); place-items:center; padding:0}
+body.sense-copia .alerta-cap{display:grid}
+/* La Cabina, pantalla: cinc seccions amb subtítol. */
+#s-cabina{padding:0 14px 28px}
+#s-cabina .cap h1{margin:0 0 6px}
+#s-cabina .cap h1.h-sub{font-size:40px}
+.cab-sec{margin:18px 0 0}
+.cab-sec h2{margin:0 0 6px; font-family:var(--titol); font-weight:900; font-stretch:70%; font-size:24px; line-height:1; color:var(--accent)}
+.cab-sec .llista-ajust{margin:0}

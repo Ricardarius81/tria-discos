@@ -19,6 +19,7 @@ import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
 import { OBRA_VII } from './obraVII.mjs';
 import { RETOCS } from './retocs.mjs';
+import { OBRA_CABINA } from './obraCabina.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -36,15 +37,15 @@ export async function esperaALaPagina(pagina, f, arg, { timeout = 10000, msg = '
 }
 async function espera(cond, msg, max = 10000) { const t = Date.now(); while (!cond()) { if (Date.now() - t > max) throw new Error(msg); await new Promise(r => setTimeout(r, 150)); } }
 async function fesUnaAra(pagina) {
-  await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('[data-copiaara]');
-  await pagina.click('[data-copiaara]');
+  await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#s-cabina [data-copiaara]');   // La Cabina, pantalla (ACT-909)
+  await pagina.click('#s-cabina [data-copiaara]');
   await pagina.waitForFunction(() => /Còpia (de seguretat )?feta|No s'ha/.test(document.getElementById('avisTxt')?.textContent || ''), null, { timeout: 10000 });
-  await pagina.click('[data-tornafull]').catch(() => {}); await pagina.waitForTimeout(300);
+  await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300);
 }
 // Recarregar i tornar a Discos en Rotació. Des de la ACT-743, recarregar es queda on era: aquí es torna a l'inici a mà,
 // perquè les comprovacions de després parteixen d'allà. La que prova la ACT-743 recarrega pel seu compte.
 async function reobre(pagina) {
-  await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden])', { timeout: 10000 });
+  await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 });
   await pagina.waitForFunction(() => !document.body.classList.contains('desconnectat'), null, { timeout: 8000 });
   await pagina.evaluate(() => { if (document.querySelector('#full.obert')) document.querySelector('#fons')?.click(); document.querySelector('[data-anar="faristol"]')?.click(); document.querySelector('[data-sub="rot"]')?.click(); });
   await pagina.waitForSelector('#s-faristol.activa', { timeout: 10000 });
@@ -102,8 +103,10 @@ export const COMPROVACIONS = [
   { nom: 'arrenca: sense còpia al mòbil, demana entrar amb Google', async fes({ pagina }) {
     await pagina.waitForSelector('#entra', { timeout: 10000 });
   } },
-  { nom: 'connecta: un toc obre l\'arxiu del Drive i surt el Faristol', async fes({ pagina, esperaDesat }) {
+  { nom: 'connecta: un toc obre l\'arxiu del Drive i surt Inici (ACT-918; abans, el Faristol)', async fes({ pagina, esperaDesat }) {
     await pagina.click('#entra');
+    await pagina.waitForSelector('#s-inici.activa', { timeout: 10000 });
+    await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
     await pagina.waitForSelector('#s-faristol.activa', { timeout: 10000 });
     cal(await pagina.isVisible('#btInici'), 'Inici no surt (obra VI: substitueix el peu de navegació)');
     await esperaDesat(12000);
@@ -354,14 +357,14 @@ export const COMPROVACIONS = [
     igual(v.ignorades, 0, 'targetes ignorades al veredicte');
   } },
   { nom: 'ignora sempre: un botó de La Cabina obre la llista, i «Treu-lo» la buida', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
-    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#full.obert');
-    await pagina.locator('#full [data-ignorats]').click(); await pagina.waitForTimeout(150);
-    const b = pagina.locator('#full [data-treuignora="Beck Did It Better"]');
+    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#s-cabina.activa');   // pantalla des de la ACT-909
+    await pagina.locator('#s-cabina [data-ignorats]').click(); await pagina.waitForTimeout(150);
+    const b = pagina.locator('#s-cabina [data-treuignora="Beck Did It Better"]');
     cal(await b.count() === 1, 'el botó de La Cabina no obre la llista amb el nom');
     await b.click(); await esperaDesat();
     igual(consulta("SELECT valor FROM meta WHERE clau = 'ignora-sempre'")[0]?.valor, '[]', 'meta ignora-sempre després de treure');
     igual(consulta("SELECT estat FROM scrobble WHERE artista = 'Beck Did It Better'")[0].estat, 'ignorat', 'el ja ignorat s\'hi queda');
-    await pagina.click('[data-tornafull]'); await pagina.waitForTimeout(200);
+    await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); }); await pagina.waitForTimeout(200);   // La Cabina, pantalla (ACT-909): es torna al Faristol
   } },
 
   // ───────── 3-11: el grup a la safata, i les fitxes a pantalla completa ─────────
@@ -404,9 +407,10 @@ export const COMPROVACIONS = [
     await pagina.locator('#reixa .coberta[data-fitxa]').first().click(); await pagina.waitForSelector('#full.obert'); await pagina.waitForTimeout(150);
     let b = await alt(); cal(b.y < 1 && b.h > 840, `la fitxa no és a pantalla completa (y=${Math.round(b.y)}, h=${Math.round(b.h)})`);
     await pagina.click('[data-tornafull]'); await pagina.waitForTimeout(150);
-    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#full.obert'); await pagina.waitForTimeout(150);
-    b = await alt(); cal(b.y < 1 && b.h > 840, 'La Cabina no és a pantalla completa');
-    await pagina.click('[data-tornafull]'); await pagina.waitForTimeout(150);
+    // Des de la ACT-909, La Cabina és una pantalla, no una fulla: aquí es mira la fulla del Lloc, que segueix sent baixa.
+    await pagina.click('#btLloc'); await pagina.waitForSelector('#full.obert'); await pagina.waitForTimeout(150);
+    b = await alt(); cal(b.y > 100, 'la fulla del Lloc ha passat a pantalla completa');
+    await pagina.click('#fons'); await pagina.waitForTimeout(150);
     await pagina.locator('#reixa .disc.grup [data-grupplay]').click(); await pagina.waitForSelector('#full.obert'); await pagina.waitForTimeout(150);
     b = await alt(); cal(b.y > 100, 'la fulla del ▶ del grup ha passat a pantalla completa');
     await pagina.click('[data-tornafull]'); await pagina.waitForTimeout(150);
@@ -1152,11 +1156,12 @@ export const COMPROVACIONS = [
     const al = JSON.parse(consulta(`SELECT valor FROM meta WHERE clau = 'copia-alarma'`)[0]?.valor || 'null');
     cal(al?.baixades?.[0]?.taula === 'scrobble' && al.baixades[0].abans - al.baixades[0].ara === 5, 'meta copia-alarma: ' + JSON.stringify(al));
     cal(await pagina.evaluate(() => document.body.classList.contains('sense-copia')), 'no surt l\'exclamació vermella');
-    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForTimeout(300);
-    cal((await pagina.locator('#full').innerText()).includes('5 pistes de ListenBrainz menys'), 'La Cabina no diu quantes pistes falten');
-    await pagina.click('[data-alarmaok]'); await pagina.waitForTimeout(500);
+    igual(await pagina.evaluate(() => document.body.dataset.alerta), 'alarma', 'el motiu de l\'exclamació (ACT-919)');
+    await pagina.click('#btAlerta'); await pagina.waitForSelector('#s-cabina.activa'); await pagina.waitForTimeout(300);   // ACT-919: porta a la fila
+    cal((await pagina.locator('#s-cabina').innerText()).includes('5 pistes de ListenBrainz menys'), 'La Cabina no diu quantes pistes falten');
+    await pagina.click('#s-cabina [data-alarmaok]'); await pagina.waitForTimeout(500);
     await pagina.waitForFunction(() => !document.body.classList.contains('sense-copia'), null, { timeout: 5000 });
-    await pagina.click('[data-tornafull]').catch(() => {});
+    await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300);
   } },
   { nom: 'còpia: si baixen els artistes, una nota a la safata que diu quants i es confirma amb un toc; les escoltes de l\'app no avisen', async fes({ drive, pagina, consulta, esperaDesat, obreSafata }) {
     await esperaDesat();
@@ -2073,7 +2078,7 @@ export const COMPROVACIONS = [
   } },
   { nom: 'recarregar (ACT-743): es queda a la mateixa pestanya, subpantalla i alçada, amb la fitxa oberta; una fulla de la fitxa no torna, torna la fitxa; obrir de nou va a Discos en Rotació', sintetic: true, async fes({ pagina, consulta, ORIGEN }) {
     const id = consulta("SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Disc Dorm'")[0].id;
-    const recarrega = async () => { await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await pagina.waitForTimeout(400); };
+    const recarrega = async () => { await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await pagina.waitForTimeout(400); };
     // 1. L'Historial, avall
     await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click()); await pagina.click('[data-sub="hist"]'); await pagina.waitForTimeout(250);
     await pagina.evaluate(() => window.scrollTo(0, 900)); await pagina.waitForTimeout(150);
@@ -2094,17 +2099,18 @@ export const COMPROVACIONS = [
     cal(!(await pagina.locator('#full').innerText()).includes('Instrumental'), 'ha tornat la fulla dels tags, i no havia de tornar');
     // 4. Obrir l'app de nou (una sessió nova, com amb l'app tancada del tot): Discos en Rotació. Des de la ACT-770, només si
     //    han passat més de 15 minuts des de l'últim ús (tria-pantalla.t); el cas de menys de 15 el prova l'obra 2.
-    await pagina.evaluate(() => { for (const m of [localStorage, sessionStorage]) { const p = JSON.parse(m.getItem('tria-pantalla') || 'null'); if (p) { p.t = Date.now() - 16 * 60e3; m.setItem('tria-pantalla', JSON.stringify(p)); } } });
+    // ACT-918: des del 29-11, passats 30 minuts, Inici (abans, 15 minuts i Discos en Rotació).
+    await pagina.evaluate(() => { for (const m of [localStorage, sessionStorage]) { const p = JSON.parse(m.getItem('tria-pantalla') || 'null'); if (p) { p.t = Date.now() - 31 * 60e3; m.setItem('tria-pantalla', JSON.stringify(p)); } } });
     const nova = await pagina.context().newPage();
     try {
-      await nova.goto(ORIGEN + '/index.html'); await nova.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await nova.waitForTimeout(400);
-      igual(await nova.locator('#s-faristol.activa #p-rot.activa').count(), 1, 'obrir de nou va a Discos en Rotació');
+      await nova.goto(ORIGEN + '/index.html'); await nova.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await nova.waitForTimeout(400);
+      igual(await nova.locator('#s-inici.activa').count(), 1, 'obrir de nou passats 30 minuts va a Inici (ACT-918)');
       cal(await nova.locator('#full.obert').count() === 0, 'obrir de nou no obre cap fitxa');
     } finally { await nova.close(); }
     await pagina.click('[data-tornafull]'); await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click()); await pagina.click('[data-sub="rot"]');
   } },
   { nom: 'recarregar a la safata (ACT-748): es queda a la safata (tria-pantalla.sup), i «← Tornar» va on era abans, pintat (tria-pantalla.abansSafata)', sintetic: true, async fes({ pagina, obreSafata }) {
-    const recarrega = async () => { await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await pagina.waitForTimeout(400); };
+    const recarrega = async () => { await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await pagina.waitForTimeout(400); };
     const desat = () => pagina.evaluate(() => JSON.parse(sessionStorage.getItem('tria-pantalla') || 'null'));
     // des de La Prestatgeria, Tots els discos
     await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.click('[data-rajola="tots"]'); await pagina.waitForTimeout(200);
@@ -2172,7 +2178,7 @@ export const COMPROVACIONS = [
     const fs = await import('node:fs'), X = await import('../js/excel.js?v=6');
     const l = await X.llegeix(new Uint8Array(fs.readFileSync(await baixada.path())));
     igual(Object.keys(l).length, 14, 'pestanyes del fitxer baixat (13 des de l\'estructura 11; 14 des de la 12, Segell preferent)');
-    await pagina.click('[data-tornafull]').catch(() => {});
+    await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300);
   } },
   { nom: 'sense connexió: la màquina s\'obre amb el codi guardat i la còpia del mòbil', async fes({ pagina, esperaDesat }) {
     const llest = await pagina.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 8000))]));
@@ -2253,9 +2259,9 @@ export const COMPROVACIONS = [
     const pes = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'); return { mida: A.pes.mida, pujada: A.pes.pujada }; });
     igual(pes.pujada?.bytes, drive.per('la-meva-discoteca.sqlite').bytes.length, 'A.pes.pujada.bytes (la mida de l\'última pujada)');
     cal(pes.pujada.ms >= 0 && pes.mida > 0, 'el pes o el temps no hi són: ' + JSON.stringify(pes));
-    const linia = async () => { await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#full.obert .linia-pes');
-      const r = { text: (await pagina.locator('#full .linia-pes').innerText()).replace(/\s+/g, ' '), taronja: await pagina.locator('#full .linia-pes .pes-taronja').count(), vermell: await pagina.locator('#full .linia-pes .mal').count() };
-      await pagina.click('[data-tornafull]'); await pagina.waitForTimeout(150); return r; };
+    const linia = async () => { await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#s-cabina.activa .linia-pes');   // pantalla (ACT-909)
+      const r = { text: (await pagina.locator('#s-cabina .linia-pes').innerText()).replace(/\s+/g, ' '), taronja: await pagina.locator('#s-cabina .linia-pes .pes-taronja').count(), vermell: await pagina.locator('#s-cabina .linia-pes .mal').count() };
+      await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300); return r; };
     const r0 = await linia();
     cal(/L'arxiu pesa [\d,]+ MB · l'última pujada va trigar [\d,]+ s/.test(r0.text), 'la línia del pes: ' + r0.text);
     igual(r0.taronja + r0.vermell, 0, 'colors amb un arxiu petit');
@@ -2290,7 +2296,7 @@ export const COMPROVACIONS = [
     await pagina.evaluate(() => { sessionStorage.setItem('tria-ritme-real', '1'); sessionStorage.removeItem('tria-banc-espera-copia'); localStorage.removeItem('tria-darrera-copia'); });
     const t0 = Date.now();
     await reobre(pagina);
-    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#full.obert');   // una fulla oberta: la còpia espera
+    await pagina.locator('#reixa .coberta[data-fitxa]').first().click(); await pagina.waitForSelector('#full.obert');   // una fulla oberta: la còpia espera (des de la ACT-909, la fitxa d'un disc: La Cabina ja no és una fulla)
     await pagina.waitForTimeout(Math.max(0, 13000 - (Date.now() - t0)));
     igual(copiesAvui().length, 0, 'còpies d\'avui amb La Cabina oberta 13 s després d\'obrir');
     // les pujades de la còpia, lentes, per veure La Cabina mentre es fa
@@ -2298,9 +2304,9 @@ export const COMPROVACIONS = [
     await context.route(lenta, espera25);
     await pagina.click('[data-tornafull]');
     await pagina.waitForTimeout(6000);
-    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#full.obert');
-    cal((await pagina.locator('#full').innerText()).includes('Fent la còpia…'), 'La Cabina, mentre es fa la còpia, no diu «Fent la còpia…»');
-    await pagina.click('[data-tornafull]');
+    await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForSelector('#s-cabina.activa');
+    cal((await pagina.locator('#s-cabina').innerText()).includes('Fent la còpia…'), 'La Cabina, mentre es fa la còpia, no diu «Fent la còpia…»');
+    await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300);
     await espera(() => copiesAvui().length === 2, 'la còpia d\'avui no s\'ha fet en tancar la fulla', 20000);
     await context.unroute(lenta, espera25);
     igual(JSON.stringify(copiesAvui().map(f => f.name.split('.').pop()).sort()), '["sqlite","xlsx"]', 'la parella d\'avui');
@@ -2338,7 +2344,7 @@ export const COMPROVACIONS = [
     await pagina.click('[data-tornafull]');
   } },
   { nom: 'punt de L\'Afinació (ACT-769, opció A): taronja i sense número, encès quan llistaAfinacio no és buida; la safata continua amb el seu número', sintetic: true, async fes({ pagina }) {
-    await pagina.waitForTimeout(400); await pagina.click('#btInici'); await pagina.waitForTimeout(150);   // obra VI: el punt és al menú
+    await pagina.waitForTimeout(400); await pagina.evaluate(() => document.getElementById('btInici').click()); await pagina.waitForTimeout(150);   // obra VI: el punt és al menú
     const n = await pagina.evaluate(async () => { const F = await import('./js/afinacio.js?v=4'); const A = await import('./js/arxiu.js?v=21');
       const l = F.llistaAfinacio(A.estat.db); return { n: l.marcats.length + l.resta.length }; });
     const punt = await pagina.evaluate(() => { const p = document.getElementById('afiPunt'); return p && { vist: !p.hidden && p.getBoundingClientRect().width > 0, text: p.textContent, color: getComputedStyle(p).backgroundColor }; });
@@ -2347,7 +2353,7 @@ export const COMPROVACIONS = [
     igual(punt.text, '', 'el punt porta text');
     igual(punt.color, 'rgb(255, 107, 61)', 'el color del punt');
     cal(/^\d+$/.test((await pagina.locator('#safataNum').textContent()).trim()), 'la safata ha perdut el número');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(200);
+    await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); }); await pagina.waitForTimeout(200);   // a Inici ja no hi ha Tornar (ACT-901)
   } },
   { nom: 'icona de L\'Afinació (ACT-769): obre La Prestatgeria a L\'Afinació, també des de la safata', sintetic: true, async fes({ pagina, obreSafata }) {
     await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click()); await pagina.click('[data-sub="rot"]');
@@ -2419,14 +2425,14 @@ export const COMPROVACIONS = [
     const p = await pagina.evaluate(() => JSON.parse(localStorage.getItem('tria-pantalla') || 'null'));
     igual(JSON.stringify([p?.sup, p?.sub]), '["faristol","hist"]', 'tria-pantalla a localStorage');
     const obre = async () => { const nova = await pagina.context().newPage();
-      try { await nova.goto(ORIGEN + '/index.html'); await nova.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await nova.waitForTimeout(400);
-            return { hist: await nova.locator('#s-faristol.activa #p-hist.activa').count(), rot: await nova.locator('#s-faristol.activa #p-rot.activa').count() }; }
+      try { await nova.goto(ORIGEN + '/index.html'); await nova.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await nova.waitForTimeout(400);
+            return { hist: await nova.locator('#s-faristol.activa #p-hist.activa').count(), inici: await nova.locator('#s-inici.activa').count() }; }
       finally { await nova.close(); } };
     const a = await obre();
-    igual(a.hist, 1, 'abans de 15 minuts, a l\'Historial');
-    await pagina.evaluate(() => { const p = JSON.parse(localStorage.getItem('tria-pantalla')); p.t = Date.now() - 16 * 60e3; localStorage.setItem('tria-pantalla', JSON.stringify(p)); });
+    igual(a.hist, 1, 'abans de 30 minuts (ACT-918; abans 15), a l\'Historial');
+    await pagina.evaluate(() => { const p = JSON.parse(localStorage.getItem('tria-pantalla')); p.t = Date.now() - 31 * 60e3; localStorage.setItem('tria-pantalla', JSON.stringify(p)); });
     const b = await obre();
-    igual(b.rot, 1, 'passats 15 minuts, a Discos en Rotació');
+    igual(b.inici, 1, 'passats 30 minuts, a Inici (ACT-918; abans, Discos en Rotació)');
     await pagina.click('[data-sub="rot"]');
   } },
 
@@ -2593,6 +2599,7 @@ export const COMPROVACIONS = [
   ...OBRA_VI,  // l'obra VI (ACT-880 a ACT-884, ACT-886 a ACT-888), en fitxer propi
   ...OBRA_VII, // l'obra VII (ACT-882, ACT-884 e i f, ACT-887 a, ACT-888), en fitxer propi
   ...RETOCS,   // els retocs del 28-11 (ACT-894 a ACT-898), en fitxer propi
+  ...OBRA_CABINA,   // els retocs del 29-11: Inici amb fotos, La Cabina pantalla i obrir l'app (ACT-901 a ACT-919), en fitxer propi
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2853,7 +2860,7 @@ export const COMPROVACIONS = [
     const az = [...manual].sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' }));
     igual(JSON.stringify(await noms()), JSON.stringify(az), 'A-Z: Artista.nom_canonic');
     cal(await pagina.locator('#btOrdena').isHidden(), 'fora de Manual no s\'ha de poder ordenar a mà');
-    await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await pagina.waitForTimeout(300);
+    await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await pagina.waitForTimeout(300);
     await tornaFaristol('pref'); await pagina.click('[data-asub="pref"]'); await pagina.waitForTimeout(150);
     igual(await pagina.locator('#ordrePref').inputValue(), 'az', 'l\'ordre es queda posat en tornar a obrir');
     igual(JSON.stringify(await noms()), JSON.stringify(az), 'A-Z després de tornar a obrir');
@@ -2877,7 +2884,7 @@ export const COMPROVACIONS = [
     cal(await pagina.locator('#rajolaCap .ordre-rj').count() === 1, 'a la capçalera de la rajola, el botó d\'ordre');
     await pagina.click('#rajolaCap .ordre-rj'); await pagina.waitForTimeout(150);
     const a2 = await anys(); igual(JSON.stringify(a2), JSON.stringify([...a1].reverse()), 'descendent: els anys a l\'inrevés');
-    await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden])', { timeout: 10000 }); await pagina.waitForTimeout(300);
+    await pagina.reload(); await pagina.waitForSelector('#btInici:not([hidden]), #s-inici.activa', { timeout: 10000 }); await pagina.waitForTimeout(300);
     if (!(await pagina.locator('#arxiu .rj-cap').count())) { await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.click('#rajoles [data-rajola="any"]'); await pagina.waitForTimeout(200); }
     igual(JSON.stringify(await anys()), JSON.stringify(a2), 'el mòbil recorda el descendent de Per Any');
     await pagina.click('[data-rajoles]'); await pagina.click('#rajoles [data-rajola="durada"]'); await pagina.waitForTimeout(200);

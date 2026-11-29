@@ -23,9 +23,10 @@ import * as L from './llistes.js?v=1';
 import * as V from './discografia.js?v=1';
 import * as F from './afinacio.js?v=4';
 import * as P from './piles.js?v=1';
-import * as N from './navegacio.js?v=1';
+import * as N from './navegacio.js?v=2';
 import * as FX from './fitxa.js?v=1';
-import * as INI from './inici.js?v=1';
+import * as INI from './inici.js?v=2';
+import * as CAB from './cabina.js?v=1';
 import * as R from './rajoles.js?v=1';
 import * as B from './bandcamp.js?v=1';
 import * as J from './arreglos.js?v=1';
@@ -185,6 +186,7 @@ function pinta() {
   pintaReixa(); pintaFiles(); pintaHistorial(); pintaSafata(); alertaCopia(); if (puntBrut) { puntBrut = false; programaPunt(); } pintaPiles(); pintaSegells();
   if (estat.superficie === 'prestatgeria') pintaPrestatgeria();
   if (estat.superficie === 'artista' && estat.artista) pintaArtista(estat.artista);
+  if (estat.superficie === 'cabina') pintaCabina();
   I.omple();
 }
 
@@ -2039,37 +2041,46 @@ function fullAfegeixArtista() {
   setTimeout(() => $('#inNom')?.focus(), 50);
 }
 
-function fullCabina() {
-  const r = A.recomptes(), conn = !document.body.classList.contains('desconnectat');
-  obreFull(`<div class="menu-net"><h3>Cabina</h3>
-    <ul class="dades-arxiu">
-      <li><span>Arxiu</span><span>${A.NOM_CARPETA} / ${A.NOM_ARXIU}</span></li>
-      <li><span>Drive</span><span class="${conn ? 'ok' : 'mal'}">${conn ? 'connectat' : 'sense connectar'}</span></li>
-      <li><span>Estat</span><span class="${A.estat.pendent ? 'mal' : 'ok'}">${A.estat.pendent ? 'pendent de desar' : 'desat'}</span></li>
-      <li><span>Darrera versió al Drive</span><span>${hora(A.estat.base)}</span></li>
-      <li><span>Integritat</span><span class="${A.comprovaIntegritat() === 'ok' ? 'ok' : 'mal'}">${A.comprovaIntegritat()}</span></li>
-      <li><span>Estructura</span><span>versió ${A.versioEsquema()}</span></li>
-      <li><span>Edicions · artistes · preferents</span><span>${r.edicio} · ${r.artista} · ${r.preferent}</span></li>
-      <li><span>Escoltes · puntuacions</span><span>${r.escolta} · ${r.puntuacio}</span></li>
-      <li><span>Pistes de ListenBrainz</span><span>${r.scrobble}</span></li>
-    </ul>
-    <ul class="llista-ajust">
-      <li><button data-connecta="1">${conn ? 'Torna a obrir des del Drive' : 'Connecta amb el Drive'} <small>${conn ? 'baixa la versió del Drive' : 'cal per desar'}</small></button></li>
-      ${A.estat.pendent && conn ? `<li><button data-desaara="1">Desa ara <small>prova-ho una altra vegada</small></button></li>` : ''}
+// La Cabina, pantalla (ACT-909 a ACT-911; cabina.js): cinc seccions amb subtítol i, a «Pistes que s'ignoren sempre», una
+// subpantalla amb Tornar (estat.csub = 'ign'). Es repinta sencera; l'alçada de la pàgina es queda on era.
+function obreCabina(fila) {
+  if (estat.superficie !== 'cabina' || estat.csub === 'ign') { if (estat.superficie !== 'cabina') INI.empeny(llocAra()); anarA('cabina'); }
+  else pintaCabina();
+  if (!fila) return;
+  // ACT-919: a la fila d'on ve l'alerta; si aquella fila no hi és (ja s'ha resolt), a la de la còpia.
+  requestAnimationFrame(() => { const e = $(`#s-cabina [data-fila="${fila}"]`) || $('#s-cabina [data-fila="copia"]');
+    if (e) window.scrollTo(0, Math.max(0, e.getBoundingClientRect().top + window.scrollY - 120)); });
+}
+function pintaCabina() {
+  const el = $('#s-cabina'); if (!el || !A.estat.db) return;
+  if (estat.csub === 'ign') { el.innerHTML = htmlIgnorats(); return; }
+  const r = A.recomptes(), conn = !document.body.classList.contains('desconnectat'), integ = A.comprovaIntegritat();
+  const info = (nom, val) => `<li><span class="ll-info">${nom} <small>${val}</small></span></li>`;
+  const v = E.veredicte(db()), pc = x => Math.round(x * 100) + ' %';
+  el.innerHTML = `<div class="cap"><h1>Cabina</h1></div>
+    ${CAB.seccio('arxiu', `
+      <li><button data-connecta="1">Drive: <b class="${conn ? 'ok' : 'mal'}">${conn ? 'connectat' : 'sense connectar'}</b> <small>${conn ? 'torna a obrir des del Drive: baixa la versió del Drive' : 'connecta amb el Drive: cal per desar'}</small></button></li>
+      ${A.estat.pendent && conn ? `<li><button data-desaara="1">Desa ara <small><b class="mal">pendent de desar</b> · prova-ho una altra vegada</small></button></li>` : info('Estat', '<b class="ok">desat</b>')}
+      ${info('Darrera versió al Drive', hora(A.estat.base))}
+      ${info('On és l\'arxiu', `${A.NOM_CARPETA} / ${A.NOM_ARXIU}`)}
       ${liniaPes()}
-      ${(() => { const v = E.veredicte(db()); if (!v) return '';
-        const pc = x => Math.round(x * 100) + ' %';
-        return `<li><span class="ll-info">Prova de la safata <small>${v.llest
+      ${info('Edicions · artistes · preferents', `${r.edicio} · ${r.artista} · ${r.preferent}`)}
+      ${info('Escoltes · puntuacions', `${r.escolta} · ${r.puntuacio}`)}`)}
+    ${CAB.seccio('safata', `
+      <li><button data-ignorats="1">Pistes que s'ignoren sempre <small>${(n => n ? (n === 1 ? 'un nom' : n + ' noms') + ' · obre la llista' : 'cap')(E.ignoraSempre(db()).length)}</small></button></li>
+      ${v ? info('Prova de la safata', v.llest
           ? `${v.falla ? '<b class="mal">no la passa</b>' : '<b class="ok">la passa</b>'} · «No ho sé» ${pc(v.pctNose)} de ${v.contestades} (màxim 33 %) · ignorades ${pc(v.pctIgnorades)} de ${v.targetes} (màxim 10 %)`
-          : `el resultat surt el ${dia(v.dataLlesta)}, quan faci un mes`}</small></span></li>`; })()}
-      <li><button data-ignorats="1">Artistes que s'ignoren sempre <small>${(n => n ? (n === 1 ? 'un' : n) + ' · obre la llista' : 'cap')(E.ignoraSempre(db()).length)}</small></button></li>
-      <li><span class="ll-info">ListenBrainz <small>${E.arrencada(db()) ? 'les dues comptes, des del ' + dia(E.arrencada(db())) + ' · ' + r.scrobble + ' pistes' : 'encara no s\'ha llegit'}${estat.lbError ? ' · ' + esc(estat.lbError) : ''}</small></span></li>
-      <li><span class="ll-info">Bústia de Bandcamp <small>${(b => !b ? 'encara no s\'ha mirat en aquesta sessió (cal connexió amb el Drive)'
+          : `el resultat surt el ${dia(v.dataLlesta)}, quan faci un mes`) : ''}`)}
+    ${CAB.seccio('copies', liniesCopia())}
+    ${CAB.seccio('connexions', `
+      ${info('ListenBrainz', `${E.arrencada(db()) ? 'les dues comptes, des del ' + dia(E.arrencada(db())) + ' · ' + r.scrobble + ' pistes' : 'encara no s\'ha llegit'}${estat.lbError ? ' · ' + esc(estat.lbError) : ''}`)}
+      ${info('Bústia de Bandcamp', (b => !b ? 'encara no s\'ha mirat en aquesta sessió (cal connexió amb el Drive)'
         : (b.pendents === null ? '' : b.pendents ? (b.pendents === 1 ? 'un disc espera' : b.pendents + ' discos esperen') + ' codi; es busquen cada nit' : 'cap disc espera codi') + (b.apartats ? ` · ${b.apartats === 1 ? 'un apartat' : b.apartats + ' apartats'} (no trobats en ${B.NITS} nits)` : '')
-          + (b.errors.length ? ` · <b class="mal">${esc(b.errors.join(' · ').slice(0, 160))}</b>` : ''))(estat.bustia)}</small></span></li>
-      ${liniesCopia()}
-      <li><a href="privadesa.html" target="_blank" rel="noopener">Política de privadesa <small>què surt d'aquest mòbil, i cap a on</small></a></li>
-    </ul></div>`, true);
+          + (b.errors.length ? ` · <b class="mal">${esc(b.errors.join(' · ').slice(0, 160))}</b>` : ''))(estat.bustia))}`)}
+    ${CAB.seccio('manteniment', `
+      ${info('Integritat', `<b class="${integ === 'ok' ? 'ok' : 'mal'}">${integ}</b>`)}
+      ${info('Estructura', 'versió ' + A.versioEsquema())}
+      <li><a href="privadesa.html" target="_blank" rel="noopener">Política de privadesa <small>què surt d'aquest mòbil, i cap a on</small></a></li>`)}`;
 }
 
 // El pes de l'arxiu a la vista (ACT-750 c1): taronja i vermell (15 i 25 MB des de l'obra III, ACT-840 1), sense frenar res.
@@ -2087,15 +2098,16 @@ const textBaixades = l => l.map(b => `${b.abans - b.ara} ${C.NOMS[b.taula]} meny
 // dispositiu, ACT-568), dades que han desaparegut, o una còpia que no s'ha pogut fer perquè l'arxiu no està sencer.
 function alertaCopia() {
   if (!A.estat.db) return;
-  document.body.classList.toggle('sense-copia', C.caducada() || !!C.alarma(db()) || !!estat.copiaError);
+  const m = CAB.motiuAlerta({ caducada: C.caducada(), alarma: !!C.alarma(db()), error: !!estat.copiaError });   // ACT-919
+  document.body.classList.toggle('sense-copia', !!m); document.body.dataset.alerta = m || '';
 }
 function liniesCopia() {
   const dv = C.darreraVista(), al = C.alarma(db());
   const propera = dv ? new Date(Date.parse(dv + 'T12:00:00Z') + C.CADA * 864e5).toISOString().slice(0, 10) : null;
-  return `${copiant ? `<li><span class="ll-info">Fent la còpia… <small>l'arxiu i l'Excel, al Drive</small></span></li>` : ''}<li><span class="ll-info">Còpia de seguretat <small>${dv ? `la darrera, del ${diaD(dv)} · la propera, sola, a partir del ${diaD(propera)}` : 'encara no n\'hi ha cap'}${C.caducada() ? ' · <b class="mal">fa més de 8 dies</b>' : ''} · se'n guarden ${C.MANTENIR}</small></span></li>
-    ${al ? `<li><span class="ll-info"><b class="mal">Han desaparegut dades</b><small>A la còpia del ${diaD(al.data)} hi ha ${textBaixades(al.baixades)} que a la del ${diaD(al.anterior)}. Això no hauria de baixar mai. La rotació s'ha aturat: les còpies d'abans són al Drive. Si no ho has fet tu, no toquis res i digues-ho a Claude.</small></span></li>
+  return `${copiant ? `<li><span class="ll-info">Fent la còpia… <small>l'arxiu i l'Excel, al Drive</small></span></li>` : ''}<li data-fila="copia"><span class="ll-info">Còpia de seguretat <small>${dv ? `la darrera, del ${diaD(dv)} · la propera, sola, a partir del ${diaD(propera)}` : 'encara no n\'hi ha cap'}${C.caducada() ? ' · <b class="mal">fa més de 8 dies</b>' : ''} · se'n guarden ${C.MANTENIR}</small></span></li>
+    ${al ? `<li data-fila="alarma"><span class="ll-info"><b class="mal">Han desaparegut dades</b><small>A la còpia del ${diaD(al.data)} hi ha ${textBaixades(al.baixades)} que a la del ${diaD(al.anterior)}. Això no hauria de baixar mai. La rotació s'ha aturat: les còpies d'abans són al Drive. Si no ho has fet tu, no toquis res i digues-ho a Claude.</small></span></li>
       <li><button data-alarmaok="1">D'acord, ho he vist <small>la propera còpia torna a rotar</small></button></li>` : ''}
-    ${estat.copiaError ? `<li><span class="ll-info"><b class="mal">La darrera còpia no s'ha pogut fer</b><small>${esc(estat.copiaError)}</small></span></li>` : ''}
+    ${estat.copiaError ? `<li data-fila="error-copia"><span class="ll-info"><b class="mal">La darrera còpia no s'ha pogut fer</b><small>${esc(estat.copiaError)}</small></span></li>` : ''}
     <li><button data-copiaara="1">Fes-ne una ara <small>l'arxiu i l'Excel, al Drive</small></button></li>
     <li><button data-excel="1">Descarrega l'Excel <small>a aquest dispositiu</small></button></li>`;
 }
@@ -2138,13 +2150,13 @@ async function copiaAutoAra() {
   finally { copiant = false; refrescaCabina(); }
 }
 // La Cabina oberta es torna a pintar (la línia de la còpia).
-function refrescaCabina() { if ($('#full').classList.contains('obert') && $('#full .menu-net')) fullCabina(); }
+function refrescaCabina() { if (estat.superficie === 'cabina') pintaCabina(); }
 async function copiaAra() {
   if (copiant) { avisa('Ja s\'està fent una còpia.'); return; }
   copiant = 'ara'; avisa('Fent la còpia…');
   try { await despresDeCopia(await C.fes(), true); }
   catch (e) { estat.copiaError = 'no s\'ha pogut fer: ' + e.message; alertaCopia(); avisa('No s\'ha pogut fer la còpia: ' + e.message); }
-  finally { copiant = false; if ($('#full').classList.contains('obert') && $('#full .menu-net')) fullCabina(); }
+  finally { copiant = false; refrescaCabina(); }
 }
 async function anysAlDia() {
   try { if (ANYS.calObrir(db())) { const r = await ANYS.recalculaAmbAnys({ avisa }); if (r.fet) avisa('Escoltes recalculades amb els fitxers d\'any.'); }
@@ -2166,15 +2178,14 @@ async function descarregaExcel() {
   } catch (e) { avisa('No s\'ha pogut fer l\'Excel: ' + e.message); }
 }
 
-// La llista d'«Ignora sempre» (2-11): un botó a La Cabina que l'obre, i cada nom amb el seu «Treu-lo».
-function fullIgnorats() {
+// La llista d'«Ignora sempre» (2-11): des de la ACT-911, «Pistes que s'ignoren sempre», subpantalla de La Cabina amb Tornar.
+function htmlIgnorats() {
   const l = E.ignoraSempre(db());
-  obreFull(`<h3>S'ignoren sempre</h3>
-    <p>Tot el que arriba amb un artista que comença per un d'aquests noms s'ignora sol i no compta al veredicte de la safata. Treure'n un val per al que arribi després: el que ja es va ignorar, s'hi queda.</p>
+  return `<div class="cap"><h1 class="h-sub">Pistes que s'ignoren sempre</h1></div>
+    <p class="subtitol">Tota pista que arriba amb un artista que comença per un d'aquests noms s'ignora sola i no compta al veredicte de la safata. Treure'n un val per al que arribi després: el que ja es va ignorar, s'hi queda.</p>
     ${l.length ? `<div class="llista-grup">${l.map(n => `<div class="membre"><span class="txt"><b>${esc(n)}</b></span>
       <button class="treu" data-treuignora="${esc(n)}">Treu-lo</button></div>`).join('')}</div>`
-      : `<p class="gris">Cap. Es posa amb «Ignora sempre…» a una targeta de la safata.</p>`}
-    <div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt discret" data-cabina="1">← Cabina</button></div>`, true);
+      : `<p class="gris">Cap. Es posa amb «Ignora sempre…» a una targeta de la safata.</p>`}`;
 }
 function fullLloc() {
   obreFull(`<h3>On ets?</h3>
@@ -2228,7 +2239,7 @@ function aparador(v) {
   N.SUBS_APARADOR.forEach(k => { $('#atab-' + k)?.setAttribute('aria-selected', v === k); $('#a-' + k)?.classList.toggle('activa', v === k); });
 }
 function vesA(sup) {
-  estat.superficie = sup;
+  estat.superficie = sup; document.body.dataset.sup = sup;   // ACT-901: a Inici, ni Tornar ni títol petit (faristol.css)
   document.querySelectorAll('.superficie').forEach(s => s.classList.toggle('activa', s.id === 's-' + sup));
   document.querySelectorAll('nav.peu button').forEach(b => {
     const act = b.dataset.anar === sup || (sup === 'artista' && b.dataset.anar === 'faristol');
@@ -2239,20 +2250,23 @@ function vesA(sup) {
 }
 // Obra VI (ACT-883 b, c): Inici i Tornar. On és ara, per tornar-hi; Tornar surt només amb un pas enrere, i no a la safata ni a la
 // pantalla de l'artista, que porten el seu «← Tornar» (decisió de construcció, per ratificar: no dos Tornar a la mateixa pantalla).
-const llocAra = () => ({ sup: estat.superficie, sub: estat.sub, psub: estat.psub });
+const llocAra = () => ({ sup: estat.superficie, sub: estat.sub, psub: estat.psub, csub: estat.csub || 'main' });
 function marcaEnrere() {
-  const t = $('#btTornar'); if (t) t.hidden = !INI.hiHaEnrere() || ['artista', 'safata', 'entrada'].includes(estat.superficie);
+  const t = $('#btTornar'); if (t) t.hidden = !INI.hiHaEnrere() || ['artista', 'safata', 'entrada', 'inici'].includes(estat.superficie);
   $('#btInici')?.setAttribute('aria-pressed', String(estat.superficie === 'inici'));
+  // ACT-901: a Inici, sense títol petit (amagat de debò, perquè l'espai el prenguin els botons de la dreta).
+  if ($('#btInici') && estat.superficie !== 'entrada') $('#btInici').hidden = estat.superficie === 'inici';
 }
 function anarA(sup, sb) {
   if ($('#full').classList.contains('obert')) tancaFull();
   vesA(sup);
   if (sup === 'faristol' && sb) sub(sb);
   if (sup === 'prestatgeria') { pintaPrestatgeria(); if (sb) psub(sb); }
+  if (sup === 'cabina') { estat.csub = sb === 'ign' ? 'ign' : 'main'; pintaCabina(); }
 }
-function obreInici() { if (estat.superficie === 'inici') return; INI.empeny(llocAra()); anarA('inici'); }
-function tornaEnrere() { const l = INI.treu(); if (!l) { marcaEnrere(); return; } anarA(l.sup, l.sup === 'faristol' ? l.sub : l.sup === 'prestatgeria' ? l.psub : null); }
-addEventListener('popstate', () => { if (INI.hiHaEnrere()) tornaEnrere(); });
+function obreInici() { if (estat.superficie === 'inici') return; INI.alPrincipi(); anarA('inici'); }   // ACT-901: el camí es buida
+function tornaEnrere() { const l = INI.treu(); if (!l) { marcaEnrere(); return; } anarA(l.sup, l.sup === 'faristol' ? l.sub : l.sup === 'prestatgeria' ? l.psub : l.sup === 'cabina' ? l.csub : null); }
+addEventListener('popstate', () => { if (INI.ignoraPop()) return; if (INI.hiHaEnrere()) tornaEnrere(); });
 const SUBS = ['rot', 'pref', 'hist'];
 function sub(v) {
   const de = SUBS.indexOf(estat.sub), a = SUBS.indexOf(v), p = $('#p-' + v);
@@ -2294,7 +2308,8 @@ document.addEventListener('click', e => {
   if (t.id === 'avisBt') { const f = estat.ultima; estat.ultima = null; $('#avis').classList.remove('obert'); if (f) f(); return; }
   if (t.id === 'btConnecta' || d.connecta) { tancaFull(); connecta(true); return; }
   if (d.desaara) { tancaFull(); A.desaJa().then(r => { marcaDesat(r); if (r.desat) avisa('Desat al Drive.'); }); return; }
-  if (t.id === 'btAjustos') { if (A.estat.db) fullCabina(); return; }
+  if (t.id === 'btAjustos') { if (A.estat.db) obreCabina(); return; }
+  if (t.id === 'btAlerta') { if (A.estat.db) obreCabina(document.body.dataset.alerta || 'copia'); return; }
   if (t.id === 'btLloc') { fullLloc(); return; }
   if (d.lloc) { estat.gps = 'Triat a mà.'; posaLloc(d.lloc); tancaFull(); return; }
   if (d.gps) { estat.gps = 'Mirant…'; detectaLloc(true); return; }
@@ -2565,12 +2580,12 @@ document.addEventListener('click', e => {
     obreFull(`<h3>Ignora sempre</h3><p>Tot el que arribi amb un artista que comenci per aquest nom s'ignorarà sol. La llista és a Cabina, per treure'n un nom.</p>
       <div class="canals">${arts.map(a => `<button data-ignoraart="${esc(a)}">${esc(a)}</button>`).join('')}</div>`); return; }
   if (d.ignoraart) { tancaFull(); ignoraSempreArt(d.ignoraart); return; }
-  if (d.treuignora) { const nom = d.treuignora; fes(E.treuIgnoraSempre(nom), `«${nom}» ja no s'ignora sol. El que ja estava ignorat, s'hi queda.`); fullIgnorats(); return; }
-  if (d.ignorats) { fullIgnorats(); return; }
-  if (d.cabina) { fullCabina(); return; }
+  if (d.treuignora) { const nom = d.treuignora; fes(E.treuIgnoraSempre(nom), `«${nom}» ja no s'ignora sol. El que ja estava ignorat, s'hi queda.`).then(() => pintaCabina()); return; }
+  if (d.ignorats) { INI.empeny(llocAra()); estat.csub = 'ign'; pintaCabina(); window.scrollTo(0, 0); marcaEnrere(); return; }
+  if (d.cabina) { obreCabina(); return; }
   if (d.copiaara) { copiaAra(); return; }
   if (d.excel) { descarregaExcel(); return; }
-  if (d.alarmaok) { fes(C.treuAlarma, 'D\'acord. La propera còpia torna a rotar.', { desfes: false }).then(() => fullCabina()); return; }
+  if (d.alarmaok) { fes(C.treuAlarma, 'D\'acord. La propera còpia torna a rotar.', { desfes: false }).then(() => pintaCabina()); return; }
   if (d.notaok) { fes(C.treuNota, 'Entesos.', { desfes: false }); return; }
   if (d.sfresolta) { obreResolta(+d.sfresolta); return; }
   if (d.sfreobre) { tancaFull(); fes(E.reobre(d.sfreobre.split(',').map(Number)), 'Torna a la safata'); return; }
@@ -2808,14 +2823,14 @@ function recordaPantalla() {
   if (estat.superficie === 'entrada') return;
   const f = $('#full'), fitxa = f.classList.contains('obert') ? +f.dataset.cadena || null : null;
   N.desaPantalla({ sup: estat.superficie, abansSafata: estat.abansSafata || null, sub: estat.sub, psub: estat.psub || 'tots', rajola: estat.rajola || null, artista: estat.artista,
-                   asub: estat.asub || 'pref', histMax: estat.histMax || null, y: Math.round(window.scrollY), fitxa, t: Date.now() });
+                   asub: estat.asub || 'pref', csub: estat.csub || 'main', histMax: estat.histMax || null, y: Math.round(window.scrollY), fitxa, t: Date.now() });
 }
 addEventListener('pagehide', recordaPantalla);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') recordaPantalla(); });
 // Si el navegador no ho diu (a vegades la llista de navegacions és buida), es dona per recàrrega un estat desat fa menys de
 // dos minuts: lliscar avall torna en segons, i amb l'app tancada la memòria de la sessió ja no hi és.
 const tipusNavegacio = (() => { try { return performance.getEntriesByType?.('navigation')?.[0]?.type || null; } catch { return null; } })();
-// ACT-770 (canvia el punt 3): també obrir l'app abans de 15 minuts des de l'últim ús (t) torna on era.
+// ACT-770 (canvia el punt 3): també obrir l'app abans de 15 minuts des de l'últim ús (t) torna on era; 30 des de la ACT-918.
 const esRecarrega = p => tipusNavegacio === 'reload' || N.recent(p);
 let pantallaTornada = false;
 function tornaPantalla() {
@@ -2823,12 +2838,13 @@ function tornaPantalla() {
   const p = N.llegeixPantalla();
   // La safata també (ACT-748, 14-11: «al recargar en la safata vuelve a Discos en rotació»), amb la pantalla d'on s'havia
   // obert a sota, perquè «← Tornar» hi torni. Camp: el mateix estat de pantalla a sessionStorage, amb abansSafata.
-  const LLOCS = ['faristol', 'prestatgeria', 'gramola', 'artista'];
+  const LLOCS = ['faristol', 'prestatgeria', 'gramola', 'artista', 'inici', 'cabina'];   // ACT-918, ACT-909 (1)
   if (!p || !esRecarrega(p) || ![...LLOCS, 'safata'].includes(p.sup)) return false;
   const sota = p.sup === 'safata' ? (LLOCS.includes(p.abansSafata) ? p.abansSafata : 'faristol') : p.sup;
   if (sota === 'artista' && !p.artista) return false;
   if (p.histMax) estat.histMax = p.histMax;
   if (sota === 'artista') estat.artista = p.artista;
+  if (sota === 'cabina') estat.csub = p.csub === 'ign' ? 'ign' : 'main';   // pinta() la pinta
   if (p.sup === 'safata') { estat.abansSafata = sota; estat.sotaSensePintar = sota; }   // pinta() només pinta la de dalt
   vesA(p.sup);
   sub(SUBS.includes(p.sub) ? p.sub : 'rot');
@@ -2848,7 +2864,7 @@ function tornaPantalla() {
 function mostraMaquina() {
   puntBrut = true;   // ACT-796: obrir l'arxiu o carregar-lo del Drive
   $('#peu').hidden = false; $('#btInici').hidden = false; marcaEnrere();
-  if (estat.superficie === 'entrada' && !tornaPantalla()) { vesA('faristol'); sub('rot'); }
+  if (estat.superficie === 'entrada' && !tornaPantalla()) { sub('rot'); vesA('inici'); }   // ACT-918: passats 30 minuts, Inici
   pinta(); marcaDesat();
   marcadorBandcamp();   // ACT-817: l'app oberta pel marcador «Codi per a la Discoteca»
 }

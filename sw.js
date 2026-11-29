@@ -9,7 +9,7 @@
 //
 // Només es toca el que és d'aquest lloc. Google, el Drive, ListenBrainz, MusicBrainz i les portades passen de llarg.
 
-const VERSIO = 'a054e7e2e2a5';
+const VERSIO = '7a54b04e4f07';
 const FITXERS = [
   'index.html',
   'manifest.webmanifest',
@@ -33,7 +33,7 @@ const FITXERS = [
   'js/esquema.js',
   'js/excel.js',
   'js/fitxa.js',
-  'js/faristol.js', 'js/inici.js', 'js/icones-inici.js', 'js/retocs.js',
+  'js/faristol.js', 'js/inici.js', 'js/cabina.js', 'js/retocs.js',
   'js/imatges.js',
   'js/listenbrainz.js',
   'js/llistes.js',
@@ -48,6 +48,7 @@ const FITXERS = [
   'icones/icona-512.png',
   'icones/icona-maskable-512.png',
   'icones/apple-touch-icon.png',
+  'icones/inici/tots.jpg', 'icones/inici/agr.jpg', 'icones/inici/llis.jpg', 'icones/inici/rot.jpg', 'icones/inici/apa.jpg', 'icones/inici/hist.jpg', 'icones/inici/gram.jpg', 'icones/inici/afi.jpg', 'icones/inici/cab.jpg',
   'so/silenci.mp3'
 ];
 const CAIXA = 'tria-discos-' + VERSIO;

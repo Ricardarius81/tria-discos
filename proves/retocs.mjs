@@ -29,7 +29,7 @@ export const RETOCS = [
     cal(t.vis && t.sw <= t.cw + 1 && t.dreta <= t.ample, 'el títol no es veu sencer amb Tornar: ' + JSON.stringify(t));
     igual(t.txt, 'La Meva Discoteca', 'el títol');
     await pagina.evaluate(() => document.body.classList.add('sense-copia'));
-    cal(await pagina.isVisible('#btInici .alerta'), 'l\'exclamació de les còpies no surt al costat del títol');
+    cal(await pagina.isVisible('header.barra #btAlerta'), 'l\'exclamació de les còpies no surt a la capçalera (ACT-902; abans, al costat del títol)');
     await pagina.evaluate(() => document.body.classList.remove('sense-copia'));
     await pagina.click('#btInici'); await pagina.waitForSelector('#s-inici.activa');
   } },
@@ -39,7 +39,7 @@ export const RETOCS = [
       JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'Discos en rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions de les columnes');
     igual(await pagina.locator('#s-inici .ini-peu #btAfinacio, #s-inici .ini-peu #btAjustos').count(), 2, 'Afinació i Cabina a baix');
     const r = await pagina.evaluate(() => [...document.querySelectorAll('#s-inici .ini-tile')].map(e => getComputedStyle(e).borderTopLeftRadius));
-    cal(r.length === 9 && r.every(x => x === '50%' || parseFloat(x) >= 25), 'les il·lustracions no són rodones: ' + r.join(','));
+    cal(r.length === 9 && r.every(x => parseFloat(x) >= 10), 'les il·lustracions no tenen el radi de les portades (quadrades des de la ACT-901): ' + r.join(','));
     igual((await pagina.locator('#s-faristol h1').innerText()).trim(), 'Faristol', 'el títol del Faristol, sense article');
     igual((await pagina.locator('#tab-pref').innerText()).replace(/\s+/g, ' ').trim(), 'Aparador', 'la pestanya Aparador, sense article');
   } },

@@ -15,47 +15,45 @@ export const OBRA_VI = [
     igual(JSON.stringify(await pagina.locator('#s-inici .ini-col h2').allInnerTexts()), JSON.stringify(['Prestatgeria', 'Faristol', 'Gramola']), 'els títols de columna');
     igual(JSON.stringify((await pagina.locator('#s-inici .ini-sec .ini-nom').allInnerTexts()).map(s => s.trim())),
       JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'Discos en rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions, en ordre (retocs, ACT-895)');
-    igual(await pagina.locator('#s-inici .ini-sec .ini-tile svg').count(), 9, 'una il·lustració per secció, Afinació i Cabina incloses (retocs, ACT-895)');
+    igual(await pagina.locator('#s-inici .ini-sec .ini-tile img').count(), 9, 'una foto per secció, Afinació i Cabina incloses (retocs, ACT-895; fotos des de la ACT-901)');
     cal(await visible(pagina, '#s-inici #btAjustos'), 'La Cabina no és al menú');
     const f = await pagina.evaluate(() => [getComputedStyle(document.querySelector('#s-inici .ini-nom')).fontFamily, getComputedStyle(document.querySelector('#s-inici .ini-col h2')).fontFamily]);
     cal(f.every(x => /Archivo/.test(x)), 'els títols i les seccions, en la lletra del títol (Archivo): ' + f.join(' | '));
   } },
-  { nom: 'il·lustracions (ACT-887 c, ACT-888): vuit, totes diferents, cadascuna amb el seu fons; cap bitllet de fora', sintetic: true, async fes({ pagina }) {
-    const r = await pagina.evaluate(async () => { const I = await import('./js/icones-inici.js?v=1');
-      const v = Object.values(I.ICONES); return { n: v.length, unics: new Set(v).size, fons: new Set(v.map(s => (s.match(/<stop offset="0" stop-color="([^"]+)"/) || [])[1])).size, fora: v.some(s => /https?:/.test(s.replace('http://www.w3.org', ''))) }; });
-    igual(r.n, 9, 'il·lustracions'); igual(r.unics, 9, 'il·lustracions diferents'); igual(r.fons, 9, 'colors de galeta diferents');   // retocs (ACT-895): 9, amb Llistes
+  { nom: 'il·lustracions (ACT-887 c, ACT-888; fotos des de la ACT-901): nou, totes diferents; cap bitllet de fora', sintetic: true, async fes({ pagina }) {
+    const r = await pagina.evaluate(() => { const v = [...document.querySelectorAll('#s-inici .ini-tile img')].map(i => i.getAttribute('src'));
+      return { n: v.length, unics: new Set(v).size, fora: v.some(s => /^https?:/.test(s)) }; });
+    igual(r.n, 9, 'il·lustracions'); igual(r.unics, 9, 'il·lustracions diferents');   // retocs (ACT-895): 9, amb Llistes
     cal(!r.fora, 'una il·lustració carrega alguna cosa de fora');
   } },
-  { nom: 'Tornar (ACT-883 b, c): una secció del menú porta Tornar, que torna al menú i després a on era; l\'«enrere» del mòbil fa el mateix; a l\'inici no n\'hi ha', sintetic: true, async fes({ pagina }) {
+  { nom: 'Tornar (ACT-883 b, c; ACT-901): una secció del menú porta Tornar, que torna al menú; a Inici no n\'hi ha; l\'«enrere» del mòbil fa el mateix', sintetic: true, async fes({ pagina }) {
     await pagina.evaluate(() => { if (!document.querySelector('#s-inici.activa')) document.getElementById('btInici').click(); });
     await pagina.click('#s-inici [data-menu="faristol:hist"]'); await pagina.waitForTimeout(150);
     igual(await pagina.locator('#s-faristol.activa #p-hist.activa').count(), 1, 'Historial des del menú');
     cal(await visible(pagina, '#btTornar'), 'Tornar no surt');
     await pagina.click('#btTornar'); await pagina.waitForTimeout(250);
     igual(await pagina.locator('#s-inici.activa').count(), 1, 'Tornar, al menú');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(250);
-    igual(await pagina.locator('#s-faristol.activa #p-rot.activa').count(), 1, 'Tornar altre cop, a Discos en rotació');
-    cal(!(await visible(pagina, '#btTornar')), 'a la pantalla d\'inici, sense pas enrere, Tornar no hi ha de ser');
+    cal(!(await visible(pagina, '#btTornar')), 'a Inici, Tornar no hi ha de ser (ACT-901)');
     // L'enrere del mòbil.
-    await pagina.click('#btInici'); await pagina.click('#s-inici [data-menu="prestatgeria:agr"]'); await pagina.waitForTimeout(150);
+    await pagina.click('#s-inici [data-menu="prestatgeria:agr"]'); await pagina.waitForTimeout(150);
     igual(await pagina.locator('#s-prestatgeria.activa #q-agr.activa').count(), 1, 'Agrupacions des del menú');
     await pagina.goBack(); await pagina.waitForTimeout(300);
     igual(await pagina.locator('#s-inici.activa').count(), 1, 'l\'enrere del mòbil, al menú');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(250);
-    igual(await pagina.locator('#s-faristol.activa').count(), 1, 'i Tornar, on era');
+    cal(!(await visible(pagina, '#btTornar')), 'a Inici, després de l\'enrere, Tornar no hi ha de ser (ACT-901)');
+    await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
   } },
-  { nom: 'L\'Afinació i La Cabina (ACT-884 d, ACT-883 d): surten de la capçalera; al menú, el punt taronja i l\'exclamació de les còpies, que també surt sobre Inici', sintetic: true, async fes({ pagina }) {
+  { nom: 'L\'Afinació i La Cabina (ACT-884 d, ACT-883 d): surten de la capçalera; al menú, el punt taronja; l\'exclamació de les còpies, a la capçalera (ACT-902)', sintetic: true, async fes({ pagina }) {
     igual(await pagina.locator('header.barra #btAfinacio, header.barra #btAjustos').count(), 0, 'L\'Afinació o La Cabina encara a la capçalera');
     await pagina.evaluate(() => document.body.classList.add('sense-copia'));
-    cal(await visible(pagina, '#btInici .alerta'), 'l\'exclamació no surt sobre Inici');
-    await pagina.click('#btInici'); await pagina.waitForTimeout(150);
-    cal(await visible(pagina, '#s-inici .ini-cabina .alerta'), 'l\'exclamació no surt al costat de Cabina');
+    cal(await visible(pagina, 'header.barra #btAlerta'), 'l\'exclamació no surt a la capçalera (ACT-902)');
+    await pagina.evaluate(() => document.getElementById('btInici').click()); await pagina.waitForTimeout(150);
     await pagina.evaluate(() => document.body.classList.remove('sense-copia'));
     cal(await pagina.locator('#s-inici #btAfinacio #afiPunt').count() === 1, 'el punt de L\'Afinació no és a la seva il·lustració');
     await pagina.click('#s-inici #btAfinacio'); await pagina.waitForTimeout(200);
     igual(await pagina.locator('#s-prestatgeria.activa #q-afi.activa').count(), 1, 'L\'Afinació des del menú');
     cal(await visible(pagina, '#btTornar'), 'des de L\'Afinació, Tornar');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(200); await pagina.click('#btTornar'); await pagina.waitForTimeout(200);
+    await pagina.click('#btTornar'); await pagina.waitForTimeout(200);
+    await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
   } },
   { nom: 'L\'Aparador (ACT-883 a): Piles, Artistes Preferents i Segells Preferents, en aquest ordre', sintetic: true, async fes({ pagina }) {
     await anar(pagina, 'faristol'); await pagina.click('[data-sub="pref"]');

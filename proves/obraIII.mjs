@@ -108,7 +108,7 @@ export const OBRA_III = [
     await pagina.evaluate(() => document.getElementById('btAjustos').click()); await pagina.waitForTimeout(300);
     await Promise.all([pagina.waitForEvent('download', { timeout: 15000 }), pagina.click('[data-excel]')]);
     const r = await pagina.evaluate(() => ({ passos: window.__barra, amagada: document.getElementById('avisBarra')?.style.display === 'none', txt: document.getElementById('avisTxt').textContent }));
-    await pagina.click('[data-tornafull]').catch(() => {});
+    await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300);
     const pct = r.passos.map(w => parseFloat(w));
     cal(pct.length >= 3, 'la barra havia d\'avançar any a any (com a mínim 0 %, un any i 100 %): ' + JSON.stringify(r.passos));
     cal(pct.every((v, k) => !k || v >= pct[k - 1]), 'la barra no pot anar enrere: ' + JSON.stringify(r.passos));

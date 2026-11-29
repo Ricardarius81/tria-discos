@@ -161,7 +161,8 @@ export async function velocitat({ navegador, ORIGEN, ara = Date.now() }) {
   try {
     await p.goto(ORIGEN + '/index.html');
     await p.waitForSelector('#entra', { timeout: 20000 });
-    await pantalla('Obrir l\'arxiu (toc a Entra, fins al Faristol)', async () => { await p.click('#entra'); await p.waitForSelector('#s-faristol.activa', { timeout: 120000 }); });
+    await pantalla('Obrir l\'arxiu (toc a Entra, fins a Inici)', async () => { await p.click('#entra'); await p.waitForSelector('#s-inici.activa', { timeout: 120000 }); });   // ACT-918
+    await p.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
     await desat(); await p.waitForTimeout(500);
     await pantalla('Historial', () => p.click('[data-sub="hist"]'));
     await pantalla('Discos en Rotació', () => p.click('[data-sub="rot"]'));
@@ -231,7 +232,7 @@ export async function velocitat({ navegador, ORIGEN, ara = Date.now() }) {
       let caiguda = null; q.on('crash', () => { caiguda = 'la pàgina s\'ha penjat (memòria)'; });
       try {
         await q.goto(ORIGEN + '/index.html'); await q.waitForSelector('#entra', { timeout: 20000 });
-        const to = await temps(async () => { await q.click('#entra'); await q.waitForSelector('#s-faristol.activa', { timeout: 180000 }); });
+        const to = await temps(async () => { await q.click('#entra'); await q.waitForSelector('#s-inici.activa, #s-faristol.activa', { timeout: 180000 }); });   // ACT-918: obre a Inici
         await esperaALaPagina(q, async () => { const A = await import('/js/arxiu.js?v=21'); return !(A.estat.pendent && A.estat.manual); }, null, { timeout: 180000 });
         await q.waitForTimeout(1500);
         const td = await q.evaluate(async () => { const A = await import('/js/arxiu.js?v=21'); const t = performance.now();

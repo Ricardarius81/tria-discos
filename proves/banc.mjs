@@ -115,6 +115,9 @@ async function mon() {
     async arrenca() {
       await pagina.goto(ORIGEN + '/index.html');
       await pagina.waitForSelector('#entra', { timeout: 10000 }); await pagina.click('#entra');
+      // ACT-918 (29-11): l'app obre a Inici; els blocs parteixen de Discos en rotació, com fins ara (amb el peu amagat, sense camí).
+      await pagina.waitForSelector('#s-inici.activa', { timeout: 10000 });
+      await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
       await pagina.waitForSelector('#s-faristol.activa', { timeout: 10000 }); await ctx.esperaDesat(12000);
     }
   };
