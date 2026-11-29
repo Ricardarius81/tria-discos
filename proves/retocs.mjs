@@ -60,6 +60,8 @@ export const RETOCS = [
   { nom: 'afegeix un disc a l\'arxiu (ACT-896 a, ACT-883 g): a dalt de Tots els discos; entra sense rotació (Edició.rotacio_actual 0) i mai sense durada', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await menu(pagina, 'prestatgeria:tots');
     await pagina.click('#btAfegeixArxiu'); await pagina.waitForSelector('#full.obert #inArt');
+    // El focus arriba a #inArt 50 ms després d'obrir: s'espera, o el títol pot anar a l'artista (29-11).
+    await pagina.waitForFunction(() => document.activeElement?.id === 'inArt', null, { timeout: 5000 });
     await pagina.fill('#inArt', 'Hania Rani'); await pagina.fill('#inTit', 'Esja');
     await pagina.click('#full [data-desaama="arxiu"]'); await pagina.waitForTimeout(200);
     igual(consulta("SELECT COUNT(*) AS n FROM album WHERE titol = 'Esja'")[0].n, 0, 'àlbums que entren sense durada');

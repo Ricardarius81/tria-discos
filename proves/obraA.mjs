@@ -18,6 +18,8 @@ async function preferentAmbProper(pagina, nom, proper) {
 }
 async function posaAMa(pagina, art, tit, min) {
   await pagina.evaluate(() => document.querySelector('#btAfegeixDisc')?.click()); await pagina.waitForSelector('#full.obert #inArt');
+  // La fulla posa el focus a #inArt 50 ms després d'obrir-se: si arriba a mig fill, el text va a l'artista (29-11, «Banc Proper U41»).
+  await pagina.waitForFunction(() => document.activeElement?.id === 'inArt', null, { timeout: 5000 });
   await pagina.fill('#inArt', art); await pagina.fill('#inTit', tit); await pagina.fill('#inMin', String(min));
   await pagina.click('#full [data-desaama]');
 }
