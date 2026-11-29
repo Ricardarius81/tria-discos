@@ -1028,3 +1028,19 @@ body.sense-copia .alerta-cap{display:grid}
 .cab-sec{margin:18px 0 0}
 .cab-sec h2{margin:0 0 6px; font-family:var(--titol); font-weight:900; font-stretch:70%; font-size:24px; line-height:1; color:var(--accent)}
 .cab-sec .llista-ajust{margin:0}
+
+/* ---------- obra VIII: la fitxa d'artista i de segell per a tots (ACT-884 c, ACT-887 b, ACT-888) ---------- */
+.porta{appearance:none; background:none; border:0; padding:0; margin:0; font:inherit; color:inherit; cursor:pointer; text-align:left; text-decoration:underline; text-decoration-color:rgba(255,255,255,.28); text-underline-offset:4px}
+.cap-art .porta{font-size:inherit; padding:4px 0}
+.fd-doble{cursor:default}
+.fd-doble .fd-val.porta{font-size:14.5px; padding:6px 0}
+.fd-doble .fd-ed{appearance:none; border:0; cursor:pointer}
+button.retrat-gran{appearance:none; border:0; padding:0; cursor:pointer; color:var(--os-3); font:800 30px var(--titol)}
+.retrat-gran.segell{border-radius:50%; color:var(--os-3); font:800 30px var(--titol)}
+.estrella{appearance:none; margin-top:4px; border:1px solid var(--vora-2); background:none; color:var(--os-2); border-radius:17px; padding:7px 14px; font:600 13.5px var(--sans); cursor:pointer; min-height:36px}
+.estrella.ja{background:var(--accent); border-color:var(--accent); color:var(--tinta,#111)}
+.tres-port{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:16px 0 10px}
+.tp{appearance:none; background:none; border:0; padding:0; cursor:pointer; display:flex; flex-direction:column; gap:5px; text-align:left; color:var(--os); min-width:0}
+.tp-cob{position:relative; display:grid; place-items:center; aspect-ratio:1; border-radius:8px; overflow:hidden; background:var(--fons-2); color:var(--os-3); font:800 18px var(--titol); box-shadow:0 6px 14px rgba(0,0,0,.45)}
+.tp-cob img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.tp small{font-size:12px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}

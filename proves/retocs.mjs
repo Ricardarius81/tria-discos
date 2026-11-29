@@ -73,7 +73,7 @@ export const RETOCS = [
   { nom: 'la fitxa del disc (ACT-896 d): durada, edició i segell, una fila a tot l\'ample per dada, de 44 px o més', sintetic: true, async fes({ pagina }) {
     await tancaFull(pagina); await pagina.evaluate(() => document.querySelector('[data-anar="faristol"]').click());
     await pagina.click('[data-sub="rot"]'); await pagina.locator('#reixa .coberta[data-fitxa="1"]').click(); await pagina.waitForSelector('#full.obert .fitxa-dades');
-    const f = await pagina.evaluate(() => [...document.querySelectorAll('#full .fitxa-dades .fd-fila')].map(b => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, a: Object.keys(b.dataset)[0] }; }));
+    const f = await pagina.evaluate(() => [...document.querySelectorAll('#full .fitxa-dades .fd-fila')].map(b => { const r = b.getBoundingClientRect(); return { h: r.height, w: r.width, a: Object.keys(b.dataset)[0] || (b.querySelector('[data-segellfitxa]') ? 'segellfitxa' : '') }; }));   // obra VIII: el segell, porta + llapis
     igual(f.map(x => x.a).join(','), 'durada,canviaedicio,segellfitxa', 'les tres files');
     cal(f.every(x => x.h >= 44 && x.w >= 300), 'files massa petites: ' + JSON.stringify(f));
     igual(await pagina.locator('#full .cap-ed .sf-link').count(), 0, 'encara hi ha els enllaços petits de sota el títol');

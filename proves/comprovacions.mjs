@@ -20,6 +20,7 @@ import { OBRA_VI } from './obraVI.mjs';
 import { OBRA_VII } from './obraVII.mjs';
 import { RETOCS } from './retocs.mjs';
 import { OBRA_CABINA } from './obraCabina.mjs';
+import { OBRA_VIII } from './obraVIII.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2600,6 +2601,7 @@ export const COMPROVACIONS = [
   ...OBRA_VII, // l'obra VII (ACT-882, ACT-884 e i f, ACT-887 a, ACT-888), en fitxer propi
   ...RETOCS,   // els retocs del 28-11 (ACT-894 a ACT-898), en fitxer propi
   ...OBRA_CABINA,   // els retocs del 29-11: Inici amb fotos, La Cabina pantalla i obrir l'app (ACT-901 a ACT-919), en fitxer propi
+  ...OBRA_VIII,     // l'obra VIII: la fitxa d'artista i de segell per a tots (ACT-884 c, ACT-887 b, ACT-888), en fitxer propi
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2675,8 +2677,8 @@ export const COMPROVACIONS = [
     cal(pid, 'Miles Davis havia de ser preferent al sintètic');
     await pagina.locator(`[data-fitxa="${id}"]`).first().click(); await pagina.waitForSelector('#full.obert');
     igual(await pagina.locator('#full [data-triaseguent]').count(), 0, 'un preferent no porta «Tria el següent»');
-    igual(await pagina.locator('#full [data-vesartista]').getAttribute('data-vesartista').catch(() => null), String(pid), 'el botó «Ves a l\'artista» porta Preferent.id');
-    await pagina.click('#full [data-vesartista]'); await pagina.waitForSelector('#s-artista.activa');
+    igual(await pagina.locator('#full [data-vesartista]').count(), 0, '«Ves a l\'artista» ja no hi és: el nom de l\'artista és la porta (obra VIII, ACT-887 b)');
+    await pagina.click('#full .cap-art [data-fitxaartista]'); await pagina.waitForSelector('#s-artista.activa');
     const t = await pagina.locator('#s-artista').innerText();
     cal(t.includes('Disc anterior') && t.includes('Disc següent'), 'la pàgina de l\'artista havia de portar anterior i següent: ' + JSON.stringify(t.slice(0, 300)));
   } },
