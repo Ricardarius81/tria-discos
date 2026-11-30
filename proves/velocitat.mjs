@@ -209,13 +209,17 @@ export async function velocitat({ navegador, ORIGEN, ara = Date.now() }) {
     comprovacions.push({ nom: 'velocitat: les pantalles amb l\'arxiu gran', ok: false, msg: e.message.split('\n')[0] });
   } finally { await context.close(); }
   // ───────── d'aquí a 10 i 20 anys (ACT-750 c2): només obrir i desar ─────────
-  // Ricard: «ahora y dentro de 10 y 20 años» (ACT-747). Els mateixos 10.000 discos, amb 10 i 20 anys d'escoltes.
+  // Ricard: «ahora y dentro de 10 y 20 años» (ACT-747). Els mateixos 10.000 discos, amb 10 i 20 anys d'escoltes, tal com
+  // els tindrà la màquina (ACT-920, 30-11): al principal, els últims 12 mesos de pistes i totes les escoltes; la resta, als
+  // fitxers d'any del Drive (obra III). Amb un sol fitxer de 20 anys (93 MB) el navegador del banc es quedava sense memòria.
   for (const anys of [10, 20]) {
     try {
-      const { bytes: b, n: nn } = await arxiuGran(ara, { anys });
+      const { bytes: b, n: nn, fitxersAny } = await arxiuGran(ara, { anys, finestra: true });
       const dv = new DriveFals();
       const cv = dv.afegeix({ name: 'La Meva Discoteca', mimeType: 'application/vnd.google-apps.folder' });
       dv.afegeix({ name: 'la-meva-discoteca.sqlite', mimeType: 'application/x-sqlite3', parents: [cv.id], bytes: b });
+      for (const [any, fb] of Object.entries(fitxersAny))
+        dv.afegeix({ name: `la-meva-discoteca · pistes ${any}.sqlite`, mimeType: 'application/x-sqlite3', parents: [cv.id], bytes: fb });
       const lbv = new ListenBrainzFals([]);
       const ctx = await navegador.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ca-ES', timezoneId: 'Europe/Madrid' });
       await ctx.route('**/*', async route => {
@@ -238,7 +242,7 @@ export async function velocitat({ navegador, ORIGEN, ara = Date.now() }) {
         const td = await q.evaluate(async () => { const A = await import('/js/arxiu.js?v=21'); const t = performance.now();
           const r = await A.canvia(db => db.run("INSERT OR REPLACE INTO meta (clau, valor) VALUES ('velocitat', ?)", [String(Date.now())]));
           return [Math.round(performance.now() - t - A.RITME.calma), r.desat]; });
-        files.push([`Obrir l'arxiu de ${anys} anys`, to, `${nn.scrobbles} pistes · ${(b.length / 1e6).toFixed(0)} MB`]);
+        files.push([`Obrir l'arxiu de ${anys} anys`, to, `${nn.scrobbles} pistes al principal (${nn.total} amb els ${Object.keys(fitxersAny).length} fitxers d'any) · ${nn.escoltes} escoltes · ${(b.length / 1e6).toFixed(1)} MB`]);
         files.push([`Desar l'arxiu de ${anys} anys (un toc, fins al Drive)`, td[0], td[1] ? 'sense la calma de 2 s' : 'no s\'ha desat']);
       } catch (e) { throw new Error(caiguda || e.message); } finally { await ctx.close().catch(() => {}); }
     } catch (e) { files.push([`L'arxiu de ${anys} anys`, null, 'no s\'ha pogut mesurar: ' + (globalThis.__caiguda || e.message.split('\n')[0])]); }

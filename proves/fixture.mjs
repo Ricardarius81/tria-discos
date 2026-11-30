@@ -79,7 +79,12 @@ export async function arxiu(ara = Date.now()) {
 // «Un archivo falso grande (miles de discos, años de escuchas)». Res de real: noms inventats, sempre els mateixos
 // (llavor fixa), perquè dues publicacions es puguin comparar. Les escoltes es calculen amb el mateix recalcula de la màquina.
 // Per defecte, 10.000 discos i 5 anys d'escoltes (unes 50 pistes al dia, unes 90.000 en total).
-export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5 } = {}) {
+// finestra (ACT-920, 30-11): l'arxiu tal com serà de veritat d'aquí a uns anys, amb els fitxers d'any de l'obra III (ACT-838):
+// al principal, les pistes dels últims 12 mesos i totes les escoltes; la resta, als fitxers d'any, amb les mateixes funcions
+// del moviment mensual (anys.js: aMoure, baseAny, copia; resums.js: desaResums). Torna també els bytes de cada fitxer d'any.
+// Sense finestra, un sol fitxer amb tota la història: amb 20 anys, uns 93 MB i 300.000 pistes, i el navegador del banc es
+// quedava sense memòria (ACT-920); i l'app tampoc no el tindria mai així, perquè cada mes treu les pistes velles.
+export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5, finestra = false } = {}) {
   const S = await motor(), M = await migracions();
   const E = await import(pathToFileURL(path.join(ARREL, 'js/escoltes.js')).href + '?v=14');
   const db = new S.Database();
@@ -178,7 +183,26 @@ export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5 } =
   const t0 = Date.now();
   E.recalcula(db);
   const recalcul = Date.now() - t0;
-  const n = { discos: edId, scrobbles: db.exec('SELECT COUNT(*) FROM scrobble')[0].values[0][0], escoltes: db.exec('SELECT COUNT(*) FROM escolta')[0].values[0][0] };
+  const total = db.exec('SELECT COUNT(*) FROM scrobble')[0].values[0][0];
+  const fitxersAny = {};
+  if (finestra) {
+    const Y = await import(pathToFileURL(path.join(ARREL, 'js/anys.js')).href + '?v=banc');
+    const R = await import(pathToFileURL(path.join(ARREL, 'js/resums.js')).href + '?v=banc');
+    R.desaResums(db);
+    const lim = Y.limit(ara), per = new Map();
+    for (const r of Y.aMoure(db, lim)) (per.get(r.any) || per.set(r.any, []).get(r.any)).push(r.id);
+    const comptes = {};
+    for (const [any, ids] of per) {
+      const base = Y.baseAny(S, db); Y.copia(db, base, ids);
+      comptes[any] = base.exec('SELECT COUNT(*) FROM scrobble')[0].values[0][0];
+      fitxersAny[any] = base.export(); base.close();
+      for (let i = 0; i < ids.length; i += 500) { const t = ids.slice(i, i + 500); db.run(`DELETE FROM scrobble WHERE id IN (${t.map(() => '?').join(',')})`, t); }
+    }
+    db.run("INSERT OR REPLACE INTO meta (clau, valor) VALUES ('pistes-anys', ?), ('moviment-anys-mes', ?)", [JSON.stringify(comptes), Y.mes(ara)]);
+    E.posaLimitAnys(db, lim);
+    db.exec('VACUUM');
+  }
+  const n = { discos: edId, scrobbles: db.exec('SELECT COUNT(*) FROM scrobble')[0].values[0][0], total, escoltes: db.exec('SELECT COUNT(*) FROM escolta')[0].values[0][0] };
   const bytes = db.export(); db.close();
-  return { bytes, n, recalcul };
+  return { bytes, n, recalcul, fitxersAny };
 }
