@@ -32,18 +32,18 @@ const t=document.getElementById('t');
 async function prova(nom, url, llegeix){
   total++;
   const tr=document.createElement('tr'); tr.id='p'+total; tr.innerHTML=`<td>${nom}</td><td>mirant…</td>`; t.appendChild(tr);
-  let res, txt;
+  let res, txt; const t0=performance.now(); const ms=()=>Math.round(performance.now()-t0)+' ms';
   try{
     const r=await fetch(url);
     const cos=await r.text();
     let detall='';
     try{ detall=llegeix?await llegeix(cos,r):''; }catch(e){ detall='(no s\'ha pogut interpretar: '+e.message+')'; }
     llegibles++;
-    res=`<span class="si">LLEGIBLE</span> HTTP ${r.status} · ${cos.length} caràcters${detall?' · '+detall:''}`;
-    txt=`LLEGIBLE | ${nom} | HTTP ${r.status} | ${cos.length} car | ${curt(detall,300)}`;
+    res=`<span class="si">LLEGIBLE</span> HTTP ${r.status} · ${ms()} · ${cos.length} caràcters${detall?' · '+detall:''}`;
+    txt=`LLEGIBLE | ${nom} | HTTP ${r.status} | ${ms()} | ${cos.length} car | ${curt(detall,300)}`;
   }catch(err){
-    res=`<span class="no">BLOQUEJAT</span> ${err.name}: ${err.message}`;
-    txt=`BLOQUEJAT | ${nom} | ${err.name}: ${err.message}`;
+    res=`<span class="no">BLOQUEJAT</span> ${ms()} · ${err.name}: ${err.message}`;
+    txt=`BLOQUEJAT | ${nom} | ${ms()} | ${err.name}: ${err.message}`;
   }
   tr.lastChild.innerHTML=res; linies.push(txt);
   return res;
@@ -55,6 +55,10 @@ document.getElementById('go').onclick=async e=>{
   await prova('MusicBrainz, grup de llançaments (control)',
     'https://musicbrainz.org/ws/2/release-group/?query=releasegroup:%22In%20a%20Silent%20Way%22%20AND%20artist:%22Miles%20Davis%22&limit=1&fmt=json',
     c=>{const j=JSON.parse(c); const g=(j['release-groups']||[])[0]; mbRg=g&&g.id; return g?`${g.title} · ${g.id}`:'cap resultat';});
+  await espera(1100);
+  await prova('MusicBrainz, consulta per identificador (com fa l\'app)',
+    'https://musicbrainz.org/ws/2/release/3ee9fc01-5545-4d9b-b49c-e78a90439191?inc=release-groups&fmt=json',
+    c=>{const j=JSON.parse(c); if(!mbRg) mbRg='c5e8e5a0-f8a6-3a6e-9b8f-3fdc6b1a6c0e'; return j.title+' · grup '+(j['release-group']||{}).id;});
   await espera(1100);
   if(mbRg){
     await prova('MusicBrainz, enllaços del grup (Wikidata / Wikipedia)',
