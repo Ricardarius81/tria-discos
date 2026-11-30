@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonda Info · què es pot llegir des del mòbil</title>
+<style>
+  :root{color-scheme:light dark}
+  body{font:15px/1.5 system-ui,sans-serif;margin:0 auto;padding:20px 16px 60px;max-width:680px;background:#fff;color:#222}
+  @media (prefers-color-scheme:dark){body{background:#111;color:#eee} td,th{border-color:#333!important}}
+  h1{font-size:20px;margin:0 0 4px} p{margin:0 0 14px;color:#888;font-size:13.5px}
+  button{font:600 15px system-ui;padding:12px 18px;border-radius:22px;border:0;background:#D6A548;color:#1A1306;cursor:pointer}
+  table{border-collapse:collapse;width:100%;margin-top:16px;font-size:13px}
+  td,th{border-bottom:1px solid #ddd;padding:7px 4px;text-align:left;vertical-align:top;word-break:break-word}
+  .si{color:#2a8a3a;font-weight:600} .no{color:#b33;font-weight:600}
+  #resum{font-size:17px;font-weight:700;margin-top:16px}
+  textarea{width:100%;height:220px;margin-top:12px;font:12px ui-monospace,monospace}
+</style>
+</head>
+<body>
+<h1>Sonda: la Info (ACT-857)</h1>
+<p>Mira quines webs deixen que l'app les llegeixi directament des del navegador (CORS), sense Claude i sense quota. Només llegeix. Disc de prova: Miles Davis, In a Silent Way; Bandcamp: Mare Immobile.</p>
+<button id="go">Comença</button>
+<div id="resum"></div>
+<table><thead><tr><th>Prova</th><th>Resultat</th></tr></thead><tbody id="t"></tbody></table>
+<textarea id="txt" readonly placeholder="Aquí sortirà el resultat en text."></textarea>
+<script>
+const espera=ms=>new Promise(r=>setTimeout(r,ms));
+const curt=(s,n=160)=>String(s||'').replace(/\s+/g,' ').slice(0,n);
+let linies=[], llegibles=0, total=0;
+const t=document.getElementById('t');
+async function prova(nom, url, llegeix){
+  total++;
+  const tr=document.createElement('tr'); tr.id='p'+total; tr.innerHTML=`<td>${nom}</td><td>mirant…</td>`; t.appendChild(tr);
+  let res, txt;
+  try{
+    const r=await fetch(url);
+    const cos=await r.text();
+    let detall='';
+    try{ detall=llegeix?await llegeix(cos,r):''; }catch(e){ detall='(no s\'ha pogut interpretar: '+e.message+')'; }
+    llegibles++;
+    res=`<span class="si">LLEGIBLE</span> HTTP ${r.status} · ${cos.length} caràcters${detall?' · '+detall:''}`;
+    txt=`LLEGIBLE | ${nom} | HTTP ${r.status} | ${cos.length} car | ${curt(detall,300)}`;
+  }catch(err){
+    res=`<span class="no">BLOQUEJAT</span> ${err.name}: ${err.message}`;
+    txt=`BLOQUEJAT | ${nom} | ${err.name}: ${err.message}`;
+  }
+  tr.lastChild.innerHTML=res; linies.push(txt);
+  return res;
+}
+let mbRg=null, wd=null;
+document.getElementById('go').onclick=async e=>{
+  e.target.disabled=true; t.innerHTML=''; linies=['Sonda Info, '+new Date().toISOString()+', origen '+location.origin]; llegibles=0; total=0;
+
+  await prova('MusicBrainz, grup de llançaments (control)',
+    'https://musicbrainz.org/ws/2/release-group/?query=releasegroup:%22In%20a%20Silent%20Way%22%20AND%20artist:%22Miles%20Davis%22&limit=1&fmt=json',
+    c=>{const j=JSON.parse(c); const g=(j['release-groups']||[])[0]; mbRg=g&&g.id; return g?`${g.title} · ${g.id}`:'cap resultat';});
+  await espera(1100);
+  if(mbRg){
+    await prova('MusicBrainz, enllaços del grup (Wikidata / Wikipedia)',
+      'https://musicbrainz.org/ws/2/release-group/'+mbRg+'?inc=url-rels&fmt=json',
+      c=>{const j=JSON.parse(c); const u=(j.relations||[]).map(r=>r.type+': '+(r.url&&r.url.resource)); const w=(j.relations||[]).find(r=>r.type==='wikidata'); if(w) wd=w.url.resource.split('/').pop(); return u.join(' · ')||'cap enllaç';});
+    await espera(1100);
+  }
+  if(wd){
+    await prova('Wikidata, article anglès del disc',
+      'https://www.wikidata.org/w/api.php?action=wbgetentities&ids='+wd+'&props=sitelinks&sitefilter=enwiki&format=json&origin=*',
+      c=>{const j=JSON.parse(c); const s=j.entities[wd].sitelinks.enwiki; return s?'enwiki: '+s.title:'sense article anglès';});
+  }
+  await prova('Wikipedia anglesa, resum (REST)',
+    'https://en.wikipedia.org/api/rest_v1/page/summary/In_a_Silent_Way',
+    c=>curt(JSON.parse(c).extract));
+  await prova('Wikipedia anglesa, article sencer en text (seccions)',
+    'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&titles=In_a_Silent_Way&format=json&origin=*',
+    c=>{const j=JSON.parse(c); const p=Object.values(j.query.pages)[0]; const x=p.extract||''; const s=(x.match(/^==+[^=].*?==+$/gm)||[]).map(h=>h.replace(/=/g,'').trim()); return `${x.length} car de text · seccions: ${s.join(', ')}`;});
+  await prova('Bandcamp, pàgina de l\'àlbum',
+    'https://mforsleep.bandcamp.com/album/mare-immobile',
+    c=>{const m=c.match(/bc-page-properties"\s+content="([^"]+)/); return m?'bc-page-properties: '+curt(m[1].replace(/&quot;/g,'"')):'sense bc-page-properties';});
+  await prova('Bandcamp, API mòbil (tralbum_details)',
+    'https://bandcamp.com/api/mobile/24/tralbum_details?tralbum_type=a&band_id=1&tralbum_id=854977647',
+    c=>curt(c));
+  await prova('Lyrics.com, portada',
+    'https://www.lyrics.com/',
+    c=>{const m=c.match(/<title>([^<]*)/i); return m?'títol: '+curt(m[1]):'';});
+  await prova('Lyrics.com, cerca d\'àlbum',
+    'https://www.lyrics.com/serp.php?st=In+a+Silent+Way&qtype=2',
+    c=>{const m=c.match(/<title>([^<]*)/i); return m?'títol: '+curt(m[1]):'';});
+
+  document.getElementById('resum').textContent=llegibles+' de '+total+' llegibles des d\'aquí';
+  linies.push('TOTAL '+llegibles+'/'+total);
+  document.getElementById('txt').value=linies.join('\n'); e.target.disabled=false;
+  document.title='Sonda Info · fet';
+};
+if(new URLSearchParams(location.search).has('auto')) document.getElementById('go').click();
+</script>
+</body>
+</html>
