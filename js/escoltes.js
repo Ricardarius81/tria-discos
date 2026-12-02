@@ -829,20 +829,28 @@ export function preguntes2(db) {
 // Els contextos del §4.5, i els que refreden fort (columna Refredament), per a la pregunta 8.
 export const CONTEXTOS = ['A casa', 'Escolta activa', 'Conduint (sol)', 'Conduint (acompanyat)', 'Llegir', 'Llegir acompanyat',
   'Dinar / sopar familiar', 'Treballant', 'Al gimnàs', 'Caminant / pel carrer', 'Netejar / Cuinar', 'Dutxa', 'Amor', 'Platja',
-  'Avió / Tren / Bus', 'Malalt al llit', 'Dormir'];
+  'Avió / Tren / Bus', 'Malalt al llit', 'Dormir', 'Estudi cant'];
+// Obra X (ACT-972): «Estudi cant» és un context només de la safata (contestar què va passar): no té fila al §4.5 i no es
+// demana mai (§4.3). Les Piles i, quan torni, La Gramola fan servir aquesta llista, la de petició, sense ell.
+export const CONTEXTOS_PETICIO = CONTEXTOS.filter(c => c !== 'Estudi cant');
 const FORT = new Set(['Escolta activa', 'Conduint (sol)', 'Al gimnàs', 'Caminant / pel carrer', 'Netejar / Cuinar', 'Avió / Tren / Bus']);
 const HABITUALS_INICI = ['Treballant', 'A casa', 'Caminant / pel carrer', 'Avió / Tren / Bus', 'Dormir', 'Escolta activa'];  // maqueta v13
 // Els sis que més fa servir (v1.34): el recompte d'Escolta.Context. Mentre no n'hi ha prou, els de la maqueta.
-export function habituals(db) {
-  const r = files(db, `SELECT context, COUNT(*) AS n FROM escolta WHERE context IS NOT NULL AND context != 'No ho sé'
-                       GROUP BY context ORDER BY n DESC`).map(x => x.context);
+// Obra X (ACT-971): només els últims 14 dies (FINESTRA_HABITUALS), perquè s'adapti a l'ús d'ara: el viatge a St. Louis
+// deixava fora el gimnàs. SÍMPTOMA: un context que fa servir cada setmana surt dels sis. Camps: Escolta.context, data_hora.
+export const FINESTRA_HABITUALS = 14;
+export function habituals(db, ara = Date.now()) {
+  const des = new Date(ara - FINESTRA_HABITUALS * 864e5).toISOString();
+  const r = files(db, `SELECT context, COUNT(*) AS n FROM escolta WHERE context IS NOT NULL AND context != 'No ho sé' AND data_hora >= ?
+                       GROUP BY context ORDER BY n DESC, MAX(data_hora) DESC`, [des]).map(x => x.context);
   return [...new Set([...r, ...HABITUALS_INICI])].slice(0, 6);
 }
 // Els botons d'atenció i els seus valors no es diuen igual, i és expressament (pregunta 4).
 export const ATENCIONS = [['Despert', 'Efectes plens'], ['Dormint', 'Dormir'], ['Estudi cant', 'Estudi cant']];
-// L'atenció es deriva del context (pregunta 1). «A casa» i «No ho sé» la pregunten.
-export const preguntaAtencio = ctx => ctx === 'A casa' || ctx === 'No ho sé';
-const atencioDe = ctx => ctx === 'Dormir' ? 'Dormir' : 'Efectes plens';
+// L'atenció es deriva del context (pregunta 1). Obra X (ACT-972): ja no es pregunta mai. «A casa» és «a casa, despert»;
+// Dormir i Estudi cant són contextos propis; «No ho sé» és Efectes plens. Abans, «A casa» i «No ho sé» la preguntaven.
+export const preguntaAtencio = () => false;
+export const atencioDe = ctx => ctx === 'Dormir' ? 'Dormir' : ctx === 'Estudi cant' ? 'Estudi cant' : 'Efectes plens';
 
 // ───────── les targetes (§8.7, ACT-455 i ACT-456) ─────────
 // Una targeta acaba quan passen més de 30 minuts de silenci entre el final d'una pista (listened_at + duration_ms) i

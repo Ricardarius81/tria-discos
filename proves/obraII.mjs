@@ -46,7 +46,8 @@ export const OBRA_II = [
     cal(['amazon', 'youtube', 'bandcamp', 'aimp'].every(a => apps.includes(a)), 'els quatre canals coneguts: ' + apps.join(','));
     igual(await pagina.inputValue('#selAppMa'), 'amazon', 'per defecte, el canal del disc (Edició.App d\'escolta)');
     await pagina.selectOption('#selAppMa', 'youtube'); await pagina.fill('#inIniciMa', '2026-11-15T21:30');
-    await pagina.selectOption('#selCtxMa', 'A casa'); await pagina.click('#full [data-atencioma="Dormint"]');
+    // Obra X (ACT-972): el context Dormir dona l'atenció Dormir; abans era «A casa» + «Dormint».
+    await pagina.selectOption('#selCtxMa', 'Dormir');
     await pagina.click(`#full [data-desaescoltama="${id}"]`); await esperaDesat();
     const e = consulta(`SELECT canal, origen, atencio, data_hora FROM escolta WHERE edicio_id = ${id}`)[0];
     igual(JSON.stringify([e.canal, e.origen, e.atencio]), JSON.stringify(['youtube', 'a mà', 'Dormir']), 'Escolta.canal, origen i atencio');

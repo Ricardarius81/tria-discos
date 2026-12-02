@@ -150,6 +150,32 @@ async function copiaAbansDeMigrar(bytes, carpetaId) {
   await creaFitxer(nom, SQLITE_MIME, carpetaId ? [carpetaId] : null, bytes);
   return true;
 }
+// La guarda contra versions velles (obra X, ACT-970). Cas del 2-12: el mòbil amb l'obra IX va obrir un arxiu que un altre
+// dispositiu ja havia passat a l'estructura 17, va veure la marca 9 i no la seva i ho va tornar a calcular tot amb la regla
+// vella (CALCUL 8). Ara, si l'arxiu és d'una estructura (PRAGMA user_version) o d'un càlcul (meta calcul-escoltes) més nous
+// que els d'aquest codi, no s'obre: ni es recalcula ni es puja res, i la pantalla demana tancar i tornar a obrir l'app.
+// CONSEQÜÈNCIES DITES: sense xarxa i amb una versió vella no s'anota res fins a tenir xarxa; només protegeix des d'aquesta
+// versió. CALCUL el posa faristol.js (posaCalculDelCodi): arxiu.js no importa escoltes.js.
+let calculDelCodi = Infinity;
+export const posaCalculDelCodi = c => { calculDelCodi = Number(c); };
+export function massaNou(db) {
+  const v = db.exec('PRAGMA user_version')[0].values[0][0];
+  if (v > MIGRACIONS.length) return `l'arxiu és de l'estructura ${v} i aquesta versió de l'app arriba a la ${MIGRACIONS.length}`;
+  let m = null; try { m = db.exec("SELECT valor FROM meta WHERE clau = 'calcul-escoltes'")[0]?.values[0][0] ?? null; } catch {}
+  const c = m == null ? NaN : Number(String(m).split('·').pop());
+  if (c > calculDelCodi) return `l'arxiu té el càlcul ${c} i aquesta versió de l'app fa el ${calculDelCodi}`;
+  return null;
+}
+// En trobar-lo, l'arxiu que hi havia obert es tanca: cap lectura automàtica ni cap toc pot escriure-hi ni pujar-lo.
+function bloqueja(detall) {
+  if (estat.db) { try { estat.db.close(); } catch {} }
+  Object.assign(estat, { db: null, pendent: false, manual: false });
+  return { cas: 'versio-nova', detall };
+}
+function versioNova(bytes) {
+  const t = new SQL.Database(bytes);
+  try { return massaNou(t); } finally { t.close(); }
+}
 function integritat(db) {
   try { return db.exec('PRAGMA integrity_check')[0].values[0][0]; } catch (e) { return String(e.message || e); }
 }
@@ -204,6 +230,7 @@ async function obreAra() {
   if (enLinia) { try { await permis({ silenci: true }); } catch { enLinia = false; } }
   if (!enLinia) {
     if (!copia) return { cas: 'sense-res', detall: 'Sense connexió i sense còpia en aquest navegador.' };
+    const nova = versioNova(copia.bytes); if (nova) return bloqueja(nova);   // ACT-970
     obreBytes(copia.bytes); Object.assign(estat, { fitxerId: copia.fitxerId, carpetaId: copia.carpetaId, base: copia.base, pendent: copia.pendent, manual: teCanvisDeRicard(copia) && copia.pendent, origen: 'local' });
     return { cas: 'obert', fora: true };
   }
@@ -212,9 +239,12 @@ async function obreAra() {
   if (trobats.length) {
     const f = trobats[0];
     const avis = trobats.length > 1 ? `Hi ha ${trobats.length} fitxers amb el nom de l'arxiu; s'obre el més recent (H-04).` : null;
+    // ACT-970: abans de tocar res, ni el camí de la còpia pendent ni el del conflicte («Mana aquest mòbil» la trepitjaria).
+    const bytes = await baixa(f.id);
+    const nova = versioNova(bytes) || (copia?.bytes ? versioNova(copia.bytes) : null); if (nova) return bloqueja(nova);
     if (copia?.pendent && copia.fitxerId === f.id) {
       if (copia.base === f.modifiedTime) {           // els canvis locals parteixen de la versió que hi ha al Drive
-        await copiaAbansDeMigrar(await baixa(f.id), copia.carpetaId || f.parents?.[0]);
+        await copiaAbansDeMigrar(bytes, copia.carpetaId || f.parents?.[0]);
         obreBytes(copia.bytes); Object.assign(estat, { fitxerId: f.id, carpetaId: copia.carpetaId, base: f.modifiedTime, pendent: true, manual: teCanvisDeRicard(copia), origen: 'local' });
         const r = await desaAra({ intern: true });   // i es pugen ara mateix: no s'esperen a un altre canvi
         return { cas: 'obert', avis, desat: r };
@@ -224,7 +254,6 @@ async function obreAra() {
       // del Drive, que és el que passarà sol després de connectar (fallada ACT-492). Només els canvis de Ricard pregunten.
       if (teCanvisDeRicard(copia)) return { cas: 'conflicte', drive: f, copia };
     }
-    const bytes = await baixa(f.id);
     await copiaAbansDeMigrar(bytes, f.parents?.[0]);
     obreBytes(bytes);
     const ok = integritat(estat.db);
@@ -301,6 +330,7 @@ export async function resolConflicte(guanya, { drive, copia }) {
 // SAVEPOINT i no BEGIN: fora d'una transacció fa el mateix que BEGIN, i dins de les que ja hi ha (afinacio.js) no xoca.
 export async function canvia(fn, { auto = false } = {}) {
   const db = estat.db;
+  if (!db) return undefined;   // obra X (ACT-970): l'arxiu tancat per la guarda no rep cap canvi
   db.run('SAVEPOINT canvia');
   try {
     const r = fn(db);
@@ -422,6 +452,7 @@ export async function obreLocal() {
   await motor();
   const copia = await local('get');
   if (!copia?.bytes) return false;
+  if (versioNova(copia.bytes)) return false;   // ACT-970: la connexió ho dirà
   obreBytes(copia.bytes);
   if (integritat(estat.db) !== 'ok') { estat.db.close(); estat.db = null; return false; }
   Object.assign(estat, { fitxerId: copia.fitxerId, carpetaId: copia.carpetaId, base: copia.base, pendent: !!copia.pendent,

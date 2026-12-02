@@ -9,7 +9,7 @@
 //
 // Només es toca el que és d'aquest lloc. Google, el Drive, ListenBrainz, MusicBrainz i les portades passen de llarg.
 
-const VERSIO = 'fbde68fe9d30';
+const VERSIO = '4581ca0a60b7';
 const FITXERS = [
   'index.html',
   'manifest.webmanifest',

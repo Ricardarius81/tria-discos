@@ -147,7 +147,8 @@ export const OBRA_IX = [
       await esperaDesat(); await reobre(pagina); await aFaristol(pagina, 'rot');
       await pagina.locator(`#reixa [data-fitxa="${id}"]`).first().click(); await pagina.waitForSelector('#full.obert [data-info]');
       await pagina.click('#full [data-info]'); await pagina.waitForSelector('#full [data-buscainfo]');
-      cal((await pagina.locator('#full .info-escolta').innerText()).includes('You have'), 'les frases d\'Escolta, abans de buscar res');
+      // Obra X (ACT-968 4): les frases d'Escolta, en català; abans esperava «You have».
+    cal((await pagina.locator('#full .info-escolta').innerText()).includes('Has escoltat') || (await pagina.locator('#full .info-escolta').innerText()).includes('Encara no has escoltat'), 'les frases d\'Escolta, abans de buscar res');
       await pagina.click('#full [data-buscainfo]');
       await pagina.waitForSelector('#full .info-seccio', { timeout: 10000 }); await esperaDesat();
       const t = await pagina.locator('#full').innerText();

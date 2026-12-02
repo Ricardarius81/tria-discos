@@ -623,7 +623,7 @@ function fullNovaPila(repinta = false) {
   obreFull(`<h3>Una Pila nova</h3><p>Els seus discos en surten quan sonen en el context que triïs. Pren el color següent: <span class="punt-color" style="background:${col}"></span></p>
     <label class="camp"><span>Nom</span><input id="inNovaPila" type="text" autocomplete="off" value="${esc(nom)}" placeholder="p. ex. Platja"></label>
     <div class="camp"><span>Context</span></div>
-    <div class="sf-chips">${E.CONTEXTOS.map(c => `<button class="${cx.has(c) ? 'principal' : ''}" data-ctxnovapila="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="sf-chips">${E.CONTEXTOS_PETICIO.map(c => `<button class="${cx.has(c) ? 'principal' : ''}" data-ctxnovapila="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt principal" data-desanovapila="1">Crea-la</button></div>`);
 }
 function pintaPiles() {
@@ -1628,7 +1628,6 @@ function fullEscoltaMa(d) {
     <label class="camp" id="campAppMa"${perDefecte === 'streaming' ? '' : ' hidden'}><span>Canal</span><select id="selAppMa">${apps.map(a => `<option value="${esc(a)}"${a === app ? ' selected' : ''}>${esc(CANALS[a]?.nom || nomCanal(a))}</option>`).join('')}</select></label>
     <label class="camp"><span>Va començar</span><input id="inIniciMa" type="datetime-local" value="${dataLocal(ini)}"></label>
     <label class="camp"><span>Context</span><select id="selCtxMa"><option value="">—</option>${E.CONTEXTOS.map(c => `<option>${esc(c)}</option>`).join('')}<option>No ho sé</option></select></label>
-    <div class="sf-chips" id="atencioMa">${E.ATENCIONS.map(([b]) => `<button data-atencioma="${esc(b)}">${b}</button>`).join('')}</div>
     <div id="avisDupMa" hidden></div>
     <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desaescoltama="${d.id}">Apunta-la</button></div>`, true);
   $('#selCanalMa').onchange = e => { $('#campAppMa').hidden = e.target.value !== 'streaming'; };
@@ -2643,7 +2642,7 @@ document.addEventListener('click', e => {
       $('#avisDupMa').hidden = false;
       $('#avisDupMa').innerHTML = `<div class="avis-durada"><b>Potser ja hi és.</b> ListenBrainz ja té una escolta d'aquest disc a les ${hm(x.data_hora)} del ${new Date(x.data_hora).toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })}.
         <div class="barra-accions" style="position:static;padding:6px 0 0"><button class="bt" data-desaescoltama="${id}" data-forca="1">Apunta-la igualment</button></div></div>`; return; } }
-    const at = estat.atencioMa ? (E.ATENCIONS.find(([b]) => b === estat.atencioMa)?.[1] || estat.atencioMa) : (ctx ? (ctx === 'Dormir' ? 'Dormir' : 'Efectes plens') : null);
+    const at = ctx ? E.atencioDe(ctx) : null;   // obra X (ACT-972): l'atenció surt del context, ja no es pregunta
     fes(EM.apunta({ edicioId: id, canal, inici, context: ctx, atencio: at, forca: true }), 'Escolta apuntada');
     const x = rot(id); if (x) fullEscoltes(x); return; }
   if (d.corregeix) { const [ed, u] = d.corregeix.split('|').map(Number); estat.corrAtencio = null; fullCorregeix(ed, u); return; }
@@ -3019,6 +3018,7 @@ const BT = (id, text, principal) => `<button class="bt ${principal ? 'principal'
 
 // Connectar amb el Drive. Els casos difícils (paperera, conflicte, malmès…) són els del tram 1 i no es toquen.
 async function connecta(ambGest) {
+  A.posaCalculDelCodi(E.CALCUL);   // obra X (ACT-970): la guarda de massaNou ho necessita
   try {
     if (ambGest) await A.permis();
     const r = await A.obre();
@@ -3040,6 +3040,10 @@ async function connecta(ambGest) {
     if (r.cas === 'nomes-local') { entrada(`No trobo l'arxiu al Drive, però aquest mòbil en té una còpia (${hora(r.copia.desat)}). No en creo cap de buit.`, BT('puja', 'Torna a pujar aquesta còpia', true), 'mal');
       $('#puja').onclick = async () => { await A.pujaCopiaLocal(r.copia); document.body.classList.remove('desconnectat'); mostraMaquina(); avisa('Còpia pujada al Drive.'); }; return; }
     if (r.cas === 'carpeta-sense-arxiu') { entrada(`La carpeta «${A.NOM_CARPETA}» existeix però l'arxiu no hi és, ni a la paperera. No en creo cap de buit: caldrà recuperar-lo d'una còpia de seguretat.`, '', 'mal'); return; }
+    if (r.cas === 'versio-nova') {   // obra X (ACT-970): una versió vella de l'app no toca un arxiu més nou
+      entrada(`Hi ha una versió nova de l'app: tanca-la i torna-la a obrir. Mentrestant no toco l'arxiu (${r.detall}).`, BT('actualitza', 'Actualitza ara', true), 'avis');
+      const actualitza = async () => { try { await (await navigator.serviceWorker?.getRegistration())?.update(); } catch {} };
+      actualitza(); $('#actualitza').onclick = async () => { await actualitza(); location.reload(); }; return; }
     if (r.cas === 'malmes') { entrada('L\'arxiu del Drive no passa la comprovació d\'integritat: ' + r.detall + '. No el toco.', '', 'mal'); return; }
     if (r.cas === 'conflicte') {
       entrada(`L'arxiu ha canviat en un altre lloc (${hora(r.drive.modifiedTime)}) i aquest mòbil té canvis sense pujar. Quin mana? L'altre no s'esborra: es desa apart al Drive.`,

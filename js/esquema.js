@@ -325,6 +325,13 @@ export const MIGRACIONS = [
   ALTER TABLE part ADD COLUMN pistes TEXT;
   ALTER TABLE artista ADD COLUMN membres TEXT;
   UPDATE edicio SET formats = '["streaming"]' WHERE formats IS NULL OR TRIM(formats) = '' OR TRIM(formats) = '[]';
+  `,
+  // v18 · obra X (ACT-972): desapareix la pregunta d'atenció. «Estudi cant» és un context propi, com Dormir; «A casa» és
+  //   «a casa, despert». En migrar: el que era «A casa» + Estudi cant passa al context Estudi cant (scrobble i escolta,
+  //   tots dos, perquè el recàlcul doni el mateix i CALCUL no hagi de pujar). Sense columna nova.
+  `
+  UPDATE scrobble SET context = 'Estudi cant' WHERE context = 'A casa' AND atencio = 'Estudi cant';
+  UPDATE escolta SET context = 'Estudi cant' WHERE context = 'A casa' AND atencio = 'Estudi cant';
   `
 ];
 

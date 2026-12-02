@@ -36,18 +36,21 @@ export function seccions(text) {
   return out;
 }
 // Les frases d'Escolta (ACT-857): quants discos de l'artista ha escoltat i quan va ser l'últim. Es munten al moment, no es desen.
-// En anglès, com la resta de la Info («todo en ingles me va bien»). Camps: Escolta.data_hora, Àlbum.artista_id.
+// En català (obra X, ACT-968 4: «prefiero catalan para esa parte introductoria»); la resta de la Info, en anglès.
+// Camps: Escolta.data_hora, Àlbum.artista_id.
+const VOCAL = /^[aeiouàèéíïòóúüh]/i;
+const de = nom => (VOCAL.test(nom) ? "d'" : 'de ') + nom;
 export function frasesEscolta(db, albumId) {
   const a = un(db, 'SELECT a.artista_id AS aid, ar.nom_canonic AS nom FROM album a JOIN artista ar ON ar.id = a.artista_id WHERE a.id = ?', [albumId]); if (!a) return [];
   const n = un(db, `SELECT COUNT(DISTINCT e.album_id) AS n FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id WHERE al.artista_id = ?`, [a.aid])?.n || 0;
   const aquest = un(db, `SELECT COUNT(*) AS n, MAX(s.data_hora) AS d FROM escolta s JOIN edicio e ON e.id = s.edicio_id WHERE e.album_id = ?`, [albumId]) || { n: 0 };
   const darrer = un(db, `SELECT al.titol, s.data_hora AS d FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id
                          WHERE al.artista_id = ? AND al.id <> ? ORDER BY s.data_hora DESC LIMIT 1`, [a.aid, albumId]);
-  const dia = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const dia = d => new Date(d).toLocaleDateString('ca-ES', { day: 'numeric', month: 'long', year: 'numeric' });
   const out = [];
-  out.push(n ? `You have listened to ${n} album${n === 1 ? '' : 's'} by ${a.nom} since the machine started.` : `You have not listened to anything by ${a.nom} since the machine started.`);
-  out.push(aquest.n ? `This one, ${aquest.n} time${aquest.n === 1 ? '' : 's'}; the last on ${dia(aquest.d)}.` : 'This one, not yet.');
-  if (darrer) out.push(`The last other album of theirs you played was ${darrer.titol}, on ${dia(darrer.d)}.`);
+  out.push(n ? `Has escoltat ${n} disc${n === 1 ? '' : 's'} ${de(a.nom)} des que va arrencar la màquina.` : `Encara no has escoltat res ${de(a.nom)} des que va arrencar la màquina.`);
+  out.push(aquest.n ? `Aquest, ${aquest.n} ${aquest.n === 1 ? 'vegada' : 'vegades'}; l'última, el ${dia(aquest.d)}.` : 'Aquest, encara no.');
+  if (darrer) out.push(`L'últim altre disc seu que vas escoltar va ser ${darrer.titol}, el ${dia(darrer.d)}.`);
   return out;
 }
 

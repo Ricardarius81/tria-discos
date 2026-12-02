@@ -24,6 +24,7 @@ import { OBRA_VIII } from './obraVIII.mjs';
 import { OBRA_VIIIb } from './obraVIIIb.mjs';
 import { OBRA_IX } from './obraIX.mjs';
 import { OBRA_IXb } from './obraIXb.mjs';
+import { OBRA_X } from './obraX.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -254,10 +255,11 @@ export const COMPROVACIONS = [
     igual(r.structures, 'pendent', 'Structures from Silence (no hereta d\'un altre disc contestat sol)');
     igual(r.estatTargeta, 'pendent', 'la sessió, tancada, segueix per contestar');
   } },
-  { nom: 'safata: contestar In a Silent Way «A casa · Despert» escriu la resposta a les dues pistes', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  { nom: 'safata: contestar In a Silent Way «A casa» escriu la resposta a les dues pistes, sense preguntar l\'atenció (ACT-972)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
+    // Obra X (ACT-972): «A casa» ja no pregunta l'atenció; abans es tocava «Despert» després.
     await targeta.locator('[data-sfctx$="|A casa"]').click();
-    await pagina.locator('[data-sfatencio$="|Despert"]').first().click();
+    igual(await pagina.locator('[data-sfatencio]').count(), 0, 'botons d\'atenció després de «A casa»');
     await esperaDesat();
     const r = consulta("SELECT estat, context, atencio FROM scrobble WHERE album = 'In a Silent Way'");
     cal(r.length === 2 && r.every(x => x.estat === 'resolt' && x.context === 'A casa' && x.atencio === 'Efectes plens'), 'resposta: ' + JSON.stringify(r));
@@ -282,8 +284,8 @@ export const COMPROVACIONS = [
     // i es torna a contestar, per deixar-ho com estava
     await pagina.waitForTimeout(300);
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
+    // Obra X (ACT-972): sense el toc a «Despert».
     await targeta.locator('[data-sfctx$="|A casa"]').click();
-    await pagina.locator('[data-sfatencio$="|Despert"]').first().click();
     await esperaDesat();
   } },
 
@@ -1273,7 +1275,7 @@ export const COMPROVACIONS = [
   // ───────── L'Afinació (v1.49, ACT-656 a ACT-686) ─────────
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
-    igual(consulta('PRAGMA user_version')[0].user_version, 17, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b)');
+    igual(consulta('PRAGMA user_version')[0].user_version, 18, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');
@@ -1866,10 +1868,10 @@ export const COMPROVACIONS = [
           JSON.stringify([{ context: 'Dormir', atencio: 'Dormir', resposta_de: 'disc' }]), 'els scrobbles del tros després de corregir');
     igual(await compten(), '1/0', 'després de passar-la a Dormir (el 50 %)');
     igual(await pagina.locator('#full .esc-fila.mitges').count(), 0, 'la llista torna, i la fila ja no és «a mitges»');
-    // «A casa» pregunta l'atenció, com la pregunta 4 de la safata
-    await pagina.click('#full .esc-fila .modifica'); await pagina.click('#full [data-corrctx$="|A casa"]');
-    await pagina.click('#full [data-corratencio$="|Estudi cant"]'); await esperaDesat();
-    igual(JSON.stringify(consulta("SELECT DISTINCT context, atencio FROM scrobble WHERE album = 'Disc Dorm'")), JSON.stringify([{ context: 'A casa', atencio: 'Estudi cant' }]), 'context i atenció després de «A casa» + «Estudi cant»');
+    // Obra X (ACT-972): «Estudi cant» és un context; abans era «A casa» + l'atenció «Estudi cant».
+    await pagina.click('#full .esc-fila .modifica'); await pagina.click('#full [data-corrctx$="|Estudi cant"]');
+    await esperaDesat();
+    igual(JSON.stringify(consulta("SELECT DISTINCT context, atencio FROM scrobble WHERE album = 'Disc Dorm'")), JSON.stringify([{ context: 'Estudi cant', atencio: 'Estudi cant' }]), 'context i atenció després de «Estudi cant»');
     igual(await compten(), '0/1', 'després: ja no compta');
     await pagina.click('#full .torna-full'); await pagina.waitForTimeout(150); await pagina.click('[data-tornafull]');
     await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
@@ -2560,6 +2562,7 @@ export const COMPROVACIONS = [
   ...OBRA_VIIIb,    // l'obra VIII b: el proper en un sol lloc (ACT-912 a ACT-915, estructura 16), en fitxer propi
   ...OBRA_IX,      // l'obra IX: MusicBrainz i iTunes, el OPPO, la Info, «En Rotació» i la capçalera (v1.64), en fitxer propi
   ...OBRA_IXb,     // l'obra IX b: estructura 17, les pistes de cada Part, «Divideix en parts», Streaming i els membres (v1.64)
+  ...OBRA_X,       // l'obra X: estructura 18, contextos de 14 dies, sense pregunta d'atenció, frases en català i la guarda (ACT-968 a ACT-972)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
