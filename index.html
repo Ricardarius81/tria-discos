@@ -8,7 +8,7 @@
 <link rel="icon" href="icones/icona-192.png">
 <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
 <title>La Meva Discoteca</title>
-<link rel="stylesheet" href="css/faristol.css?v=16">
+<link rel="stylesheet" href="css/faristol.css?v=17">
 </head>
 <body data-lloc="Fora" data-estil="ricard">
 <div id="telefon">
@@ -72,7 +72,7 @@
       <div class="cap">
         <h1>Faristol</h1>
         <div class="subpestanyes" role="tablist">
-          <button id="tab-rot" role="tab" aria-selected="true" data-sub="rot">Discos<br>en Rotació</button>
+          <button id="tab-rot" role="tab" aria-selected="true" data-sub="rot">En Rotació</button>
           <button id="tab-pref" role="tab" aria-selected="false" data-sub="pref">Aparador</button>
           <button id="tab-hist" role="tab" aria-selected="false" data-sub="hist">Historial</button>
         </div>
@@ -80,6 +80,7 @@
       <div class="panell activa" id="p-rot">
         <button class="afegeix" id="btAfegeixDisc">＋ Posa un disc en rotació</button>
         <div class="reixa" id="reixa"></div>
+        <button class="afegeix sota ves-hist" id="btVesHist" data-sub="hist">No trobo res: ves a l'Historial</button>
       </div>
       <div class="panell" id="p-pref">
         <div class="apar-tabs" role="tablist">
@@ -136,7 +137,7 @@
   setTimeout(() => { const m = document.getElementById('entradaTxt'); if (m && m.textContent === 'Obrint…') { m.className = 'mal'; m.textContent = 'La màquina no ha arrencat. Tanca la pestanya, espera un minut i torna-la a obrir.'; } }, 10000);
 </script>
 <script src="vendor/sqljs/sql-wasm.js?v=1"></script>
-<script type="module" src="js/faristol.js?v=33"></script>
+<script type="module" src="js/faristol.js?v=34"></script>
 <script>
   // El codi de l'app es guarda al mòbil perquè s'obri sense connexió (ACT-581). Si el navegador no en sap, tot va com abans.
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

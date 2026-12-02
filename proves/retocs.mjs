@@ -23,7 +23,9 @@ export const RETOCS = [
   { nom: 'capçalera (ACT-894 c, d): sense la casa; «La Meva Discoteca» és Inici, sencera també amb Tornar, i porta l\'exclamació de les còpies', sintetic: true, async fes({ pagina }) {
     igual(await pagina.locator('header.barra .icona-btn#btInici').count(), 0, 'la casa encara és a la capçalera');
     igual(await pagina.locator('header.barra button.marca#btInici').count(), 1, 'el títol no és el botó d\'Inici');
-    await menu(pagina, 'faristol:hist');
+    // Obra IX (c), ACT-955: una secció del menú ja no porta Tornar (portaria a Inici); un pas més endins, sí.
+    await alInici(pagina); await pagina.click('#s-inici #btAjustos'); await pagina.waitForTimeout(200);
+    await pagina.click('#s-cabina [data-ignorats]'); await pagina.waitForTimeout(200);
     cal(await pagina.isVisible('#btTornar'), 'Tornar no surt');
     const t = await pagina.evaluate(() => { const e = document.querySelector('#btInici'); const r = e.getBoundingClientRect(); return { vis: r.width > 0, sw: e.scrollWidth, cw: e.clientWidth, txt: e.innerText.replace('!', '').trim(), dreta: r.right, ample: innerWidth }; });
     cal(t.vis && t.sw <= t.cw + 1 && t.dreta <= t.ample, 'el títol no es veu sencer amb Tornar: ' + JSON.stringify(t));
@@ -36,7 +38,7 @@ export const RETOCS = [
   { nom: 'menú (ACT-895): vinils rodons; Prestatgeria amb Llistes de reproducció; Afinació i Cabina a baix; noms sense article', sintetic: true, async fes({ pagina }) {
     await alInici(pagina);
     igual(JSON.stringify((await pagina.locator('#s-inici .ini-cols .ini-nom').allInnerTexts()).map(s => s.trim())),
-      JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'Discos en rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions de les columnes');
+      JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'En Rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions de les columnes');
     igual(await pagina.locator('#s-inici .ini-peu #btAfinacio, #s-inici .ini-peu #btAjustos').count(), 2, 'Afinació i Cabina a baix');
     const r = await pagina.evaluate(() => [...document.querySelectorAll('#s-inici .ini-tile')].map(e => getComputedStyle(e).borderTopLeftRadius));
     cal(r.length === 9 && r.every(x => parseFloat(x) >= 10), 'les il·lustracions no tenen el radi de les portades (quadrades des de la ACT-901): ' + r.join(','));

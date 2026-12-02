@@ -23,10 +23,45 @@ export const senseDesamb = t => String(t || '').replace(/\s*\((?:[^()]*\s)?(?:al
 const sensePar = t => String(t || '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(t || '');
 const titolsDe = t => new Set([norm(t), norm(sensePar(t)), norm(senseDesamb(t))].filter(Boolean));
 
+// Obra IX (b), ACT-856 (b), ACT-928 i ACT-954: MusicBrainz falla sovint al primer intent (lent o caigut des de la connexió de
+// Ricard: 11 s, i quatre fallades després de 25 a 80 s). Cada consulta es talla als TALL_MB ms i, si falla (xarxa, 5xx o
+// 429), es torna a provar sola després d'una espera, com a molt REINTENTS_MB vegades. Xifres de Claude, sense calibrar.
+// Al banc (tria-banc-ritme), les esperes són curtes perquè el banc no s'esperi segons.
+const TALL_MB = 20e3;
+export const REINTENTS_MB = 2;
+const ESPERES_MB = (() => { try { if (localStorage.getItem('tria-banc-ritme')) return [60, 120]; } catch {} return [3000, 8000]; })();
 async function json(u, mb) {
-  const r = await fetch(u, mb ? { headers: { Accept: 'application/json' } } : {});
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  for (let i = 0; ; i++) {
+    const c = new AbortController(), tall = setTimeout(() => c.abort(), TALL_MB);
+    try {
+      const r = await fetch(u, { ...(mb ? { headers: { Accept: 'application/json' } } : {}), signal: c.signal });
+      if (!r.ok) { const e = new Error('HTTP ' + r.status); e.reintentable = r.status >= 500 || r.status === 429; throw e; }
+      return await r.json();
+    } catch (e) {
+      const reintentable = e.reintentable !== false && (e.reintentable || c.signal.aborted || e instanceof TypeError);
+      if (!mb || !reintentable || i >= REINTENTS_MB) throw c.signal.aborted ? new Error('no respon') : e;
+      await espera(ESPERES_MB[i] ?? ESPERES_MB.at(-1));
+    } finally { clearTimeout(tall); }
+  }
+}
+
+// Obra IX (b), ACT-941 (3): quan MusicBrainz no contesta, la discografia d'iTunes, de RESPALD. Accepta crides des de
+// ricardarius81.github.io (access-control-allow-origin: *). Només els àlbums de l'artista (nom canònic o variant), un per
+// títol, per data. iTunes no distingeix recopilatoris ni senzills: es diu a la pantalla. Camp: cap, és la llista del moment.
+const IT = 'https://itunes.apple.com/search';
+export async function discografiaITunes(art, noms) {
+  const c = new AbortController(), tall = setTimeout(() => c.abort(), TALL_MB);
+  try {
+    const r = await fetch(`${IT}?term=${encodeURIComponent(art)}&entity=album&attribute=artistTerm&limit=200`, { signal: c.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const vistos = new Set();
+    return ((await r.json()).results || [])
+      .filter(x => x.collectionName && noms.has(norm(x.artistName)))
+      .map(x => ({ titol: x.collectionName.replace(/\s*-\s*(Single|EP)$/i, m => m.includes('EP') ? ' (EP)' : ''), any: (x.releaseDate || '').slice(0, 4), data: (x.releaseDate || '9999').slice(0, 10),
+                   tipus: /single$/i.test(x.collectionName) ? 'senzill' : '', font: 'iTunes' }))
+      .filter(x => x.tipus !== 'senzill' && !vistos.has(norm(x.titol)) && vistos.add(norm(x.titol)))
+      .sort((a, b) => a.data.localeCompare(b.data) || a.titol.localeCompare(b.titol));
+  } finally { clearTimeout(tall); }
 }
 
 // ───────── els tipus (ACT-651) ─────────
@@ -195,7 +230,14 @@ export async function discografia({ art, noms, mbid = null }) {
       id = as[0].id; await espera(ESPERA_MB);
     }
     return { candidats: await discografiaMB(id), font: 'MusicBrainz', llista: true, mbid: id };
-  } catch (e) { return { error: e.message }; }
+  } catch (e) {
+    // MusicBrainz no ha contestat ni als reintents: iTunes de respald (ACT-941 3). Si tampoc, l'error de MusicBrainz.
+    try {
+      const l = await discografiaITunes(art, noms);
+      if (l.length) return { candidats: l, font: 'iTunes', llista: true, avis: `MusicBrainz no respon (${e.message}): la llista és d'iTunes, que no separa bé els recopilatoris.` };
+    } catch {}
+    return { error: e.message };
+  }
 }
 
 // ───────── el disc anterior o el següent ─────────

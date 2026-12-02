@@ -20,12 +20,12 @@ import * as T from './tags.js?v=1';
 import * as C from './copies.js?v=6';
 import * as X from './excel.js?v=6';
 import * as L from './llistes.js?v=1';
-import * as V from './discografia.js?v=1';
+import * as V from './discografia.js?v=2';
 import * as F from './afinacio.js?v=4';
 import * as P from './piles.js?v=1';
 import * as N from './navegacio.js?v=2';
 import * as FX from './fitxa.js?v=1';
-import * as INI from './inici.js?v=2';
+import * as INI from './inici.js?v=3';
 import * as CAB from './cabina.js?v=1';
 import * as R from './rajoles.js?v=1';
 import * as B from './bandcamp.js?v=1';
@@ -33,7 +33,7 @@ import * as J from './arreglos.js?v=1';
 import * as PR from './proper.js?v=1';
 import * as CB from './codibc.js?v=1';
 import * as BR from './branques.js?v=1';
-import * as INF from './info.js?v=1';
+import * as INF from './info.js?v=2';
 import * as EM from './escoltama.js?v=1';
 import * as ANYS from './anys.js?v=1';
 import * as PG from './progres.js?v=1';
@@ -108,6 +108,7 @@ function obreFull(h, complet = false) {
   if (cadena) complet = true; else delete f.dataset.cadena;
   $('#full').innerHTML = '<button class="torna-full" data-tornafull="1">← Tornar</button>' + h;
   $('#full').classList.toggle('complet', complet);
+  apuntaPantalla();
   $('#full').classList.remove('nota-sortida');
   $('#full').classList.add('obert'); $('#fons').classList.add('obert'); $('#full').scrollTop = 0;
   I.omple($('#full'));
@@ -126,7 +127,7 @@ function tancaFull() {
     if (b) { A.restaura(b).then(async r => { puntBrut = true; if (tg) await fes(D.desaTags(tg.id, tg.album_id, tg), null, { desfes: false }); pinta(); marcaDesat(r); });
              avisa(tg ? 'Sense nota: el disc continua en rotació, i els tags que has tocat es queden.' : 'Sense tocar res: el disc continua en rotació.'); }
   }
-  f.classList.remove('obert'); $('#fons').classList.remove('obert');
+  f.classList.remove('obert'); $('#fons').classList.remove('obert'); apuntaPantalla();
   if (estat.dubteProper) setTimeout(obreDubteProper, 250);
 }
 // «Era aquest el proper?» (ACT-812, 1.1): una sola vegada, quan entra en rotació un disc de l'artista que no és el proper.
@@ -356,13 +357,13 @@ function pintaArtista(aid) {
         <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-escproper="${a.id}">Escoltar ara</button>
         <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${a.id}">Treu-lo</button></div></div>` : '';
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
-  const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a Discos en Rotació.</p></div></div>` : ''}${blocProper}
+  const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
     ${!r && !pt && p ? (darrer ? `<div class="marcador"><p class="cita">L'últim que ha sonat: ${esc(darrer)}.</p><p>A «El proper de ${esc(a.nom)}» surt marcat.</p></div>`
       : `<div class="marcador"><p class="cita">Encara no ha sonat res seu.</p><p>La màquina només sap el que passa des del dia que arrenca. Quan arribin les escoltes, sortirà aquí.</p></div>`) : ''}
     ${blocTres(a.tres, a.n, 'artista', a.id)}
     ${pt ? '' : `<div class="canals" style="margin-top:14px"><button data-properde="${a.id}">Tria el proper <small>${r ? 'el que vols escoltar després' : 'de tota la seva discografia'}</small></button></div>`}`;
   $('#s-artista').innerHTML = `<button class="enrere" data-tornar="1">← Tornar</button>
-    <div class="cap-artista">
+    <div class="cap-artista centrada">${fonsCap(a.imatge)}
       <button class="retrat-gran" data-fotoartista="${a.id}" aria-label="Canvia la foto de ${esc(a.nom)}">${esc(inicials(a.nom))}${a.imatge ? IMG(a.imatge) : ''}</button>
       <div><h1>${esc(a.nom)}</h1>${estrella('estrella', a.id, !!p, a.nom)}</div>
     </div>
@@ -384,7 +385,7 @@ async function sondaUnArtista(a) {
 function pintaSegellA(nom) {
   const s = RA.segell(db(), nom); if (!s) { vesA('faristol'); sub('pref'); return; }
   $('#s-artista').innerHTML = `<button class="enrere" data-tornar="1">← Tornar</button>
-    <div class="cap-artista">
+    <div class="cap-artista centrada cap-segell">${fonsCap(s.logo || s.rot?.portada || null)}
       ${s.sid ? `<button class="retrat-gran segell${s.logo ? ' logo' : ''}" data-segell="${s.sid}" aria-label="El logo i el proper de ${esc(s.nom)}">${esc(inicials(s.nom))}${s.logo ? IMG(s.logo) : ''}</button>`
               : `<span class="retrat-gran segell">${esc(inicials(s.nom))}</span>`}
       <div><h1>${esc(s.nom)}</h1>${estrella('estrellaseg', s.nom, !!s.sid, s.nom)}</div>
@@ -404,6 +405,12 @@ function abansDeFitxa() {
 }
 function obreArtista(aid) { if (!aid) return; abansDeFitxa(); estat.fitxaSegell = null; estat.artista = +aid; pintaArtista(estat.artista); vesA('artista'); }
 function obreSegell(nom) { if (!nom) return; abansDeFitxa(); estat.artista = null; estat.fitxaSegell = nom; pintaSegellA(nom); vesA('artista'); }
+
+// Obra IX (g), ACT-956: la capçalera de la Maqueta 4 (llenç 399eba99, versió 1795971416-5447, project/Main.dc.html) a les
+// fitxes de l'artista, del segell i del disc: la foto centrada a dalt, el nom i els textos centrats, i un fons «ambient» amb la
+// mateixa imatge difuminada (faristol.css: blur 38 px, saturació 1,5, opacitat 0,55, 300 px d'alt). Sense imatge, sense fons.
+// Funciona sense connexió: és la imatge ja desada (IMG i I.omple). Botons i enllaços, els mateixos: només fons i centrat.
+const fonsCap = ref => ref ? `<span class="cap-fons" aria-hidden="true">${IMG(ref)}</span>` : '';
 
 // ───────── «El proper de X» (obra VIII b, ACT-912, ACT-913) ─────────
 // Una sola fulla per triar el proper d'un artista: la discografia sencera en el moment (MusicBrainz, discografia.js) i
@@ -426,24 +433,27 @@ async function cercaVei(mbid = null) {
   const v = estat.vei; if (!v) return;
   const n = ++cercaVeiN;
   const escriu = v.aid ? `<button data-triaproper="${v.aid}">Escriu-lo tu <small>si la cerca no el troba</small></button>` : '';   // ACT-812 (1.3), ACT-912
+  // Obra IX (b), ACT-954: quan la cerca falla, «Reintenta» i «Escriu-lo tu» surten sempre, també amb connexió; i aquí
+  // mateix, perquè l'«enrere» no porti a una altra pantalla i el moment es perdi.
+  const reintenta = `<button data-reintentavei="${mbid ? esc(mbid) : '1'}">Reintenta <small>torna a buscar ara</small></button>`;
   const r = navigator.onLine ? await V.discografia({ art: v.art, noms: v.noms, mbid }) : { sense: true };
   if (n !== cercaVeiN || !$('#veins')) return;
   const caixa = $('#veins');
-  if (r.sense) { caixa.innerHTML = '<p class="subtitol">Sense connexió: només pots escriure\'l tu.</p>' + escriu; return; }
-  if (r.error) { caixa.innerHTML = `<p class="subtitol">No respon (${esc(r.error)}). Torna-hi d'aquí a una estona, o escriu-lo tu.</p>` + escriu; return; }
+  if (r.sense) { caixa.innerHTML = '<p class="subtitol">Sense connexió: escriu-lo tu, o torna-ho a provar quan n\'hi hagi.</p>' + reintenta + escriu; return; }
+  if (r.error) { caixa.innerHTML = `<p class="subtitol">MusicBrainz no respon (${esc(r.error)}), ni després de ${V.REINTENTS_MB} reintents, i iTunes tampoc no el troba.</p>` + reintenta + escriu; return; }
   if (r.homonims) {
     caixa.innerHTML = (r.motiu ? `<p class="subtitol">A la Wikipedia, ${esc(r.motiu)}.</p>` : '') + `<p class="subtitol">A MusicBrainz hi ha més d'un artista amb aquest nom. Quin és?</p>`
       + r.homonims.map(a => `<button data-veimb="${esc(a.id)}">${esc(a.nom)} <small>${esc(a.desamb || 'sense més dades')}</small></button>`).join('');
     return;
   }
   v.candidats = r.candidats || [];
-  const font = x => x.font === 'Wikipedia' ? 'Segons la Wikipedia' : 'Segons MusicBrainz';
+  const font = x => x.font === 'Wikipedia' ? 'Segons la Wikipedia' : x.font === 'iTunes' ? 'Segons iTunes' : 'Segons MusicBrainz';
   caixa.innerHTML = (r.avis ? `<p class="subtitol">${esc(r.avis)}</p>` : '')
     + (!v.candidats.length && r.motiu ? `<p class="subtitol">No he trobat res: ${esc(r.motiu)}.</p>` : '')
     + v.candidats.map((x, i) => { const m = v.marca && V.norm(x.titol) === V.norm(v.marca);
       return `<button data-triavei="${i}"${m ? ' class="darrer" data-darrer="1"' : ''}>${esc(x.titol)} <small>${m ? '<b>l\'últim que ha sonat</b> · ' : ''}${font(x)} · ${esc([x.tipus, x.any].filter(Boolean).join(' · '))}${x.cronologia ? ` · cronologia «${esc(x.cronologia)}»` : ''}</small></button>`; }).join('')
     + (!v.candidats.length && !r.avis && !r.motiu ? '<p class="subtitol">Res.</p>' : '')
-    + escriu;
+    + (!v.candidats.length || r.font === 'iTunes' ? reintenta : '') + escriu;
   const m = caixa.querySelector('[data-darrer]'); if (m) m.scrollIntoView({ block: 'center' });   // ACT-913: s'obre situada en l'últim
 }
 
@@ -786,6 +796,7 @@ function psub(v) {
   PSUBS.forEach(k => { $('#ptab-' + k)?.setAttribute('aria-selected', v === k); $('#q-' + k).classList.toggle('activa', v === k); });
   marcaAfi(v);
   pintaPrestatgeria();
+  apuntaPantalla();
 }
 
 // ───────── les llistes a la safata (ACT-632 a ACT-634) ─────────
@@ -1380,7 +1391,7 @@ function fullFitxa(d) {
   const tEsc = esc_.escoltes.length ? `${esc_.compten}${esc_.mitges ? ` · ${esc_.mitges} a mitges` : ''}` : 'cap encara';
   // «Per afinar» (ACT-742, 1): a dalt de tot, damunt de la portada i a tot l'ample, marcat o no. Ricard: «Siempre arriba. Si
   // vemos que no funciona te aviso». Consequència dita: és el primer de cada fitxa, també als discos que estan bé.
-  obreFull(`<div class="fitxa-cap">
+  obreFull(`<div class="fitxa-cap centrada">${fonsCap(d.portada)}
       <button class="info-i" data-info="${d.id}" aria-label="Info: la Wikipedia, MusicBrainz, Discogs, RYM i AllMusic" title="Info">i</button>
       <button class="fitxa-portada cap-cob" data-canviaportada="${d.id}" aria-label="Canvia la portada">${d.portada ? IMG(d.portada) : `<span class="inicials">${esc(inicials(d.art))}</span>`}</button>
       <div class="cap-txt">
@@ -1441,11 +1452,15 @@ function fullInfo(d, cercant = false) {
   const rel = INF.releaseDeLAlbum(db(), d.album_id), inf = INF.desada(db(), d.album_id);
   const links = INF.enllacos({ art: d.art, titol: d.titol, release: inf?.mb?.release || rel });
   const w = inf?.wiki, m = inf?.mb;
-  const fitxa = inf ? `${w ? `<div class="info-wiki"><h4 class="gen-eix">Wikipedia <small>· en anglès</small></h4><p class="info-resum" lang="en">${esc(w.resum).replace(/\n+/g, '</p><p class="info-resum" lang="en">')}</p>
+  // Obra IX (d), ACT-857 i ACT-929: sense el tracklist; el context i la recepció de la Wikipedia en anglès, pel nom de la
+  // secció; i les frases d'Escolta, muntades al moment.
+  const paras = t => `<p class="info-resum" lang="en">${esc(t).replace(/\n+/g, '</p><p class="info-resum" lang="en">')}</p>`;
+  const seccio = x => x ? `<h4 class="gen-eix info-seccio" lang="en">${esc(x.nom)}</h4>${paras(x.text)}` : '';
+  const frases = INF.frasesEscolta(db(), d.album_id);
+  const fitxa = `<div class="info-escolta" lang="en">${frases.map(f => `<p>${esc(f)}</p>`).join('')}</div>` + (inf ? `${w ? `<div class="info-wiki"><h4 class="gen-eix">Wikipedia <small>· en anglès</small></h4>${paras(w.resum)}${seccio(w.context)}${seccio(w.recepcio)}
         <p><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.titol)} a la Wikipedia</a></p></div>` : '<p class="gris">La Wikipedia no té cap pàgina d\'aquest disc (o no l\'he trobada).</p>'}
-      ${m ? `<h4 class="gen-eix">MusicBrainz</h4><p>${[m.data, m.segell, m.cataleg].filter(Boolean).map(esc).join(' · ') || 'sense data ni segell'}</p>
-        ${m.pistes.length ? `<ol class="info-pistes">${m.pistes.map(t => `<li>${esc(t.titol)}${t.min ? ` <small>${t.min}′</small>` : ''}</li>`).join('')}</ol>` : ''}` : '<p class="gris">MusicBrainz no té aquest disc (o no l\'he trobat).</p>'}
-      <p class="gris" style="font-size:11.5px">Desada ${esc(fa(inf.quan))}: es veu sense connexió.</p>` : '';
+      ${m ? `<h4 class="gen-eix">MusicBrainz</h4><p>${[m.data, m.segell, m.cataleg].filter(Boolean).map(esc).join(' · ') || 'sense data ni segell'}</p>` : '<p class="gris">MusicBrainz no té aquest disc (o no l\'he trobat).</p>'}
+      <p class="gris" style="font-size:11.5px">Desada ${esc(fa(inf.quan))}: es veu sense connexió.</p>` : '');
   obreFull(`<h3>Info</h3><p>${esc(d.titol)} · ${esc(d.art)}</p>
     <div class="canals">${links.map(l => `<a class="bt-enllac" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.nom)} <small>${esc(l.nota)}</small></a>`).join('')}</div>
     ${fitxa}
@@ -2277,7 +2292,7 @@ function programaPunt() {
 function aparador(v) {
   if (!N.SUBS_APARADOR.includes(v)) v = 'pref';
   if (estat.asub && estat.asub !== v) window.scrollTo(0, 0);
-  estat.asub = v; N.apuntaAparador(v);
+  estat.asub = v; N.apuntaAparador(v); apuntaPantalla();
   N.SUBS_APARADOR.forEach(k => { $('#atab-' + k)?.setAttribute('aria-selected', v === k); $('#a-' + k)?.classList.toggle('activa', v === k); });
 }
 function vesA(sup) {
@@ -2289,12 +2304,13 @@ function vesA(sup) {
   });
   window.scrollTo(0, 0);
   marcaEnrere();
+  apuntaPantalla();
 }
 // Obra VI (ACT-883 b, c): Inici i Tornar. On és ara, per tornar-hi; Tornar surt només amb un pas enrere, i no a la safata ni a la
 // pantalla de l'artista, que porten el seu «← Tornar» (decisió de construcció, per ratificar: no dos Tornar a la mateixa pantalla).
 const llocAra = () => ({ sup: estat.superficie, sub: estat.sub, psub: estat.psub, csub: estat.csub || 'main' });
 function marcaEnrere() {
-  const t = $('#btTornar'); if (t) t.hidden = !INI.hiHaEnrere() || ['artista', 'safata', 'entrada', 'inici'].includes(estat.superficie);
+  const t = $('#btTornar'); if (t) t.hidden = !INI.hiHaEnrere() || INI.enrereAInici() || ['artista', 'safata', 'entrada', 'inici'].includes(estat.superficie);   // obra IX (c), ACT-955
   $('#btInici')?.setAttribute('aria-pressed', String(estat.superficie === 'inici'));
   // ACT-901: a Inici, sense títol petit (amagat de debò, perquè l'espai el prenguin els botons de la dreta).
   if ($('#btInici') && estat.superficie !== 'entrada') $('#btInici').hidden = estat.superficie === 'inici';
@@ -2316,6 +2332,7 @@ function sub(v) {
   if (a !== de) { void p.offsetWidth; p.classList.add(a > de ? 'entra-dreta' : 'entra-esquerra'); window.scrollTo(0, 0); }
   estat.sub = v;
   SUBS.forEach(k => { $('#tab-' + k).setAttribute('aria-selected', v === k); $('#p-' + k).classList.toggle('activa', v === k); });
+  apuntaPantalla();
 }
 function lliscar(el, llista = SUBS, actual = () => estat.sub, ves = sub) {
   let toc = null;
@@ -2420,7 +2437,7 @@ document.addEventListener('click', e => {
       fes(y => (r = RT.afegeixAlArxiu({ art, tit, min, canal: estat.nouCanal })(y)), () => r?.nou ? `${tit} és a l'arxiu` : `${tit} ja era a l'arxiu`);
       pintaPrestatgeria(); const x = r && rot(r.id); if (x) fullFitxa(x); return; }
     tancaFull(); vesA('faristol'); sub('rot');
-    fes(D.posaEnRotacio({ art, tit, min, canal: estat.nouCanal }), r => r.nou ? `${tit} entra a Discos en Rotació` : `${tit} ja era a l'arxiu: torna a la rotació amb la seva fitxa`);
+    fes(D.posaEnRotacio({ art, tit, min, canal: estat.nouCanal }), r => r.nou ? `${tit} entra a En Rotació` : `${tit} ja era a l'arxiu: torna a la rotació amb la seva fitxa`);
     return;
   }
   if (d.fitxa) { const x = rot(d.fitxa); if (x) fullFitxa(x); return; }
@@ -2702,7 +2719,7 @@ document.addEventListener('click', e => {
   if (d.hescoltar) { const x = D.fitxa(db(), +d.hescoltar); if (!x) return;
     fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.hrot) { const id = +d.hrot, x = D.fitxa(db(), id); if (!x) return;
-    fes(D.posaIdEnRotacio(id), `${x.titol} entra a Discos en Rotació`); if (t.closest('#full')) fullFitxa(rot(id)); return; }
+    fes(D.posaIdEnRotacio(id), `${x.titol} entra a En Rotació`); if (t.closest('#full')) fullFitxa(rot(id)); return; }
   if (d.hgrup) { fullGrupHistorial(d.hgrup); return; }
   if (d.desaenllac) { const id = +d.desaenllac, txt = $('#inEnllacBc')?.value;
     if (!CB.llegeixNumero(txt) && !B.llegeixEnllac(txt)) { avisa('No hi trobo cap enllaç d\'un àlbum de Bandcamp (https://….bandcamp.com/album/…) ni cap número.'); return; }
@@ -2812,6 +2829,7 @@ document.addEventListener('click', e => {
   if (d.segproperde) { fullProperSegellLlista(+d.segproperde); return; }
   if (d.segtriacat !== undefined) { const v = estat.segCat, e = v?.eds[+d.segtriacat]; if (!e) return;
     tancaFull(); fes(SG.posaProperSegell(v.sid, e.artista, e.titol), `El proper: ${e.titol}`); return; }
+  if (d.reintentavei) { const c = $('#veins'); if (c) c.innerHTML = '<p class="subtitol">Cercant…</p>'; cercaVei(d.reintentavei === '1' ? null : d.reintentavei); return; }   // obra IX (b)
   if (d.veimb) { const c = $('#veins'); if (c) c.innerHTML = '<p class="subtitol">Cercant…</p>'; cercaVei(d.veimb); return; }
   if (d.triavei) { const v = estat.vei, x = v?.candidats[+d.triavei]; if (!x) return;
     tancaFull(); fes(PR.posaProper(v.aid, x.titol), 'El proper: ' + x.titol); return; }
@@ -2882,15 +2900,29 @@ function recordaPantalla() {
                    asub: estat.asub || 'pref', csub: estat.csub || 'main', histMax: estat.histMax || null, y: Math.round(window.scrollY), fitxa, t: Date.now() });
 }
 addEventListener('pagehide', recordaPantalla);
+// Obra IX (c), ACT-957 (3) i ACT-856 (c): el OPPO tanca l'app sense avisar, o avisa tard, i pagehide i visibilitychange no
+// arriben a temps: tornava a una pantalla anterior a la que va deixar. Ara es desa també a cada canvi de pantalla, de
+// subpantalla, de fitxa i d'alçada (amb una mica d'espera, perquè la pantalla ja estigui pintada). Mateix estat (tria-pantalla,
+// a localStorage, amb la seva hora), sense camp del model. Mentre es torna a la pantalla d'abans no es desa res: es
+// trepitjaria amb un estat a mitges.
+let pantallaEnEspera = null;
+function apuntaPantalla() {
+  if (!pantallaTornada || tornant) return;
+  clearTimeout(pantallaEnEspera); pantallaEnEspera = setTimeout(() => { if (!tornant) recordaPantalla(); }, 200);
+}
+let alcadaEnEspera = null;
+addEventListener('scroll', () => { if (!pantallaTornada || tornant) return; clearTimeout(alcadaEnEspera); alcadaEnEspera = setTimeout(apuntaPantalla, 300); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') recordaPantalla(); });
 // Si el navegador no ho diu (a vegades la llista de navegacions és buida), es dona per recàrrega un estat desat fa menys de
 // dos minuts: lliscar avall torna en segons, i amb l'app tancada la memòria de la sessió ja no hi és.
 const tipusNavegacio = (() => { try { return performance.getEntriesByType?.('navigation')?.[0]?.type || null; } catch { return null; } })();
 // ACT-770 (canvia el punt 3): també obrir l'app abans de 15 minuts des de l'últim ús (t) torna on era; 30 des de la ACT-918.
 const esRecarrega = p => tipusNavegacio === 'reload' || N.recent(p);
-let pantallaTornada = false;
+// var i no let (obra IX c): apuntaPantalla() les llegeix des de vesA(), que pot córrer abans d'arribar aquí.
+var pantallaTornada = false, tornant = false;
 function tornaPantalla() {
   if (pantallaTornada) return false; pantallaTornada = true;
+  tornant = true; setTimeout(() => { tornant = false; }, 400);   // obra IX (c): el temps de pintar i de posar l'alçada
   const p = N.llegeixPantalla();
   // La safata també (ACT-748, 14-11: «al recargar en la safata vuelve a Discos en rotació»), amb la pantalla d'on s'havia
   // obert a sota, perquè «← Tornar» hi torni. Camp: el mateix estat de pantalla a sessionStorage, amb abansSafata.

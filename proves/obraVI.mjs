@@ -14,7 +14,7 @@ export const OBRA_VI = [
     await pagina.click('#btInici'); await pagina.waitForSelector('#s-inici.activa');
     igual(JSON.stringify(await pagina.locator('#s-inici .ini-col h2').allInnerTexts()), JSON.stringify(['Prestatgeria', 'Faristol', 'Gramola']), 'els títols de columna');
     igual(JSON.stringify((await pagina.locator('#s-inici .ini-sec .ini-nom').allInnerTexts()).map(s => s.trim())),
-      JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'Discos en rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions, en ordre (retocs, ACT-895)');
+      JSON.stringify(['Tots els discos', 'Agrupacions', 'Llistes de reproducció', 'En Rotació', 'Aparador', 'Historial', 'aviat']), 'les seccions, en ordre (retocs, ACT-895)');
     igual(await pagina.locator('#s-inici .ini-sec .ini-tile img').count(), 9, 'una foto per secció, Afinació i Cabina incloses (retocs, ACT-895; fotos des de la ACT-901)');
     cal(await visible(pagina, '#s-inici #btAjustos'), 'La Cabina no és al menú');
     const f = await pagina.evaluate(() => [getComputedStyle(document.querySelector('#s-inici .ini-nom')).fontFamily, getComputedStyle(document.querySelector('#s-inici .ini-col h2')).fontFamily]);
@@ -30,9 +30,10 @@ export const OBRA_VI = [
     await pagina.evaluate(() => { if (!document.querySelector('#s-inici.activa')) document.getElementById('btInici').click(); });
     await pagina.click('#s-inici [data-menu="faristol:hist"]'); await pagina.waitForTimeout(150);
     igual(await pagina.locator('#s-faristol.activa #p-hist.activa').count(), 1, 'Historial des del menú');
-    cal(await visible(pagina, '#btTornar'), 'Tornar no surt');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(250);
-    igual(await pagina.locator('#s-inici.activa').count(), 1, 'Tornar, al menú');
+    // Obra IX (c), ACT-955: Tornar no es dibuixa quan portaria a Inici; s'hi torna amb «La Meva Discoteca» (abans, Tornar).
+    cal(!(await visible(pagina, '#btTornar')), 'Tornar surt quan portaria a Inici (ACT-955)');
+    await pagina.click('#btInici'); await pagina.waitForTimeout(250);
+    igual(await pagina.locator('#s-inici.activa').count(), 1, '«La Meva Discoteca», al menú');
     cal(!(await visible(pagina, '#btTornar')), 'a Inici, Tornar no hi ha de ser (ACT-901)');
     // L'enrere del mòbil.
     await pagina.click('#s-inici [data-menu="prestatgeria:agr"]'); await pagina.waitForTimeout(150);
@@ -51,8 +52,7 @@ export const OBRA_VI = [
     cal(await pagina.locator('#s-inici #btAfinacio #afiPunt').count() === 1, 'el punt de L\'Afinació no és a la seva il·lustració');
     await pagina.click('#s-inici #btAfinacio'); await pagina.waitForTimeout(200);
     igual(await pagina.locator('#s-prestatgeria.activa #q-afi.activa').count(), 1, 'L\'Afinació des del menú');
-    cal(await visible(pagina, '#btTornar'), 'des de L\'Afinació, Tornar');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(200);
+    cal(!(await visible(pagina, '#btTornar')), 'des de L\'Afinació, Tornar portaria a Inici i no s\'ha de dibuixar (ACT-955)');
     await pagina.evaluate(() => { document.querySelector('[data-anar="faristol"]').click(); document.querySelector('[data-sub="rot"]').click(); });
   } },
   { nom: 'L\'Aparador (ACT-883 a): Piles, Artistes Preferents i Segells Preferents, en aquest ordre', sintetic: true, async fes({ pagina }) {

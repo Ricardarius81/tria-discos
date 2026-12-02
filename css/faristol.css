@@ -1044,3 +1044,19 @@ button.retrat-gran{appearance:none; border:0; padding:0; cursor:pointer; color:v
 .tp-cob{position:relative; display:grid; place-items:center; aspect-ratio:1; border-radius:8px; overflow:hidden; background:var(--fons-2); color:var(--os-3); font:800 18px var(--titol); box-shadow:0 6px 14px rgba(0,0,0,.45)}
 .tp-cob img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
 .tp small{font-size:12px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+
+/* Obra IX (g), ACT-956: la capçalera de la Maqueta 4 a les fitxes de l'artista, del segell i del disc. Foto centrada, textos
+   centrats i, darrere, la mateixa imatge difuminada (blur 38 px, saturació 1,5, opacitat 0,55, 300 px d'alt). Només fons i
+   centrat: els botons són els de sempre (l'estrella, sota el nom; la «i», al seu racó). */
+.cap-artista.centrada,.fitxa-cap.centrada{position:relative; isolation:isolate}
+.cap-fons{position:absolute; left:-16px; right:-16px; top:-64px; height:300px; overflow:hidden; z-index:-1; pointer-events:none;
+  -webkit-mask-image:linear-gradient(#000 45%, transparent); mask-image:linear-gradient(#000 45%, transparent)}
+.cap-fons img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(38px) saturate(1.5); opacity:.55; transform:scale(1.25)}
+.cap-artista.centrada{flex-direction:column; align-items:center; text-align:center; gap:10px}
+.cap-artista.centrada > div:not(.cap-fons){display:flex; flex-direction:column; align-items:center}
+.cap-artista.centrada.cap-segell .retrat-gran{width:120px; height:120px; flex:0 0 120px}
+.fitxa-cap.centrada{grid-template-columns:minmax(0,1fr); justify-items:center; text-align:center}
+.fitxa-cap.centrada .cap-txt{width:100%}
+.fitxa-cap.centrada .cap-txt h3{padding:0 38px}
+.fitxa-cap.centrada .fitxa-portada.pendent{width:auto}
+#full .fitxa-cap.centrada .cap-fons{left:-20px; right:-20px; top:-56px}

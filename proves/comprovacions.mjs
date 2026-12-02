@@ -22,6 +22,7 @@ import { RETOCS } from './retocs.mjs';
 import { OBRA_CABINA } from './obraCabina.mjs';
 import { OBRA_VIII } from './obraVIII.mjs';
 import { OBRA_VIIIb } from './obraVIIIb.mjs';
+import { OBRA_IX } from './obraIX.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2555,6 +2556,7 @@ export const COMPROVACIONS = [
   ...OBRA_CABINA,   // els retocs del 29-11: Inici amb fotos, La Cabina pantalla i obrir l'app (ACT-901 a ACT-919), en fitxer propi
   ...OBRA_VIII,     // l'obra VIII: la fitxa d'artista i de segell per a tots (ACT-884 c, ACT-887 b, ACT-888), en fitxer propi
   ...OBRA_VIIIb,    // l'obra VIII b: el proper en un sol lloc (ACT-912 a ACT-915, estructura 16), en fitxer propi
+  ...OBRA_IX,      // l'obra IX: MusicBrainz i iTunes, el OPPO, la Info, «En Rotació» i la capçalera (v1.64), en fitxer propi
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2862,7 +2864,7 @@ export const COMPROVACIONS = [
   } },
   { bloc: 'el que no ha de passar mai', guarda: true },
   { nom: 'cap petició no surt a internet', async fes({ fugides }) {
-    const fora = fugides.filter(h => !/musicbrainz|coverartarchive|wikipedia|wikimedia|wikidata|bandcamp/.test(h));
+    const fora = fugides.filter(h => !/musicbrainz|coverartarchive|wikipedia|wikimedia|wikidata|bandcamp|itunes/.test(h));   // itunes: obra IX (ACT-941 3)
     cal(!fora.length, 'han intentat sortir: ' + [...new Set(fora)].join(', '));
   } },
   { nom: 'cap error a la consola de la pàgina', async fes({ errors }) {

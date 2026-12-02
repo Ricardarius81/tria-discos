@@ -16,6 +16,40 @@ const un = (db, sql, p = []) => files(db, sql, p)[0] || null;
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const CLAU = id => 'info:A' + id;
 const MAX_RESUM = 3000;
+// Obra IX (d), ACT-857 i ACT-929: el context i la recepció de la Wikipedia en anglès, per NOM DE SECCIÓ, i en anglès; sense
+// el tracklist. Cada Info desada passa de unes 3.000 a unes 6.000 lletres (només les que s'obren). Com es troba l'article
+// correcte segueix com fins ara (la cerca «títol artista album» i una pàgina que porta el títol): SENSE DECIDIR (§11).
+const MAX_SECCIO = 1500;
+export const SECCIONS = {
+  context: /^(background|background and (recording|production|development|composition)|recording|recording and production|production|composition|conception|development|history)\b/i,
+  recepcio: /^(reception|critical reception|critical response|reception and legacy|release and reception|legacy)\b/i,
+};
+// El text pla de l'article (exsectionformat=wiki) en trossos: la introducció, i cada secció de primer nivell amb el seu nom.
+export function seccions(text) {
+  const parts = String(text || '').split(/\n*^==\s*([^=].*?)\s*==\s*$\n*/m);
+  const out = { intro: parts[0].trim(), context: null, recepcio: null };
+  for (let i = 1; i < parts.length; i += 2) {
+    const nom = parts[i].trim(), cos = String(parts[i + 1] || '').replace(/^===+.*?===+\s*$/gm, '').replace(/\n{2,}/g, '\n').trim();
+    if (!cos) continue;
+    for (const k of ['context', 'recepcio']) if (!out[k] && SECCIONS[k].test(nom)) out[k] = { nom, text: cos.slice(0, MAX_SECCIO) };
+  }
+  return out;
+}
+// Les frases d'Escolta (ACT-857): quants discos de l'artista ha escoltat i quan va ser l'últim. Es munten al moment, no es desen.
+// En anglès, com la resta de la Info («todo en ingles me va bien»). Camps: Escolta.data_hora, Àlbum.artista_id.
+export function frasesEscolta(db, albumId) {
+  const a = un(db, 'SELECT a.artista_id AS aid, ar.nom_canonic AS nom FROM album a JOIN artista ar ON ar.id = a.artista_id WHERE a.id = ?', [albumId]); if (!a) return [];
+  const n = un(db, `SELECT COUNT(DISTINCT e.album_id) AS n FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id WHERE al.artista_id = ?`, [a.aid])?.n || 0;
+  const aquest = un(db, `SELECT COUNT(*) AS n, MAX(s.data_hora) AS d FROM escolta s JOIN edicio e ON e.id = s.edicio_id WHERE e.album_id = ?`, [albumId]) || { n: 0 };
+  const darrer = un(db, `SELECT al.titol, s.data_hora AS d FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id
+                         WHERE al.artista_id = ? AND al.id <> ? ORDER BY s.data_hora DESC LIMIT 1`, [a.aid, albumId]);
+  const dia = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const out = [];
+  out.push(n ? `You have listened to ${n} album${n === 1 ? '' : 's'} by ${a.nom} since the machine started.` : `You have not listened to anything by ${a.nom} since the machine started.`);
+  out.push(aquest.n ? `This one, ${aquest.n} time${aquest.n === 1 ? '' : 's'}; the last on ${dia(aquest.d)}.` : 'This one, not yet.');
+  if (darrer) out.push(`The last other album of theirs you played was ${darrer.titol}, on ${dia(darrer.d)}.`);
+  return out;
+}
 
 // L'edició de MusicBrainz que porten les escoltes d'aquest àlbum (la més recent), si n'hi ha.
 export const releaseDeLAlbum = (db, albumId) => un(db, `SELECT p.caa_release_mbid AS m FROM scrobble p JOIN escolta x ON x.id = p.escolta_id
@@ -50,9 +84,13 @@ export async function busca({ art, titol, release = null }) {
     const s = await json(`${WP}?action=query&list=search&srsearch=${encodeURIComponent(`${titol} ${art} album`)}&srlimit=5&srprop=&format=json&formatversion=2&origin=*`);
     const pag = (s.query?.search || []).map(x => x.title).find(t => norm(t).includes(norm(titol)));
     if (pag) {
-      const e = await json(`${WP}?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&titles=${encodeURIComponent(pag)}&format=json&formatversion=2&origin=*`);
+      // Obra IX (d): l'article sencer en text pla, en una sola crida; la introducció és el resum de sempre.
+      const e = await json(`${WP}?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(pag)}&format=json&formatversion=2&origin=*`);
       const p = (e.query?.pages || [])[0];
-      if (p?.extract) out.wiki = { titol: p.title || pag, resum: String(p.extract).slice(0, MAX_RESUM), url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(p.title || pag).replace(/ /g, '_')) };
+      if (p?.extract) {
+        const sc = seccions(p.extract);
+        out.wiki = { titol: p.title || pag, resum: sc.intro.slice(0, MAX_RESUM), context: sc.context, recepcio: sc.recepcio, url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(p.title || pag).replace(/ /g, '_')) };
+      }
     }
   } catch {}
   try {

@@ -17,7 +17,7 @@
 // («si, a todo, me parece mas limpio»): Afinació, Cabina, Aparador.
 export const COLUMNES = [
   { nom: 'Prestatgeria', seccions: [['prestatgeria:tots', 'Tots els discos', 'tots'], ['prestatgeria:agr', 'Agrupacions', 'agr'], ['prestatgeria:llis', 'Llistes de reproducció', 'llis']] },
-  { nom: 'Faristol', seccions: [['faristol:rot', 'Discos en rotació', 'rot'], ['faristol:pref', 'Aparador', 'apa'], ['faristol:hist', 'Historial', 'hist']] },
+  { nom: 'Faristol', seccions: [['faristol:rot', 'En Rotació', 'rot'], ['faristol:pref', 'Aparador', 'apa'], ['faristol:hist', 'Historial', 'hist']] },
   { nom: 'Gramola', seccions: [['gramola:', 'aviat', 'gram']] },
 ];
 
@@ -45,6 +45,8 @@ export const htmlInici = () => `
 // l'historial del navegador, perquè l'«enrere» del mòbil torni pel mateix camí (ACT-883 c).
 const cami = [];
 export const hiHaEnrere = () => cami.length > 0;
+// Obra IX (c), ACT-955: Tornar no es dibuixa quan portaria a Inici, que és el mateix que l'enllaç «La Meva Discoteca». L'«enrere» del mòbil no canvia.
+export const enrereAInici = () => cami.length > 0 && cami[cami.length - 1]?.sup === 'inici';
 export function empeny(lloc) {
   cami.push(lloc);
   try { history.pushState({ tria: cami.length }, ''); } catch {}

@@ -57,7 +57,7 @@ export const OBRA_CABINA = [
   { nom: 'inici (ACT-901): sense Tornar ni títol petit, «La Meva Discoteca» en una línia que cap; anar a Inici des d\'una secció buida el camí', sintetic: true, async fes({ pagina }) {
     await alInici(pagina);
     await pagina.click('#s-inici [data-menu="faristol:hist"]'); await pagina.waitForTimeout(200);
-    cal(await visible(pagina, '#btTornar'), 'Tornar no surt a una secció del menú');
+    cal(!(await visible(pagina, '#btTornar')), 'Tornar surt a una secció del menú, i portaria a Inici (obra IX, ACT-955)');
     await pagina.click('#btInici'); await pagina.waitForTimeout(300);
     igual(await pagina.locator('#s-inici.activa').count(), 1, 'el títol petit porta a Inici');
     cal(!(await visible(pagina, '#btTornar')), 'a Inici hi ha Tornar');
@@ -67,7 +67,7 @@ export const OBRA_CABINA = [
     igual(h.txt, 'La Meva Discoteca', 'el títol d\'Inici');
     cal(h.h <= h.lh, 'el títol d\'Inici fa més d\'una línia: ' + JSON.stringify(h));
     cal(h.sw <= h.cw + 1, 'el títol d\'Inici no cap a l\'amplada: ' + JSON.stringify(h));
-    const cami = await pagina.evaluate(async () => (await import('./js/inici.js?v=2')).hiHaEnrere());
+    const cami = await pagina.evaluate(async () => (await import('./js/inici.js?v=3')).hiHaEnrere());
     cal(!cami, 'a Inici queda camí enrere');
   } },
   { nom: 'exclamació (ACT-902, ACT-919): una icona pròpia a la capçalera, a l\'esquerra del Lloc, pels tres motius; ja no al títol ni a Cabina; porta a la fila del motiu', sintetic: true, async fes({ pagina }) {
@@ -105,9 +105,9 @@ export const OBRA_CABINA = [
     cal(r.txt.includes('Pistes que s\'ignoren sempre'), 'la fila de «Pistes que s\'ignoren sempre» no hi és');
     for (const sel of ['[data-desaara], [data-connecta]', '[data-copiaara]', '[data-excel]', '[data-ignorats]', 'a[href="privadesa.html"]', '.linia-pes'])
       cal(await pagina.locator('#s-cabina ' + sel.split(', ').join(', #s-cabina ')).count() > 0, 'falta a La Cabina: ' + sel);
-    cal(await visible(pagina, '#btTornar'), 'La Cabina no porta Tornar');
-    await pagina.click('#btTornar'); await pagina.waitForTimeout(250);
-    igual(await pagina.locator('#s-inici.activa').count(), 1, 'Tornar de La Cabina, a Inici');
+    cal(!(await visible(pagina, '#btTornar')), 'La Cabina oberta des d\'Inici porta Tornar, i portaria a Inici (obra IX, ACT-955)');
+    await pagina.click('#btInici'); await pagina.waitForTimeout(250);
+    igual(await pagina.locator('#s-inici.activa').count(), 1, '«La Meva Discoteca» de La Cabina, a Inici');
   } },
   { nom: 'cabina (ACT-909 1): entra a la memòria de navegació (tria-pantalla.sup = cabina): recarregar hi torna', sintetic: true, async fes({ pagina }) {
     await alInici(pagina);

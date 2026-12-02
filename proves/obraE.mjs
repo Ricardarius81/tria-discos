@@ -27,7 +27,8 @@ export const OBRA_E = [
       await pagina.click('#full [data-buscainfo]');
       await pagina.waitForSelector('#full .info-resum', { timeout: 10000 }); await esperaDesat();
       const t = await pagina.locator('#full').innerText();
-      cal(t.includes('second studio album') && t.includes('Quiet Details') && t.includes('2019-05-01') && t.includes('Dues'), 'la fitxa no porta el resum, el segell, la data o les pistes: ' + t.slice(0, 300));
+      // Obra IX (d), ACT-857: la Info ja no ensenya el tracklist («no me aporta nada nuevo»); les pistes es continuen desant a meta.
+      cal(t.includes('second studio album') && t.includes('Quiet Details') && t.includes('2019-05-01') && !t.includes('Dues'), 'la fitxa no porta el resum, el segell o la data, o encara ensenya les pistes: ' + t.slice(0, 300));
       const m = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21');
         const al = A.estat.db.exec('SELECT album_id FROM edicio WHERE id = ' + id)[0].values[0][0];
         return A.estat.db.exec("SELECT valor FROM meta WHERE clau = 'info:A" + al + "'")[0]?.values[0][0] || null; }, id);
