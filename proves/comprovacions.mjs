@@ -23,6 +23,7 @@ import { OBRA_CABINA } from './obraCabina.mjs';
 import { OBRA_VIII } from './obraVIII.mjs';
 import { OBRA_VIIIb } from './obraVIIIb.mjs';
 import { OBRA_IX } from './obraIX.mjs';
+import { OBRA_IXb } from './obraIXb.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -1272,7 +1273,7 @@ export const COMPROVACIONS = [
   // ───────── L'Afinació (v1.49, ACT-656 a ACT-686) ─────────
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
-    igual(consulta('PRAGMA user_version')[0].user_version, 16, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V)');
+    igual(consulta('PRAGMA user_version')[0].user_version, 17, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');
@@ -1388,7 +1389,8 @@ export const COMPROVACIONS = [
     igual(consulta("SELECT COUNT(*) AS n FROM album WHERE titol = 'In a Silent Way (Legacy Edition)'")[0].n, 0, 'el seu àlbum, sense edicions');
     const e = consulta('SELECT emparellaments, formats, portada, portada_origen, per_afinar FROM edicio WHERE id = 5')[0];
     igual(e.emparellaments, '["In a Silent Way","In a Silent Way (Legacy Edition)"]', 'Emparellaments units');
-    igual(e.formats, '["CD"]', 'Formats disponibles units');
+    // Obra IX b (ACT-961 3): In a Silent Way té escoltes de ListenBrainz, així que ja porta «streaming», i el CD s'hi suma (abans, «cap» volia dir streaming).
+    igual(e.formats, '["streaming","CD"]', 'Formats disponibles units');
     igual(e.portada + ' ' + e.portada_origen, 'release/banc-legacy triada', 'la portada triada per Ricard guanya');
     cal(!!e.per_afinar, 'Per afinar de la que es queda s\'ha perdut');
     igual(consulta('SELECT COUNT(*) AS n FROM puntuacio WHERE edicio_id = 5 AND valor = 4')[0].n, 1, 'la nota passa a la que es queda');
@@ -2557,6 +2559,7 @@ export const COMPROVACIONS = [
   ...OBRA_VIII,     // l'obra VIII: la fitxa d'artista i de segell per a tots (ACT-884 c, ACT-887 b, ACT-888), en fitxer propi
   ...OBRA_VIIIb,    // l'obra VIII b: el proper en un sol lloc (ACT-912 a ACT-915, estructura 16), en fitxer propi
   ...OBRA_IX,      // l'obra IX: MusicBrainz i iTunes, el OPPO, la Info, «En Rotació» i la capçalera (v1.64), en fitxer propi
+  ...OBRA_IXb,     // l'obra IX b: estructura 17, les pistes de cada Part, «Divideix en parts», Streaming i els membres (v1.64)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

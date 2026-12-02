@@ -27,6 +27,7 @@
 //      Des de la ACT-665 (v1.49), abans del número: si el nom de l'àlbum és, normalitzat, el Part.Nom d'una part, hi va.
 
 import { numeroDActe } from './actes.js?v=1';
+import { partPerPista, marcaStreaming } from './partspistes.js?v=1';   // obra IX b
 import { actesDesats } from './actespregunta.js?v=1';
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);
@@ -62,6 +63,10 @@ export function esborraProperSiEsAquest(db, edicioId) {
   const ps = files(db, `SELECT ar.id, ar.proper_titol, COALESCE(ar.persona, ar.nom_canonic) AS p FROM artista ar WHERE ar.proper_titol IS NOT NULL`)
     .filter(x => norm(x.p) === norm(e.p) && norm(x.proper_titol) === norm(e.titol));
   for (const x of ps) db.run('UPDATE artista SET proper_titol = NULL WHERE id = ?', [x.id]);
+  // Obra IX b (ACT-959): el disc d'una col·laboració també és el proper dels seus membres (Artista.membres).
+  const col = un(db, 'SELECT a.artista_id AS aid, ar.membres FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id WHERE e.id = ?', [edicioId]);
+  let mem = []; try { mem = JSON.parse(col?.membres || '[]') || []; } catch {}
+  for (const m of mem) { const x = un(db, 'SELECT proper_titol FROM artista WHERE id = ?', [Number(m)]); if (x && norm(x.proper_titol) === norm(e.titol)) db.run('UPDATE artista SET proper_titol = NULL WHERE id = ?', [Number(m)]); }
   // Obra G (7.1): el proper d'un Segell Preferent, igual: el mateix títol normalitzat i, si en té, el mateix artista.
   try {
     for (const s of files(db, 'SELECT id, proper_artista, proper_titol FROM segell_preferent WHERE proper_titol IS NOT NULL'))
@@ -308,7 +313,7 @@ export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LL
 // canviï una regla de recalcula, i també quan una migració canviï alguna cosa que recalcula llegeix (la migració el puja
 // ella mateixa, al mateix canvi). El banc ho vigila: migra una foto de l'arxiu sintètic feta amb l'estructura anterior,
 // ho torna a calcular tot i, si surt diferent i CALCUL no ha pujat, falla.
-export const CALCUL = 8;   // 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
+export const CALCUL = 9;   // 9: ACT-947, la Part per les seves pistes (obra IX b) · 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
                            // 4: ACT-730, l'última pista comptada de fiat es pot reprendre 7 dies · 5: ACT-777, l'acte del nom de la pista
 const MARCA = 'calcul-escoltes';
 const marcaDelCodi = () => String(CALCUL);
@@ -392,7 +397,7 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
   // Les edicions amb les seves durades i parts.
   const eds = new Map(files(db, 'SELECT e.id, e.durada_total, e.app_escolta, a.titol FROM edicio e JOIN album a ON a.id = e.album_id').map(e => [e.id, e]));
   const parts = new Map(), acteDe = actesDesats(db);   // ACT-787 (a): els actes contestats a la safata
-  for (const p of files(db, 'SELECT id, edicio_id, numero, nom, durada, rotacio_actual FROM part')) (parts.get(p.edicio_id) || parts.set(p.edicio_id, []).get(p.edicio_id)).push(p);
+  for (const p of files(db, 'SELECT id, edicio_id, numero, nom, durada, rotacio_actual, pistes FROM part')) (parts.get(p.edicio_id) || parts.set(p.edicio_id, []).get(p.edicio_id)).push(p);
 
   // Agrupar (ACT-585, opció B de Ricard del 4-11; abans: mateix context o res).
   // La unió és l'escolta sencera: mateixa edició (i part), dins de 15 hores des del seu primer tros (c).
@@ -445,10 +450,14 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
     const perNomPart = s.album && ps.length ? ps.find(p => p.nom && norm(p.nom) === norm(s.album)) : null;
     // ACT-777 (Obra 4, òperes per actes): després del nom de la part, l'acte que diu el nom de la pista (Scrobble.pista →
     // Part.numero), abans que el número del nom de l'àlbum: la caixa va per actes i el CD no hi mana.
-    const nActe = ps.length && !perNomPart ? (numeroDActe(s.pista) ?? acteDe.get(s.id) ?? null) : null;   // ACT-787 (a)
+    // Obra IX b (ACT-947): just darrere del nom de la Part, la pista que casa per nom i durada (±2 s) amb una pista d'una
+    // sola Part (Part.pistes). Si casa en dues o en cap, segueix la cadena com abans: mai empitjora res.
+    const idPista = ps.length > 1 && !perNomPart ? partPerPista(ps, s.pista, s.duration_ms) : null;
+    const perPista = idPista !== null ? ps.find(p => p.id === idPista) : null;
+    const nActe = ps.length && !perNomPart && !perPista ? (numeroDActe(s.pista) ?? acteDe.get(s.id) ?? null) : null;   // ACT-787 (a)
     const perActe = nActe !== null ? ps.find(p => p.numero === nActe) || null : null;
-    const nPart = ps.length && !perNomPart && !perActe ? numeroDePart(s.album, eds.get(ed).titol) : null;
-    const perNom = perNomPart || perActe || (nPart !== null ? ps.find(p => p.numero === nPart) : null);       // ACT-625
+    const nPart = ps.length && !perNomPart && !perPista && !perActe ? numeroDePart(s.album, eds.get(ed).titol) : null;
+    const perNom = perNomPart || perPista || perActe || (nPart !== null ? ps.find(p => p.numero === nPart) : null);       // ACT-625
     const part = perNom ? perNom.id : (s.escolta_id ? (s.part_id ?? null) : (viva?.id ?? null));   // (d)
     const ku = ed + '|' + part;
     let u = oberta.get(ku);
@@ -561,6 +570,7 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
             WHERE id = ? AND (portada_origen IS NULL OR portada_origen IN ('sonda', 'rebutjada')) `, ['release/' + mbid, ed]);
     portades += db.getRowsModified();
   }
+  marcaStreaming(db);   // obra IX b (ACT-961 3): una edició amb una escolta de ListenBrainz guanya «streaming» (només si no el té)
   db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [MARCA, marcaDelCodi()]);   // ACT-700, ACT-750 (d)
   if (!ambAnys) marcaAnys(db, desDe);   // obra III (ACT-841 1): si toca pistes que són als fitxers d'any, cal obrir-los
   return { escoltes: n, portades, des: des || null };
@@ -1142,8 +1152,8 @@ export const creaDiscNou = ({ album, artista, recording_msid, minuts, canal, rot
   const albumId = un(db, 'SELECT last_insert_rowid() AS id').id;
   const ara = new Date().toISOString();
   // ACT-856 (a): si entra a la rotació des de la safata, l'ordre és el de la seva escolta, no el de contestar ('' = que l'ordeni l'escolta).
-  db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments, data_referencia_rotacio, data_ordre_rotacio, lot_carrega)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'SAFATA')`, [albumId, minuts, rotacio ? 1 : 0, canal, JSON.stringify([album ? album : clauMsid(recording_msid)]), rotacio ? ara : null, rotacio ? '' : null]);
+  db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments, data_referencia_rotacio, data_ordre_rotacio, lot_carrega, formats)
+          VALUES (?, ?, ?, ?, ?, ?, ?, 'SAFATA', '["streaming"]')`, [albumId, minuts, rotacio ? 1 : 0, canal, JSON.stringify([album ? album : clauMsid(recording_msid)]), rotacio ? ara : null, rotacio ? '' : null]);   // obra IX b (ACT-952)
   const id = un(db, 'SELECT last_insert_rowid() AS id').id;
   // ACT-777: la caixa d'una òpera, una part per acte (Part.Numero, Part.Nom, Part.Durada). Viva, la primera si entra a la
   // rotació (decisió de construcció POR RATIFICAR).

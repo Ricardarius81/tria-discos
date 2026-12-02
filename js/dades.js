@@ -14,6 +14,7 @@ const un = (db, sql, p = []) => files(db, sql, p)[0] || null;
 const llista = s => { try { return s ? JSON.parse(s) : []; } catch { return []; } };
 const json = v => (v && v.length ? JSON.stringify(v) : null);
 const ara = () => new Date().toISOString();
+import * as PP from './partspistes.js?v=1';   // obra IX b
 import * as T from './tags.js?v=1';
 import { SQL_COMPTA, esborraProperSiEsAquest } from './escoltes.js?v=15';
 
@@ -31,7 +32,7 @@ const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 
 // La puntuació (§5.1): de 5 a 0. «Sense puntuar» no és un valor: és no tenir-ne.
 export const ESCALA = [['Mític', 5], ['Discàs', 4], ['Bo', 3], ['Normal', 2], ['Fluix', 1], ['Ignorar', 0]];
-export const FISICS = ['CD', 'vinil'];
+export const FISICS = ['CD', 'CD 5.1', 'SACD', 'vinil', 'DVD/Blu-ray'];   // obra IX b (§8.3, ACT-952): els formats que són un objecte a Lleida
 
 // ───────── Discos en Rotació ─────────
 // Una edició és a la rotació si té Rotació actual. Si té parts i cap no és viva, la caixa espera (§7.1, v1.33).
@@ -100,7 +101,8 @@ export function preferents(db) {
     SELECT p.id, p.ordre, ar.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, ar.retrat, ar.retrat_origen, ar.variants
     FROM preferent p JOIN artista ar ON ar.id = p.artista_id ORDER BY p.ordre, p.id`);
   const rot = rotacio(db);
-  for (const p of ps) p.rot = rot.find(e => e.artista_id === p.artista_id) || null;
+  // Obra IX b (ACT-959): el disc d'una col·laboració on és membre també és «el seu» en rotació (Artista.membres).
+  for (const p of ps) { const ids = new Set(PP.ambColaboracions(db, p.artista_id)); p.rot = rot.find(e => e.artista_id === p.artista_id) || rot.find(e => ids.has(e.artista_id)) || null; }
   return ps;
 }
 
@@ -286,7 +288,7 @@ export const posaEnRotacio = ({ art, tit, min, canal }) => db => {
     if (!albumId) { db.run('INSERT INTO album (titol, artista_id) VALUES (?, ?)', [tit.trim(), a.id]); albumId = un(db, 'SELECT last_insert_rowid() AS id').id; }
     const t = ara();
     db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, formats, data_referencia_rotacio, data_ordre_rotacio, lot_carrega)
-            VALUES (?, ?, 1, ?, ?, ?, ?, 'FARISTOL')`, [albumId, min, fisic ? null : canal, fisic ? json([canal]) : null, t, t]);
+            VALUES (?, ?, 1, ?, ?, ?, ?, 'FARISTOL')`, [albumId, min, fisic ? null : canal, fisic ? json([canal]) : json(['streaming']), t, t]);   // obra IX b (ACT-952): «streaming», explícit
     res.id = un(db, 'SELECT last_insert_rowid() AS id').id;
   }
   // El «proper» només s'esborra si el disc que entra és el mateix (ACT-619; abans, qualsevol disc seu).

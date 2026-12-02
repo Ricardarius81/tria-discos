@@ -1060,3 +1060,7 @@ button.retrat-gran{appearance:none; border:0; padding:0; cursor:pointer; color:v
 .fitxa-cap.centrada .cap-txt h3{padding:0 38px}
 .fitxa-cap.centrada .fitxa-portada.pendent{width:auto}
 #full .fitxa-cap.centrada .cap-fons{left:-20px; right:-20px; top:-56px}
+/* Obra IX b: «Divideix en parts» (ACT-948, ACT-949). */
+.div-linia{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 4px}
+.div-linia .chips{margin:0 0 0 auto}
+.div-disc.junt .div-linia{opacity:.85}

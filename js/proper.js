@@ -9,6 +9,7 @@
 //    Artista.variants, perquè les escoltes amb el nom vell es continuïn reconeixent. Camps: album.titol, edicio.nom_edicio,
 //    artista.nom_canonic, artista.variants.
 import { norm } from './escoltes.js?v=15';
+import { colaboracionsDe } from './partspistes.js?v=1';   // obra IX b (ACT-959)
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p); const r = [];
@@ -69,6 +70,7 @@ export function properDelDisc(db, artista, titol) {
 export function darrerQueHaSonat(db, artistaId) {
   const a = un(db, 'SELECT COALESCE(persona, nom_canonic) AS p FROM artista WHERE id = ?', [artistaId]); if (!a) return null;
   const ids = files(db, 'SELECT id, COALESCE(persona, nom_canonic) AS p FROM artista').filter(x => norm(x.p) === norm(a.p)).map(x => Number(x.id));
+  ids.push(...colaboracionsDe(db, artistaId));   // obra IX b (ACT-959): també les col·laboracions on és membre
   if (!ids.length) return null;
   return un(db, `SELECT al.titol FROM escolta s JOIN edicio e ON e.id = s.edicio_id JOIN album al ON al.id = e.album_id
                  WHERE al.artista_id IN (${ids.join(',')}) ORDER BY s.data_hora DESC, s.id DESC LIMIT 1`)?.titol || null;

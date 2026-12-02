@@ -28,7 +28,7 @@ export const afegeixAlArxiu = ({ art, tit, min, canal }) => db => {
   if (!albumId) { db.run('INSERT INTO album (titol, artista_id) VALUES (?, ?)', [tit.trim(), a.id]); albumId = un(db, 'SELECT last_insert_rowid() AS id').id; }
   const fisic = FISICS.includes(canal);
   db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, formats, lot_carrega) VALUES (?, ?, 0, ?, ?, 'ARXIU')`,
-         [albumId, min, fisic ? null : canal, fisic ? JSON.stringify([canal]) : null]);
+         [albumId, min, fisic ? null : canal, fisic ? JSON.stringify([canal]) : JSON.stringify(['streaming'])]);   // obra IX b (ACT-952)
   return { nou: true, id: un(db, 'SELECT last_insert_rowid() AS id').id };
 };
 

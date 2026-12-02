@@ -8,6 +8,7 @@
 //  · El segell (ACT-887 b): la fitxa d'un nom de segell (Edició.segell, comparat normalitzat); el preferent (segell_preferent)
 //    porta el logo i el seu proper.
 import { norm } from './escoltes.js?v=15';
+import { ambColaboracions } from './partspistes.js?v=1';   // obra IX b (ACT-959)
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);
@@ -30,7 +31,9 @@ const tres = eds => {
 export function artista(db, id) {
   const a = un(db, 'SELECT id, nom_canonic AS nom, retrat, retrat_origen, proper_titol FROM artista WHERE id = ?', [id]); if (!a) return null;
   const p = un(db, 'SELECT id FROM preferent WHERE artista_id = ?', [id]);
-  const eds = files(db, EDS + ' WHERE a.artista_id = ?', [id]);
+  // Obra IX b (ACT-959): també els discos de les col·laboracions on és membre (Artista.membres).
+  const ids = ambColaboracions(db, id);
+  const eds = files(db, EDS + ` WHERE a.artista_id IN (${ids.map(() => '?').join(',')})`, ids);
   const rot = eds.find(e => e.rotacio_actual) || null;
   const darrer = tres(eds.filter(e => e.darrera))[0] || null;
   return { ...a, artista_id: a.id, pid: p?.id ?? null, proper_titol: a.proper_titol ?? null, n: eds.length, tres: tres(eds), rot, darrer,
@@ -50,4 +53,4 @@ export function segell(db, nom) {
 }
 
 // Tots els seus discos (ACT-887 b, filtre nou): els id d'edició d'un artista o d'un segell, per filtrar Tots els discos.
-export const edicionsDeLArtista = (db, id) => files(db, 'SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.artista_id = ?', [id]).map(r => r.id);
+export const edicionsDeLArtista = (db, id) => { const ids = ambColaboracions(db, id); return files(db, `SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.artista_id IN (${ids.map(() => '?').join(',')})`, ids).map(r => r.id); };

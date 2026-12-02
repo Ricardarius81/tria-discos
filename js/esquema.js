@@ -315,6 +315,16 @@ export const MIGRACIONS = [
   ALTER TABLE artista ADD COLUMN proper_titol TEXT;
   UPDATE artista SET proper_titol = (SELECT p.proper_titol FROM preferent p WHERE p.artista_id = artista.id AND p.proper_titol IS NOT NULL AND TRIM(p.proper_titol) <> '' LIMIT 1);
   UPDATE preferent SET proper_titol = NULL;
+  `,
+  // v17 · obra IX b (v1.64, ACT-947, ACT-952, ACT-959): part.pistes, el nom i la durada de cada pista d'una Part, disc per disc
+  //   (JSON [{ disc, titol, ms }]), perquè una pista d'streaming vagi a la seva Part pel nom i la durada (partspistes.js);
+  //   artista.membres, els artistes de l'arxiu que formen una col·laboració (JSON d'Artista.id); i «streaming» com a format
+  //   explícit d'edicio.formats: «cap format» volia dir «només streaming», i marcar el CD esborrava l'streaming (cas Bartók).
+  //   En migrar: les edicions sense format passen a «streaming».
+  `
+  ALTER TABLE part ADD COLUMN pistes TEXT;
+  ALTER TABLE artista ADD COLUMN membres TEXT;
+  UPDATE edicio SET formats = '["streaming"]' WHERE formats IS NULL OR TRIM(formats) = '' OR TRIM(formats) = '[]';
   `
 ];
 

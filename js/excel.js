@@ -31,11 +31,11 @@ const CARREGA = {
   part: {
     full: 'Part', de: 'part x LEFT JOIN edicio e ON e.id = x.edicio_id LEFT JOIN album a ON a.id = e.album_id LEFT JOIN artista ar ON ar.id = a.artista_id',
     cols: [['ID de càrrega', 'edicio_id'], ['Nom de l\'artista', null, 'ar.nom_canonic'], ['Nom de l\'edició', null, 'e.nom_edicio'],
-           ['Part.Número', 'numero'], ['Títol de la part', 'nom'], ['Durada', 'durada']]
+           ['Part.Número', 'numero'], ['Títol de la part', 'nom'], ['Durada', 'durada'], ['Pistes', 'pistes']]   // obra IX b (ACT-947): sale en el Excel exportado
   },
   artista: {
     full: 'Artista', de: 'artista x',
-    cols: [['ID d\'artista', 'id'], ['Nom canònic', 'nom_canonic'], ['Variants d\'escriptura', 'variants'], ['Persona', 'persona']]
+    cols: [['ID d\'artista', 'id'], ['Nom canònic', 'nom_canonic'], ['Variants d\'escriptura', 'variants'], ['Persona', 'persona'], ['Membres', 'membres']]   // obra IX b (ACT-959)
   }
 };
 const ALTRES = [['album', 'Àlbum'], ['puntuacio', 'Puntuació'], ['escolta', 'Escolta'], ['scrobble', 'Scrobble'], ['preferent', 'Preferent'],

@@ -34,6 +34,7 @@ import * as PR from './proper.js?v=1';
 import * as CB from './codibc.js?v=1';
 import * as BR from './branques.js?v=1';
 import * as INF from './info.js?v=2';
+import * as PP from './partspistes.js?v=1';   // obra IX b
 import * as EM from './escoltama.js?v=1';
 import * as ANYS from './anys.js?v=1';
 import * as PG from './progres.js?v=1';
@@ -59,6 +60,8 @@ const CANALS = {
   aimp: { nom: 'AIMP', url: null }
 };
 const NOMS_FISICS = { CD: 'CD', vinil: 'Vinil' };
+// Obra IX b (§8.3, ACT-952, ACT-962): la llista sencera de Formats disponibles, amb «streaming» explícit.
+const FORMATS = { CD: 'CD', 'CD 5.1': 'CD 5.1', SACD: 'SACD', vinil: 'Vinil', digital: 'Digital', streaming: 'Streaming', 'DVD/Blu-ray': 'DVD/Blu-ray' };
 // AIMP s'obre donant-li un quart de segon de silenci (prova D bis de l'11-10). El fitxer viu en aquest mateix lloc.
 const SILENCI = location.host + location.pathname.replace(/[^/]*$/, '') + 'so/silenci.mp3';
 const AIMP_APP = () => 'intent://' + SILENCI + '#Intent;scheme=https;action=android.intent.action.VIEW;type=audio/mpeg;package=com.aimp.player;S.browser_fallback_url=' + encodeURIComponent(location.href) + ';end';
@@ -1416,7 +1419,7 @@ function fullFitxa(d) {
       ${cel('generefitxa', d.id, (gen.falta ? 'falta' : 'ple') + ' cel-genere', 'Gènere', esc(gen.txt))}
       ${cel('tagsfitxa', d.id, tg.falta ? 'falta' : 'ple', 'Tags', esc(tg.txt))}
       ${cel('canalfitxa', d.id, canal ? 'ple' : 'falta', 'Canal', canal ? esc(canal) + codi : 'falta')}
-      ${cel('formatsfitxa', d.id, 'neutre', 'Formats', d.formats.length ? esc(d.formats.map(f => NOMS_FISICS[f] || f).join(', ')) : 'només streaming')}
+      ${cel('formatsfitxa', d.id, 'neutre', 'Formats', d.formats.length ? esc(d.formats.map(f => FORMATS[f] || NOMS_FISICS[f] || f).join(', ')) : 'cap')}
       ${grup ? cel('fitxagrup', d.conjunt, 'neutre', 'Grup', esc(titolGrup(d.conjunt, d.discosGrup)) + ' · ' + d.discosGrup.length)
              : cel('agrupa', d.id, 'neutre', 'Grup', 'cap · agrupa\'l amb…')}
       ${cel('unifica', d.id, 'neutre', 'Unifica', d.parts.length ? 'és una caixa' : 'juntar · és part')}
@@ -1426,11 +1429,50 @@ function fullFitxa(d) {
     ${blocObra5(d)}
     <div class="fitxa-peu">${blocEsborra(d)}</div>
     <div class="llegenda"><span><i class="l-falta"></i>falta omplir</span><span><i class="l-ple"></i>omplert</span><span><i class="l-neutre"></i>no s'omple</span></div>
-    ${d.parts.length ? blocParts(d) : ''}`, true);
+    ${d.parts.length ? blocParts(d) : `<div class="canals" style="margin-top:14px"><button data-divideix="${d.id}">Divideix en parts <small>una per disc · ho pots canviar</small></button></div>`}`, true);   // obra IX b (ACT-948, ACT-949)
   // La cadena de la fitxa (ACT-742, 7): les fulles que s'obren des d'aquí són a pantalla completa, i en recarregar l'app
   // aquesta fitxa es torna a obrir (ACT-743).
   $('#full').dataset.cadena = d.id; recordaPantalla();
 }
+// ───────── «Divideix en parts» (obra IX b, ACT-948, ACT-949) ─────────
+// Les pistes per disc de MusicBrainz (iTunes de respald, partspistes.js); per defecte, una part per disc. Cada disc es pot
+// juntar amb l'anterior (Caretaker o Tangerine Dream, per àlbum o per stage) i cada part pot canviar de nom. El nom i la
+// durada de cada Part surten sols; Part.pistes es desa per a l'emparellament per pista (ACT-947).
+let divN = 0;
+async function fullDivideix(id) {
+  const d = D.fitxa(db(), id); if (!d) return;
+  const n = ++divN;
+  obreFull(`<h3>Divideix en parts</h3><p>${esc(d.titol)} · ${esc(d.art)}. Les pistes de cada disc; per defecte, una part per disc.</p><div id="divCaixa"><p class="subtitol">Cercant les pistes…</p></div>`, true);
+  tornaA(d.id);
+  const r = await PP.discosDeLEdicio({ art: d.art, titol: d.titol, release: SG.releaseDeLEdicio(db(), id) });
+  if (n !== divN || !$('#divCaixa')) return;
+  if (r.sense || r.error) {
+    $('#divCaixa').innerHTML = `<p class="subtitol">${r.sense ? 'Sense connexió: les pistes es busquen amb xarxa.' : esc(r.error)}</p><div class="canals"><button data-divideix="${d.id}">Reintenta <small>torna a buscar ara</small></button></div>`;
+    return;
+  }
+  estat.divideix = { id: d.id, discos: r.discos, prop: PP.unaPerDisc(r.discos), font: r.font, avis: r.avis || '' };
+  pintaDivideix();
+}
+function pintaDivideix() {
+  const v = estat.divideix, c = $('#divCaixa'); if (!v || !c) return;
+  const parts = PP.partsDeLaProposta(v.discos, v.prop);
+  const min = ps => { const ms = ps.reduce((s, t) => s + (t.ms || 0), 0); return ms ? Math.round(ms / 60000) + '′' : 'sense durada'; };
+  c.innerHTML = `${v.avis ? `<p class="subtitol">${esc(v.avis)}</p>` : ''}<p class="gris">Segons ${esc(v.font)} · ${v.discos.length} disc${v.discos.length === 1 ? '' : 's'}.</p>
+    <div class="div-discos">${v.discos.map((dd, i) => { const jn = i > 0 && v.prop[i].grup === v.prop[i - 1].grup, cap = !jn;
+      return `<div class="div-disc${jn ? ' junt' : ''}">
+        <div class="div-linia"><b>Disc ${dd.n}</b> <small>${dd.pistes.length} pistes · ${min(dd.pistes)}</small>
+          ${i > 0 ? `<span class="chips"><button class="xip ${jn ? 'triat' : ''}" data-divjunta="${i}" aria-pressed="${jn}">amb l'anterior</button></span>` : ''}</div>
+        ${cap ? `<label class="camp"><span>Nom de la part</span><input type="text" data-divnom="${i}" value="${esc(v.prop[i].nom)}" autocomplete="off"></label>` : ''}
+      </div>`; }).join('')}</div>
+    <p>${parts.length} part${parts.length === 1 ? '' : 's'}: ${parts.map(p => `${esc(p.nom)} <small>(${p.durada ?? '?'}′)</small>`).join(' · ')}</p>
+    ${parts.length < 2 ? '<p class="gris">Amb una sola part no es divideix res.</p>' : ''}
+    <div class="barra-accions" style="position:static;padding:8px 0 0"><button class="bt principal" data-divdesa="1" ${parts.length < 2 ? 'disabled' : ''}>Divideix en ${parts.length} parts</button></div>`;
+}
+function llegeixNomsDivideix() {
+  const v = estat.divideix; if (!v) return;
+  document.querySelectorAll('#divCaixa [data-divnom]').forEach(inp => { v.prop[+inp.dataset.divnom].nom = inp.value; });
+}
+
 // Obra IV (e): el botó propi de preferent, a la capçalera, fora de la quadrícula de vuit (ACT-734). «＋ Preferent» el fa
 // preferent (preferent.artista_id) i la fitxa es queda oberta; si ja ho és, «★ Preferent» porta a la seva pantalla.
 function botoPrefCap(d) {
@@ -1532,10 +1574,11 @@ function fullUnifica(d) {
     </div>`, true);
   tornaA(d.id);
 }
-// Formats (ACT-887 a, Edició.formats): el CD i el vinil que té; sense cap, només streaming.
+// Formats (ACT-887 a, Edició.formats). Obra IX b (ACT-952): la llista del §8.3, amb «Streaming» explícit; abans, només el CD
+// i el vinil, i «cap» volia dir «només streaming», així que marcar el CD esborrava l'streaming (cas Bartók).
 function fullFormats(d) {
-  obreFull(`<h3>Formats</h3><p>${esc(d.titol)} · ${esc(d.art)}. Els que tens a casa: a Lleida, el ▶ els fa servir.</p>
-    <div class="chips">${Object.entries(NOMS_FISICS).map(([k, n]) => `<button class="xip ${d.formats.includes(k) ? 'triat' : ''}" data-formatfitxa="${d.id}|${k}" aria-pressed="${d.formats.includes(k)}">${n}</button>`).join('')}</div>
+  obreFull(`<h3>Formats</h3><p>${esc(d.titol)} · ${esc(d.art)}. Els que té aquesta edició: els físics, a Lleida, el ▶ els fa servir; «Streaming», que la pots escoltar en streaming. Un SACD porta també CD (tots els teus són híbrids).</p>
+    <div class="chips">${Object.entries(FORMATS).map(([k, n]) => `<button class="xip ${d.formats.includes(k) ? 'triat' : ''}" data-formatfitxa="${d.id}|${k}" aria-pressed="${d.formats.includes(k)}">${n}</button>`).join('')}</div>
     <p class="gris desat-toc">Cada toc es desa al moment. Tornar a tocar és el desfés.</p>`, true);
   tornaA(d.id);
 }
@@ -2574,8 +2617,20 @@ document.addEventListener('click', e => {
   if (d.tagsfitxa) { const x = rot(d.tagsfitxa); if (x) fullTags(x); return; }
   if (d.unifica) { const x = rot(d.unifica); if (x) fullUnifica(x); return; }
   if (d.formatsfitxa) { const x = rot(d.formatsfitxa); if (x) fullFormats(x); return; }
+  if (d.divideix) { fullDivideix(+d.divideix); return; }   // obra IX b
+  if (d.divjunta) { const v = estat.divideix; if (!v) return; llegeixNomsDivideix(); const i = +d.divjunta;
+    // juntar el disc i amb l'anterior: pren el grup de l'anterior; separar-lo: grup nou per a ell i els que el segueixen junts
+    const g = v.prop[i].grup === v.prop[i - 1].grup;
+    if (!g) { const vell = v.prop[i].grup; for (let k = i; k < v.prop.length && v.prop[k].grup === vell; k++) v.prop[k].grup = v.prop[i - 1].grup; }
+    else { const nou = Math.max(...v.prop.map(p => p.grup)) + 1, vell = v.prop[i].grup; for (let k = i; k < v.prop.length && v.prop[k].grup === vell; k++) v.prop[k].grup = nou; v.prop[i].nom = v.discos[i].titol || 'CD ' + v.discos[i].n; }
+    pintaDivideix(); return; }
+  if (d.divdesa) { const v = estat.divideix; if (!v) return; llegeixNomsDivideix();
+    const parts = PP.partsDeLaProposta(v.discos, v.prop); if (parts.length < 2) return;
+    fes(PP.divideix(v.id, parts), r => r?.error || `Dividit en ${parts.length} parts.`);
+    estat.divideix = null; const z = D.fitxa(db(), v.id); if (z) fullFitxa(z); return; }   // torna a la fitxa al moment (ACT-813)
   if (d.formatfitxa) { const [id, f] = d.formatfitxa.split('|'); const x = rot(id); if (!x) return;
-    const nous = x.formats.includes(f) ? x.formats.filter(y => y !== f) : [...x.formats, f];
+    let nous = x.formats.includes(f) ? x.formats.filter(y => y !== f) : [...x.formats, f];
+    if (f === 'SACD' && !x.formats.includes(f) && !nous.includes('CD')) nous = [...nous, 'CD'];   // obra IX b (ACT-962): un SACD porta també CD
     fes(y => y.run('UPDATE edicio SET formats = ? WHERE id = ?', [nous.length ? JSON.stringify(nous) : null, x.id]), null, { desfes: false });
     const z = rot(id); if (z) fullFormats(z); return; }
   if (d.escoltesfitxa) { const x = rot(d.escoltesfitxa); estat.corrAtencio = null; if (x) fullEscoltes(x); return; }
