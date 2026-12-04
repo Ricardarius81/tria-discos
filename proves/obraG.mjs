@@ -18,7 +18,8 @@ export const OBRA_G = [
     igual(JSON.stringify(s.map(x => x.nom)), JSON.stringify(['Quiet Details', 'Home Normal', 'Sonic Pieces', 'Past Inside The Present', 'Dragon\'s Eye Recordings', 'A Strangely Isolated Place']), 'segell_preferent.nom');
     igual(s[1].discogs_id, 143072, 'segell_preferent.discogs_id de Home Normal');
     await alsSegells(pagina);
-    igual(await pagina.locator('#segells [data-segell]').count(), 6, 'files a Segells Preferents');
+    // Obra X b (ACT-974): la fila porta a la fitxa del segell (data-fitxasegell), ja no a la fulla del proper.
+    igual(await pagina.locator('#segells [data-fitxasegell]').count(), 6, 'files a Segells Preferents');
   } },
   { nom: 'segells (7.2, 7.8): «Segell» a la fitxa desa Edició.segell; un disc en rotació d\'un segell preferent porta el marc platejat, i la fila del segell diu «Ara estudies»', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = await posa(pagina, 'Banc Artista G', 'Banc Disc G'); await esperaDesat(); await reobre(pagina);
@@ -38,7 +39,9 @@ export const OBRA_G = [
     fonts.mb.segells['Home Normal'] = { id: 'mb-banc-hn', releases: [r('Banc Lluny', 'X', 'homen300'), r('Banc Disc G', 'Banc Artista G', 'homen226'),
       r('Banc Anterior', 'Banc Abans', 'H|N043'), r('Banc Següent', 'Banc Altre', 'no.230'), r('Banc Sense', 'Y', null)] };
     await alsSegells(pagina);
-    await pagina.locator('#segells [data-segell]').nth(1).click(); await pagina.waitForSelector('#full.obert');
+    // Obra X b (ACT-974): la fila obre la fitxa del segell; «El proper i el logo», un botó a dins.
+    await pagina.locator('#segells [data-fitxasegell]').nth(1).click(); await pagina.waitForSelector('#s-artista.activa .cap-segell');
+    await pagina.click('#s-artista .canals [data-segell]'); await pagina.waitForSelector('#full.obert');
     // Obra VIII b (ACT-912, ACT-913): sense anterior i següent; «El proper de X» porta tot el catàleg pel número de darrere,
     // marcat el de la rotació o l'últim que ha sonat (226).
     igual(await pagina.locator('#full [data-segvei]').count(), 0, 'ni anterior ni següent al segell');
@@ -53,6 +56,8 @@ export const OBRA_G = [
     igual(JSON.stringify(p), JSON.stringify({ proper_artista: 'Banc Altre', proper_titol: 'Banc Següent' }), 'segell_preferent.proper_artista i proper_titol');
     await posa(pagina, 'Banc Altre', 'Banc Següent'); await esperaDesat();
     igual(consulta(`SELECT proper_titol FROM segell_preferent WHERE nom = 'Home Normal'`)[0]?.proper_titol, null, 'el proper s\'esborra en entrar en rotació');
+    // Obra X b (ACT-974): la fila ha obert la fitxa del segell; «← Tornar» torna a Segells Preferents per a la següent.
+    await pagina.evaluate(() => { if (document.querySelector('#full.obert')) document.querySelector('#fons')?.click(); document.querySelector('#s-artista.activa [data-tornar]')?.click(); });
   } },
   { nom: 'segells (7.1): «＋ Afegeix un segell» n\'afegeix un a dalt; un nom repetit no entra', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await alsSegells(pagina);

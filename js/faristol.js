@@ -20,7 +20,7 @@ import * as T from './tags.js?v=1';
 import * as C from './copies.js?v=6';
 import * as X from './excel.js?v=6';
 import * as L from './llistes.js?v=1';
-import * as V from './discografia.js?v=2';
+import * as V from './discografia.js?v=3';
 import * as F from './afinacio.js?v=4';
 import * as P from './piles.js?v=1';
 import * as N from './navegacio.js?v=2';
@@ -41,6 +41,7 @@ import * as PG from './progres.js?v=1';
 import * as O4 from './obra4.js?v=1';
 import * as RT from './retocs.js?v=1';
 import * as RA from './artista.js?v=1';
+import * as XB from './obraXb.js?v=1';   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -370,7 +371,9 @@ function pintaArtista(aid) {
       <button class="retrat-gran" data-fotoartista="${a.id}" aria-label="Canvia la foto de ${esc(a.nom)}">${esc(inicials(a.nom))}${a.imatge ? IMG(a.imatge) : ''}</button>
       <div><h1>${esc(a.nom)}</h1>${estrella('estrella', a.id, !!p, a.nom)}</div>
     </div>
-    ${cos}`;
+    ${XB.membres(db(), a.id).length ? XB.blocMembres(db(), a, esc) : ''}
+    ${cos}
+    ${XB.membres(db(), a.id).length ? '' : XB.blocMembres(db(), a, esc)}`;
   I.omple($('#s-artista'));
   sondaUnArtista(a);
 }
@@ -408,6 +411,16 @@ function abansDeFitxa() {
 }
 function obreArtista(aid) { if (!aid) return; abansDeFitxa(); estat.fitxaSegell = null; estat.artista = +aid; pintaArtista(estat.artista); vesA('artista'); }
 function obreSegell(nom) { if (!nom) return; abansDeFitxa(); estat.artista = null; estat.fitxaSegell = nom; pintaSegellA(nom); vesA('artista'); }
+// Obra X b (ACT-977): la fulla de la casella Membres (obraXb.js). Busca entre els artistes de l'arxiu, afegeix i treu
+// (Artista.membres); el disc de la col·laboració surt a la fitxa de cada membre (ACT-959).
+function fullMembres(aid) {
+  obreFull(XB.fullaMembres(db(), aid, esc));
+  const inp = $('#inMembre'); if (inp) inp.oninput = () => { const c = $('#mbResultats'); if (c) c.innerHTML = XB.resultatsMembres(db(), aid, inp.value, esc); };
+}
+function refrescaMembres(aid) {
+  const c = $('#mbActuals'); if (c) c.innerHTML = XB.actualsMembres(db(), aid, esc);
+  const inp = $('#inMembre'), r = $('#mbResultats'); if (inp && r) r.innerHTML = XB.resultatsMembres(db(), aid, inp.value, esc);
+}
 
 // Obra IX (g), ACT-956: la capçalera de la Maqueta 4 (llenç 399eba99, versió 1795971416-5447, project/Main.dc.html) a les
 // fitxes de l'artista, del segell i del disc: la foto centrada a dalt, el nom i els textos centrats, i un fons «ambient» amb la
@@ -1444,7 +1457,9 @@ async function fullDivideix(id) {
   const n = ++divN;
   obreFull(`<h3>Divideix en parts</h3><p>${esc(d.titol)} · ${esc(d.art)}. Les pistes de cada disc; per defecte, una part per disc.</p><div id="divCaixa"><p class="subtitol">Cercant les pistes…</p></div>`, true);
   tornaA(d.id);
-  const r = await PP.discosDeLEdicio({ art: d.art, titol: d.titol, release: SG.releaseDeLEdicio(db(), id) });
+  // Obra X b (ACT-973): el release de les escoltes només diu quantes pistes té; el desat a la fitxa (ACT-841 4), tal qual.
+  const rEsc = XB.releaseDeLesEscoltes(db(), id);
+  const r = await PP.discosDeLEdicio({ art: d.art, titol: d.titol, release: rEsc || SG.releaseDeLEdicio(db(), id), deEscoltes: !!rEsc });
   if (n !== divN || !$('#divCaixa')) return;
   if (r.sense || r.error) {
     $('#divCaixa').innerHTML = `<p class="subtitol">${r.sense ? 'Sense connexió: les pistes es busquen amb xarxa.' : esc(r.error)}</p><div class="canals"><button data-divideix="${d.id}">Reintenta <small>torna a buscar ara</small></button></div>`;
@@ -2044,7 +2059,7 @@ function pintaSegells() {
     // fila de l'artista; sense logo, com abans: la portada a l'esquerra.
     const foto = s.retrat || cob, alCostat = s.retrat && cob ? `<span class="cob-fila">${IMG(cob)}</span>` : '';
     return `<div class="fila fila-segell" data-filasegell="${s.id}">
-      <button class="fila-cap" data-segell="${s.id}">
+      <button class="fila-cap" data-fitxasegell="${esc(s.nom)}">
         <span class="foto quadrat segell ${s.retrat ? 'logo' : ''} ${r ? 'viu' : ''}">${esc(inicials(s.nom))}${foto ? IMG(foto) : ''}</span>
         <span class="fila-txt"><span class="nom">${esc(s.nom)}</span><span class="estat">${linia}</span></span>${alCostat}
       </button>${estat.ordenaSeg ? `<span class="mou">
@@ -2054,7 +2069,7 @@ function pintaSegells() {
   }).join('') || `<p class="subtitol" style="margin:12px 0 0">Encara no hi ha cap segell preferent.</p>`;
   I.omple(caixa);
 }
-function fullSegell(id, veins = null) {
+function fullSegell(id) {
   const s = SG.segellsPreferents(db()).find(x => x.id === id); if (!s) { tancaFull(); return; }
   const r = s.rot, ref = r || s.darrer;
   const canal = ref?.app_escolta || 'amazon';
@@ -2062,13 +2077,6 @@ function fullSegell(id, veins = null) {
       <p>Quan entri en rotació, la nota s'esborra.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aAttrs(enllac(canal, { art: s.proper_artista || '', tit: s.proper_titol }))}>Busca'l a ${esc(nomCanal(canal))}</a>
       <button class="bt discret" data-segtreuproper="${s.id}">Treu-lo</button></div></div>` : '';
-  const v = veins === 'buscant' ? `<p class="sf-pre">Buscant a MusicBrainz i, si cal, a Discogs…</p>`
-    : veins?.error ? `<p class="sf-pre">${esc(veins.error)}</p>`
-    : veins ? `<p class="sf-pre">Des de «${esc(veins.partida.titol)}» (núm. ${veins.partida.n}), segons ${esc(veins.font)}:</p>
-      ${[['◀ Anterior', veins.anterior], ['Següent ▶', veins.seguent]].map(([t, e]) => e
-        ? `<div class="marcador"><p class="cita">${t}: ${esc(e.titol)}</p><p>${esc(e.artista)} · ${esc(e.cataleg)}</p>
-           <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt" data-segposaproper="${s.id}" data-art="${esc(e.artista)}" data-tit="${esc(e.titol)}">Posa'l de proper</button></div></div>`
-        : `<p class="sf-pre">${t}: no n'hi ha cap a la llista.</p>`).join('')}` : '';
   obreFull(`<h3>${esc(s.nom)}</h3>
     <p class="subtitol">${r ? `Ara estudies ${esc(r.titol)} (${esc(r.art)}).` : s.darrer ? `L'últim que ha sonat: ${esc(s.darrer.titol)} (${esc(s.darrer.art)}).` : 'Encara no ha sonat res seu des que la màquina arrenca.'}
       ${s.n ? ` ${s.n === 1 ? 'Un disc' : s.n + ' discos'} a l'arxiu amb aquest segell.` : ''}</p>
@@ -2076,7 +2084,6 @@ function fullSegell(id, veins = null) {
     <div class="canals" style="margin-top:12px">
       <button data-segproperde="${s.id}">${s.proper_titol ? 'Canvia el proper' : 'Tria el proper'} <small>el catàleg sencer, pel número</small></button>
     </div>
-    ${v}
     <div class="canals" style="margin-top:12px">
       <button data-seglogo="${s.id}">${s.retrat ? 'Canvia el logo' : 'Puja el logo'} <small>es desa al teu Drive; cap font el porta sol</small></button>
       ${s.retrat ? `<button data-segtreulogo="${s.id}">Treu el logo</button>` : ''}
@@ -2832,7 +2839,6 @@ document.addEventListener('click', e => {
   if (d.desasegell) { const n = $('#inSegell').value.trim(); if (!n) { avisa('Cal un nom.'); return; }
     tancaFull(); fes(SG.afegeixSegell(n), r => r?.error || `${n} a Segells Preferents`); return; }
   if (d.segell) { fullSegell(+d.segell); return; }
-  if (d.segposaproper) { const id = +d.segposaproper; tancaFull(); fes(SG.posaProperSegell(id, d.art, d.tit), `El proper: ${d.tit}`); return; }
   if (d.segpropma) { fullProperSegell(+d.segpropma); return; }
   if (d.segdesaproper) { const t_ = $('#inSegTit').value.trim(); if (!t_) { avisa('Cal el títol.'); return; }
     tancaFull(); fes(SG.posaProperSegell(+d.segdesaproper, $('#inSegArt').value.trim(), t_), `El proper: ${t_}`); return; }
@@ -2868,7 +2874,10 @@ document.addEventListener('click', e => {
     if (!o || j < 0 || j >= o.length) return; const [a] = o.splice(i, 1); o.splice(j, 0, a); pintaFiles(); return; }
   if (d.artista) { obreArtista(D.preferents(db()).find(x => x.id === +d.artista)?.artista_id); return; }   // la fila d'un preferent porta Preferent.id
   if (d.fitxaartista) { obreArtista(+d.fitxaartista); return; }   // obra VIII: el nom de l'artista és una porta
-  if (d.fitxasegell) { obreSegell(d.fitxasegell); return; }
+  if (d.fitxasegell) { obreSegell(d.fitxasegell); return; }   // obra X b (ACT-974): també la fila d'un Segell Preferent
+  if (d.membres) { fullMembres(+d.membres); return; }   // obra X b (ACT-977): la casella Membres de la fitxa de l'artista
+  if (d.membreafegeix || d.membretreu) { const [aid, mid] = (d.membreafegeix || d.membretreu).split(':').map(Number);
+    fes(d.membreafegeix ? XB.afegeixMembre(aid, mid) : XB.treuMembre(aid, mid), null); refrescaMembres(aid); return; }
   if (d.fotoartista) { const a = RA.artista(db(), +d.fotoartista); if (a) fullFoto(a); return; }
   if (d.estrella) { const a = RA.artista(db(), +d.estrella); if (!a) return;
     if (a.pid) fes(D.treuPreferent(a.pid), a.nom + ' fora de preferents'); else fes(D.afegeixPreferentId(a.id), a.nom + ' és preferent'); return; }

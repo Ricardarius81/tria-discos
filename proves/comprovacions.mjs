@@ -25,6 +25,7 @@ import { OBRA_VIIIb } from './obraVIIIb.mjs';
 import { OBRA_IX } from './obraIX.mjs';
 import { OBRA_IXb } from './obraIXb.mjs';
 import { OBRA_X } from './obraX.mjs';
+import { OBRA_Xb } from './obraXb.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2563,6 +2564,7 @@ export const COMPROVACIONS = [
   ...OBRA_IX,      // l'obra IX: MusicBrainz i iTunes, el OPPO, la Info, «En Rotació» i la capçalera (v1.64), en fitxer propi
   ...OBRA_IXb,     // l'obra IX b: estructura 17, les pistes de cada Part, «Divideix en parts», Streaming i els membres (v1.64)
   ...OBRA_X,       // l'obra X: estructura 18, contextos de 14 dies, sense pregunta d'atenció, frases en català i la guarda (ACT-968 a ACT-972)
+  ...OBRA_Xb,      // l'obra X b: el codi sense ús, «Divideix en parts» per pistes, la fila del segell i la casella Membres
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

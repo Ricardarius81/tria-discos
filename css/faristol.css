@@ -1064,3 +1064,8 @@ button.retrat-gran{appearance:none; border:0; padding:0; cursor:pointer; color:v
 .div-linia{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:12px 0 4px}
 .div-linia .chips{margin:0 0 0 auto}
 .div-disc.junt .div-linia{opacity:.85}
+
+/* Obra X b (ACT-977): la casella Membres de la fitxa de l'artista; sense membres, un enllaç discret al final. */
+.membres { margin: 12px 0 0; text-align: center; }
+.membres .chips { justify-content: center; }
+.membres-enllac { margin: 16px 0 0; text-align: center; font-size: .85em; opacity: .75; }

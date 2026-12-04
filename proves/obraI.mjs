@@ -101,7 +101,9 @@ export const OBRA_I = [
     fonts.actiu = true; fonts.caa['release/banc-logo'] = 'imatge';
     try {
       await esperaDesat(); await reobre(pagina); await alsSegells(pagina);
-      await pagina.locator('#segells [data-filasegell]', { hasText: 'Past Inside The Present' }).locator('[data-segell]').click(); await pagina.waitForSelector('#full.obert [data-seglogo]');
+      // Obra X b (ACT-974): la fila obre la fitxa del segell; «El proper i el logo», un botó a dins.
+      await pagina.locator('#segells [data-filasegell]', { hasText: 'Past Inside The Present' }).locator('[data-fitxasegell]').click(); await pagina.waitForSelector('#s-artista.activa .cap-segell');
+      await pagina.click('#s-artista .canals [data-segell]'); await pagina.waitForSelector('#full.obert [data-seglogo]');
       await pagina.setInputFiles('#inLogo', { name: 'logo.png', mimeType: 'image/png', buffer: PNG });
       await pagina.waitForFunction(() => !document.querySelector('#full.obert'), null, { timeout: 10000 }); await esperaDesat();
       const t0 = Date.now(); let ref = null;

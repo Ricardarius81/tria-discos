@@ -39,6 +39,11 @@ export function partPerPista(parts, pista, durMs) {
 // ───────── «Divideix en parts» ─────────
 // Els discos d'una edició, de MusicBrainz (el release desat, o el primer de la cerca amb el mateix títol que porta pistes) o,
 // si no respon o no el té, d'iTunes. Torna { font, discos: [{ n, titol, pistes: [{ titol, ms }] }] } o { error } o { sense }.
+// Obra X b (ACT-973): amb el release dels scrobbles (deEscoltes), es tria entre els de MusicBrainz del mateix títol amb les
+// mateixes pistes el de més mitjans, i en empat el CD (obraXb.js). Les consultes a MusicBrainz, amb el tall i els reintents de
+// la IX (ACT-965 1); iTunes només després, avisat. El release desat a la fitxa (ACT-841 4) es fa servir tal qual.
+import { jsonMB } from './discografia.js?v=3';
+import { triaRelease, pistesDelRelease } from './obraXb.js?v=1';
 const MB = 'https://musicbrainz.org/ws/2', IT = 'https://itunes.apple.com';
 async function json(u, ms = 20e3) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
@@ -48,20 +53,35 @@ async function json(u, ms = 20e3) {
 const espera = ms => new Promise(f => setTimeout(f, ms));
 const discosMB = rel => (rel.media || []).map((m, i) => ({ n: m.position || i + 1, titol: m.title || '', pistes: (m.tracks || []).map(t => ({ titol: t.title, ms: t.length || null })) }))
   .filter(d => d.pistes.length);
-export async function discosDeLEdicio({ art, titol, release = null }) {
+export async function discosDeLEdicio({ art, titol, release = null, deEscoltes = false }) {
   if (!navigator.onLine) return { sense: true };
   let errMB = null;
+  const q = `release:"${String(titol).replace(/"/g, '')}" AND artist:"${String(art).replace(/"/g, '')}"`;
   try {
     let id = release;
+    if (id && deEscoltes) {
+      // ACT-973: el release dels scrobbles només diu quantes pistes té; els discos, el de més mitjans amb les mateixes pistes.
+      const ref = await jsonMB(`${MB}/release/${encodeURIComponent(id)}?inc=recordings&fmt=json`);
+      const n = pistesDelRelease(ref);
+      let tria = null;
+      if (n) { try { await espera(1100); tria = triaRelease((await jsonMB(`${MB}/release/?query=${encodeURIComponent(q)}&fmt=json&limit=25`)).releases, titol, n); } catch {} }
+      if (tria && tria.id !== id && (tria.media || []).length > (ref.media || []).length) {
+        await espera(1100);
+        const d = discosMB(await jsonMB(`${MB}/release/${encodeURIComponent(tria.id)}?inc=recordings&fmt=json`));
+        if (d.length) return { font: 'MusicBrainz', release: tria.id, discos: d };
+      }
+      const d = discosMB(ref);
+      if (d.length) return { font: 'MusicBrainz', release: id, discos: d };
+      id = null;
+    }
     if (!id) {
-      const q = `release:"${String(titol).replace(/"/g, '')}" AND artist:"${String(art).replace(/"/g, '')}"`;
-      const r = await json(`${MB}/release/?query=${encodeURIComponent(q)}&fmt=json&limit=10`);
+      const r = await jsonMB(`${MB}/release/?query=${encodeURIComponent(q)}&fmt=json&limit=10`);
       const rels = (r.releases || []).filter(x => norm0(x.title) === norm0(titol));
       id = (rels.find(x => (x['track-count'] || 0) > 0 && (x.media || []).length > 1) || rels[0])?.id || null;
       if (id) await espera(1100);
     }
     if (id) {
-      const d = discosMB(await json(`${MB}/release/${encodeURIComponent(id)}?inc=recordings&fmt=json`));
+      const d = discosMB(await jsonMB(`${MB}/release/${encodeURIComponent(id)}?inc=recordings&fmt=json`));
       if (d.length) return { font: 'MusicBrainz', release: id, discos: d };
     }
   } catch (e) { errMB = e.message; }

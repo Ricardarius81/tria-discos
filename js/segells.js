@@ -147,19 +147,3 @@ export async function catalegDeSegell(db, s) {
   }
   return { error: `No he trobat la llista de ${s.nom} a MusicBrainz ni a Discogs.` };
 }
-// { font, partida, anterior, seguent } o { error }.
-export async function veinsDeSegell(db, s) {
-  const ref = s.rot || s.darrer;
-  if (!ref) return { error: `Encara no hi ha cap disc de ${s.nom} a la rotació ni a les escoltes. Posa'n el proper a mà.` };
-  const numFitxa = llista(ref.codis_cataleg).map(numeroCataleg).find(n => n !== null) ?? null;
-  for (const [k, via] of [['mb', () => deMusicBrainz(s.nom)], ['dg', () => deDiscogs(s.discogs_id)]]) {
-    let l = memo.get(k + '|' + s.nom);
-    if (!l) { try { l = await via(); } catch { l = null; } if (l) memo.set(k + '|' + s.nom, l); }
-    if (!l) continue;
-    const ord = ordena(l.eds);
-    const n = ord.find(e => norm(e.titol) === norm(ref.titol))?.n ?? numFitxa;
-    if (n === null) continue;
-    return { font: l.font, partida: { titol: ref.titol, n }, anterior: [...ord].reverse().find(e => e.n < n) || null, seguent: ord.find(e => e.n > n) || null };
-  }
-  return { error: `No he trobat «${ref.titol}» a la llista de ${s.nom} de MusicBrainz ni de Discogs. Posa'n el proper a mà.` };
-}
