@@ -82,7 +82,8 @@ export const OBRA_IX = [
     cal(await visible(pagina, '#p-rot #btVesHist'), 'el botó del final no surt');
     const ordre = await pagina.evaluate(() => { const r = document.getElementById('reixa'), b = document.getElementById('btVesHist'); return !!(r.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); });
     cal(ordre, 'el botó no és després de la llista');
-    igual((await pagina.locator('#btVesHist').innerText()).trim(), 'No trobo res: ves a l\'Historial', 'el text del botó');
+    // Obra XI (ACT-984): el botó ara és la icona Historial de la botonera «Si no trobes res»; el rètol diu només «Historial».
+    igual((await pagina.locator('#btVesHist').innerText()).trim(), 'Historial', 'el text del botó');
     await pagina.click('#btVesHist'); await pagina.waitForTimeout(200);
     igual(await pagina.locator('#s-faristol.activa #p-hist.activa').count(), 1, 'el botó no porta a l\'Historial');
     await aFaristol(pagina, 'rot');

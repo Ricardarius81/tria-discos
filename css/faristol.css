@@ -1069,3 +1069,17 @@ button.retrat-gran{appearance:none; border:0; padding:0; cursor:pointer; color:v
 .membres { margin: 12px 0 0; text-align: center; }
 .membres .chips { justify-content: center; }
 .membres-enllac { margin: 16px 0 0; text-align: center; font-size: .85em; opacity: .75; }
+
+/* Obra XI (ACT-984): «Si no trobes res» al final d'En Rotació — Historial i els dos pòdcasts, tres icones d'un terç de
+   l'ample que es veuen com les portades, amb una línia fina a dalt perquè no es confonguin amb discos en rotació. */
+.no-trobo { margin: 22px 0 0; padding: 10px 0 0; border-top: 1px solid var(--os-3); }
+.nt-rotol { margin: 0 0 10px; font-size: .72em; letter-spacing: .06em; text-transform: uppercase; color: var(--os-3); }
+.nt-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nt-ic { display: flex; flex-direction: column; gap: 6px; padding: 0; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nt-ic img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; border-radius: 9px;
+  box-shadow: 0 8px 18px rgba(0,0,0,.45); transition: transform .12s ease; }
+.nt-ic:active img { transform: scale(.96); }
+.nt-ic span { font-size: .78em; line-height: 1.2; color: var(--os-2); }
+body.sobri .nt-ic img { border-radius: 1px; box-shadow: none; }
+@media (min-width: 900px) { .nt-fila { max-width: 420px; } }
