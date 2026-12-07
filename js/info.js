@@ -18,7 +18,7 @@ const CLAU = id => 'info:A' + id;
 const MAX_RESUM = 3000;
 // Obra IX (d), ACT-857 i ACT-929: el context i la recepció de la Wikipedia en anglès, per NOM DE SECCIÓ, i en anglès; sense
 // el tracklist. Cada Info desada passa de unes 3.000 a unes 6.000 lletres (només les que s'obren). Com es troba l'article
-// correcte segueix com fins ara (la cerca «títol artista album» i una pàgina que porta el títol): SENSE DECIDIR (§11).
+// correcte: obra XII (b), ACT-995 A, a busca().
 const MAX_SECCIO = 1500;
 export const SECCIONS = {
   context: /^(background|background and (recording|production|development|composition)|recording|recording and production|production|composition|conception|development|history)\b/i,
@@ -72,30 +72,64 @@ export function enllacos({ art, titol, release = null }) {
   ];
 }
 
+// Els compositors de l'àlbum (Àlbum.Compositors, una llista JSON), per a la comprovació de la clàssica.
+export const compositorsDe = (db, albumId) => { try { const v = JSON.parse(un(db, 'SELECT compositors FROM album WHERE id = ?', [albumId])?.compositors || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 export const desada = (db, albumId) => { try { return JSON.parse(un(db, 'SELECT valor FROM meta WHERE clau = ?', [CLAU(albumId)])?.valor || 'null'); } catch { return null; } };
 export const desa = (albumId, info) => db => db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [CLAU(albumId), JSON.stringify(info)]);
 
 async function json(u) { const r = await fetch(u, { headers: { Accept: 'application/json' } }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
 const espera = ms => new Promise(f => setTimeout(f, ms));
 
-// B: la fitxa. Wikipedia: la pàgina de l'àlbum (cerca «títol artista album», i una pàgina que porta el títol); el resum,
-// la introducció en text pla, en anglès. MusicBrainz: l'edició emparellada o la primera de la cerca amb el mateix títol.
-// Torna { wiki: { titol, resum, url } | null, mb: { release, data, segell, pistes: [{ n, titol, min }] } | null, quan }.
-export async function busca({ art, titol, release = null }) {
+// B: la fitxa. Obra XII (b), ACT-995 A: com es troba l'article de la Wikipedia (cierra la IX d).
+//  1. LA VIA EXACTA: si el disc té edició de MusicBrainz (Scrobble.caa_release_mbid, o la desada a la fitxa), de l'edició al
+//     seu grup, del grup a Wikidata i de Wikidata a l'article en anglès. Sense endevinar.
+//  2. SENSE VIA EXACTA: la cerca de sempre («títol artista album», 5 resultats, els que porten el títol) amb una
+//     comprovació: la introducció ha de nomenar l'artista, o el compositor a la clàssica (Àlbum.Compositors). Es proven
+//     en ordre els resultats que porten el títol i es queda el primer que passa (decisió de construcció, per ratificar);
+//     si cap no passa, «no l'he trobada» (noTrobada) en lloc d'un altre disc. Consequència dita: es perdrà algun article
+//     bo que no nomeni l'artista a la introducció.
+//  3. «No és aquest article»: Ricard tria entre els 5 resultats; la tria es desa a meta «info:A» (triat) i no es torna a
+//     buscar: «Torna-la a buscar» va directe a l'article triat.
+// MusicBrainz: l'edició emparellada o la primera de la cerca amb el mateix títol (la data i el segell, com sempre).
+// Torna { wiki: { titol, resum, context, recepcio, url, via } | null, mb, quan, noTrobada?, candidats?, triat? }.
+const WD = 'https://www.wikidata.org/w/api.php';
+const urlWiki = t => 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(t).replace(/ /g, '_'));
+async function article(titol, via) {
+  const e = await json(`${WP}?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(titol)}&format=json&formatversion=2&origin=*`);
+  const p = (e.query?.pages || [])[0];
+  if (!p?.extract) return null;
+  const sc = seccions(p.extract);
+  return { titol: p.title || titol, resum: sc.intro.slice(0, MAX_RESUM), context: sc.context, recepcio: sc.recepcio, url: urlWiki(p.title || titol), via };
+}
+// Els 5 resultats de la cerca, tal com surten (per a «No és aquest article»).
+export async function resultats({ art, titol }) {
+  const s = await json(`${WP}?action=query&list=search&srsearch=${encodeURIComponent(`${titol} ${art} album`)}&srlimit=5&srprop=&format=json&formatversion=2&origin=*`);
+  return (s.query?.search || []).map(x => x.title);
+}
+// La comprovació: la introducció nomena l'artista (el nom sencer, o un dels noms d'un crèdit compartit) o un compositor
+// (el nom sencer o el cognom). Camps: Artista.Nom canònic, Àlbum.Compositors.
+export function nomena(intro, art, compositors = []) {
+  const t = norm(intro); if (!t) return false;
+  const noms = [art, ...String(art || '').split(/\s*(?:,|&|\band\b|\/|\+)\s*/i)];
+  for (const c of compositors || []) { noms.push(c); const cog = String(c).trim().split(/\s+/).pop(); if (norm(cog).length >= 4) noms.push(cog); }
+  return noms.map(norm).filter(n => n.length >= 3).some(n => t.includes(n));
+}
+// De l'edició de MusicBrainz a l'article en anglès, per Wikidata. Torna el títol de l'article o null.
+async function titolExacte(d) {
+  const rg = d?.['release-group']?.id; if (!rg) return null;
+  await espera(1100);
+  const g = await json(`${MB}/release-group/${rg}?inc=url-rels&fmt=json`);
+  const rels = g.relations || [];
+  const wp = rels.find(r => r.type === 'wikipedia' && /^https?:\/\/en\.wikipedia\.org\/wiki\//.test(r.url?.resource || ''));
+  if (wp) return decodeURIComponent(wp.url.resource.split('/wiki/')[1]).replace(/_/g, ' ');
+  const wd = rels.find(r => r.type === 'wikidata')?.url?.resource?.match(/(Q\d+)$/)?.[1];
+  if (!wd) return null;
+  const w = await json(`${WD}?action=wbgetentities&ids=${wd}&props=sitelinks&sitefilter=enwiki&format=json&origin=*`);
+  return w.entities?.[wd]?.sitelinks?.enwiki?.title || null;
+}
+export async function busca({ art, titol, release = null, compositors = [], triat = null }) {
   const out = { wiki: null, mb: null, quan: new Date().toISOString() };
-  try {
-    const s = await json(`${WP}?action=query&list=search&srsearch=${encodeURIComponent(`${titol} ${art} album`)}&srlimit=5&srprop=&format=json&formatversion=2&origin=*`);
-    const pag = (s.query?.search || []).map(x => x.title).find(t => norm(t).includes(norm(titol)));
-    if (pag) {
-      // Obra IX (d): l'article sencer en text pla, en una sola crida; la introducció és el resum de sempre.
-      const e = await json(`${WP}?action=query&prop=extracts&explaintext=1&exsectionformat=wiki&redirects=1&titles=${encodeURIComponent(pag)}&format=json&formatversion=2&origin=*`);
-      const p = (e.query?.pages || [])[0];
-      if (p?.extract) {
-        const sc = seccions(p.extract);
-        out.wiki = { titol: p.title || pag, resum: sc.intro.slice(0, MAX_RESUM), context: sc.context, recepcio: sc.recepcio, url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(p.title || pag).replace(/ /g, '_')) };
-      }
-    }
-  } catch {}
+  let rel = null;
   try {
     let id = release;
     if (!id) {
@@ -105,11 +139,29 @@ export async function busca({ art, titol, release = null }) {
       if (id) await espera(1100);
     }
     if (id) {
-      const d = await json(`${MB}/release/${id}?inc=recordings+labels&fmt=json`);
-      const pistes = (d.media || []).flatMap(m => m.tracks || []).map((t, i) => ({ n: i + 1, titol: t.title, min: t.length ? Math.round(t.length / 6000) / 10 : null }));
-      const li = (d['label-info'] || [])[0];
-      out.mb = { release: id, data: d.date || null, segell: li?.label?.name || null, cataleg: li?.['catalog-number'] || null, pistes };
+      rel = await json(`${MB}/release/${id}?inc=recordings+labels+release-groups&fmt=json`);
+      const pistes = (rel.media || []).flatMap(m => m.tracks || []).map((t, i) => ({ n: i + 1, titol: t.title, min: t.length ? Math.round(t.length / 6000) / 10 : null }));
+      const li = (rel['label-info'] || [])[0];
+      out.mb = { release: id, data: rel.date || null, segell: li?.label?.name || null, cataleg: li?.['catalog-number'] || null, pistes };
     }
+  } catch {}
+  try {
+    // 3: la que va triar Ricard, sense buscar.
+    if (triat) { out.triat = triat; out.wiki = await article(triat, 'triada'); return out; }
+    // 1: la via exacta, només amb l'edició de les escoltes o de la fitxa (mai amb la trobada per la cerca de MusicBrainz).
+    if (release && rel) {
+      const t = await titolExacte(rel).catch(() => null);
+      if (t) { out.wiki = await article(t, 'exacta'); if (out.wiki) return out; }
+    }
+    // 2: la cerca, amb la comprovació de la introducció.
+    const llista = await resultats({ art, titol });
+    out.candidats = llista;
+    const amb = llista.filter(t => norm(t).includes(norm(titol)));
+    for (const t of amb) {
+      const a = await article(t, 'cerca');
+      if (a && nomena(a.resum, art, compositors)) { out.wiki = a; return out; }
+    }
+    if (amb.length) out.noTrobada = true;
   } catch {}
   return out;
 }

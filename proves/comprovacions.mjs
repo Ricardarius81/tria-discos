@@ -27,6 +27,7 @@ import { OBRA_IXb } from './obraIXb.mjs';
 import { OBRA_X } from './obraX.mjs';
 import { OBRA_Xb } from './obraXb.mjs';
 import { OBRA_XI } from './obraXI.mjs';
+import { OBRA_XII } from './obraXII.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2568,6 +2569,7 @@ export const COMPROVACIONS = [
   ...OBRA_X,       // l'obra X: estructura 18, contextos de 14 dies, sense pregunta d'atenció, frases en català i la guarda (ACT-968 a ACT-972)
   ...OBRA_Xb,      // l'obra X b: el codi sense ús, «Divideix en parts» per pistes, la fila del segell i la casella Membres
   ...OBRA_XI,      // l'obra XI: la botonera «Si no trobes res», Historial i els dos pòdcasts (ACT-984)
+  ...OBRA_XII,     // l'obra XII: portades per Bandcamp i iTunes (ACT-994) i la Info amb via exacta i comprovació (ACT-995 A)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2875,7 +2877,7 @@ export const COMPROVACIONS = [
   } },
   { bloc: 'el que no ha de passar mai', guarda: true },
   { nom: 'cap petició no surt a internet', async fes({ fugides }) {
-    const fora = fugides.filter(h => !/musicbrainz|coverartarchive|wikipedia|wikimedia|wikidata|bandcamp|itunes/.test(h));   // itunes: obra IX (ACT-941 3)
+    const fora = fugides.filter(h => !/musicbrainz|coverartarchive|wikipedia|wikimedia|wikidata|bandcamp|itunes|mzstatic|bcbits/.test(h));   // itunes: obra IX (ACT-941 3); mzstatic i bcbits, les imatges d'iTunes i Bandcamp: obra XII (ACT-994)
     cal(!fora.length, 'han intentat sortir: ' + [...new Set(fora)].join(', '));
   } },
   { nom: 'cap error a la consola de la pàgina', async fes({ errors }) {

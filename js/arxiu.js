@@ -521,7 +521,8 @@ export async function llegeixCodisBustia() {
 }
 // Obra G (ACT-817 7.7): la cinquena columna, «segell», l'escriu la tasca quan la pàgina diu que la compta és d'un segell.
 export const filesDeCodis = csv => String(csv || '').trim().split(/\r?\n/).slice(1).map(l => l.split(',').map(x => x.replace(/^"|"$/g, '').trim()))
-  .filter(c => c[0] && c[1]).map(([clau, codi, data, url, segell]) => ({ clau, codi, data: data || '', url: url || '', segell: segell || '' }));
+  .filter(c => c[0] && c[1]).map(([clau, codi, data, url, segell, portada]) => ({ clau, codi, data: data || '', url: url || '', segell: segell || '', portada: portada || '' }));
+// Obra XII (ACT-994 1): la sisena columna, «portada», la imatge de la pàgina de l'àlbum que anota la tasca (portades.js).
 // Sobreescriu el fitxer de pendents (el mateix fitxer sempre: sobreescriure el conserva, sonda d'agost).
 export async function escriuPendentsBustia(text) {
   if (!tePermis()) throw new Error('cal connectar amb el Drive');

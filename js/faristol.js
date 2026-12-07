@@ -34,6 +34,7 @@ import * as PR from './proper.js?v=1';
 import * as CB from './codibc.js?v=1';
 import * as BR from './branques.js?v=1';
 import * as INF from './info.js?v=2';
+import * as PT from './portades.js?v=1';   // obra XII (ACT-994): Bandcamp per la bústia i iTunes de respald
 import * as PP from './partspistes.js?v=1';   // obra IX b
 import * as EM from './escoltama.js?v=1';
 import * as ANYS from './anys.js?v=1';
@@ -1515,7 +1516,11 @@ function fullInfo(d, cercant = false) {
   const seccio = x => x ? `<h4 class="gen-eix info-seccio" lang="en">${esc(x.nom)}</h4>${paras(x.text)}` : '';
   const frases = INF.frasesEscolta(db(), d.album_id);
   const fitxa = `<div class="info-escolta" lang="en">${frases.map(f => `<p>${esc(f)}</p>`).join('')}</div>` + (inf ? `${w ? `<div class="info-wiki"><h4 class="gen-eix">Wikipedia <small>· en anglès</small></h4>${paras(w.resum)}${seccio(w.context)}${seccio(w.recepcio)}
-        <p><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.titol)} a la Wikipedia</a></p></div>` : '<p class="gris">La Wikipedia no té cap pàgina d\'aquest disc (o no l\'he trobada).</p>'}
+        <p><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.titol)} a la Wikipedia</a></p></div>`
+        : inf.noTrobada ? `<p class="gris" id="infoNoTrobada">No l'he trobada: cap dels articles que surten no nomena ${esc(d.art)} a la introducció.</p>`
+        : '<p class="gris">La Wikipedia no té cap pàgina d\'aquest disc (o no l\'he trobada).</p>'}
+      <div class="canals"><button data-infonoes="${d.id}">No és aquest article <small>tria'l entre els que surten a la cerca</small></button></div>
+      <div class="candidats" id="infoTria"></div>
       ${m ? `<h4 class="gen-eix">MusicBrainz</h4><p>${[m.data, m.segell, m.cataleg].filter(Boolean).map(esc).join(' · ') || 'sense data ni segell'}</p>` : '<p class="gris">MusicBrainz no té aquest disc (o no l\'he trobat).</p>'}
       <p class="gris" style="font-size:11.5px">Desada ${esc(fa(inf.quan))}: es veu sense connexió.</p>` : '');
   obreFull(`<h3>Info</h3><p>${esc(d.titol)} · ${esc(d.art)}</p>
@@ -1528,11 +1533,34 @@ async function buscaInfo(id) {
   const d = D.fitxa(db(), id); if (!d) return;
   if (!navigator.onLine) { avisa('Sense connexió: la fitxa es busca amb xarxa.'); return; }
   fullInfo(d, true);
-  const r = await INF.busca({ art: d.art, titol: d.titol, release: INF.releaseDeLAlbum(db(), d.album_id) });
+  // Obra XII (b), ACT-995 A: la tria de Ricard (meta «info:A», triat) mana i no es torna a buscar.
+  const r = await INF.busca({ art: d.art, titol: d.titol, release: INF.releaseDeLAlbum(db(), d.album_id), compositors: INF.compositorsDe(db(), d.album_id), triat: INF.desada(db(), d.album_id)?.triat || null });
   if (!r.wiki && !r.mb) { avisa('Ni la Wikipedia ni MusicBrainz en saben res.'); }
   const relEd = SG.releaseDeLEdicio(db(), id);   // obra G (7.2): el segell, només de l'edició exacta i si no en té
   fes(y => { INF.desa(d.album_id, r)(y); SG.segellDeMB(id, relEd, r.mb)(y); }, null, { desfes: false });
   if ($('#full.obert [data-buscainfo]')) fullInfo(D.fitxa(db(), id));
+}
+// «No és aquest article» (ACT-995 A 3): els 5 resultats de la cerca, per triar. La tria es desa i no es torna a buscar.
+async function infoNoEs(id) {
+  const d = D.fitxa(db(), id), caixa = $('#infoTria'); if (!d || !caixa) return;
+  if (!navigator.onLine) { caixa.innerHTML = '<p class="subtitol">Sense connexió: la cerca necessita xarxa.</p>'; return; }
+  caixa.innerHTML = '<p class="subtitol">Cercant…</p>';
+  let l = [];
+  try { l = await INF.resultats({ art: d.art, titol: d.titol }); } catch (e) { if ($('#infoTria')) $('#infoTria').innerHTML = `<p class="subtitol">La Wikipedia no respon (${esc(e.message)}).</p>`; return; }
+  if (!$('#infoTria')) return;
+  estat.infoTria = { id, l };
+  $('#infoTria').innerHTML = l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}</div>`
+                                      : '<p class="subtitol">La cerca no troba cap article.</p>';
+}
+async function infoTria(i) {
+  const x = estat.infoTria, t = x?.l?.[i]; if (!t) return;
+  const d = D.fitxa(db(), x.id); if (!d) return;
+  $('#infoTria').innerHTML = '<p class="subtitol">Llegint l\'article…</p>';
+  const r = await INF.busca({ art: d.art, titol: d.titol, release: INF.releaseDeLAlbum(db(), d.album_id), triat: t });
+  if (!r.wiki) { if ($('#infoTria')) $('#infoTria').innerHTML = '<p class="subtitol">No he pogut llegir aquest article.</p>'; return; }
+  const abans = INF.desada(db(), d.album_id);
+  await fes(INF.desa(d.album_id, { ...r, mb: r.mb || abans?.mb || null }), null, { desfes: false });
+  if ($('#full.obert [data-buscainfo]')) fullInfo(D.fitxa(db(), x.id));
 }
 function fullCopiaTria(d, filtre = '') {
   const llista = FX.candidatsCopia(db(), d.album_id, filtre);
@@ -2910,6 +2938,8 @@ document.addEventListener('click', e => {
     if (e.href && e.href !== '#') window.open(e.href, e.ext ? '_blank' : '_self'); return; }
   if (d.info) { const x = D.fitxa(db(), +d.info); if (x) fullInfo(x); return; }
   if (d.buscainfo) { buscaInfo(+d.buscainfo); return; }
+  if (d.infonoes) { infoNoEs(+d.infonoes); return; }
+  if (d.infotria !== undefined) { infoTria(+d.infotria); return; }
   if (d.canvianoms) { const x = D.fitxa(db(), +d.canvianoms); if (x) { fullNoms(x); tornaA(x.id); } return; }
   if (d.desanoms) { const id = +d.desanoms, v = { titol: $('#inNomTit').value, nomEdicio: $('#inNomEd').value, artista: $('#inNomArt').value };
     let r; fes(y => (r = PR.canviaNoms(id, v)(y)), x => x.error || (x.canvis.length ? 'Canviat: ' + x.canvis.join(', ') + '.' : 'Res a canviar.'));
@@ -3110,8 +3140,11 @@ async function bustia() {
     // Dos passos independents: si la lectura dels codis falla, els pendents s'escriuen igualment (i a l'inrevés).
     try {
       const codis = await A.llegeixCodisBustia();
-      const fets = codis.length ? await fes(CB.aplicaCodisV(codis), null, { desfes: false, auto: true }) : [];   // ACT-814 (3.2, 3.3)
+      // Obra XII (ACT-994 1): amb els codis, les portades de Bandcamp que la tasca ha anotat a la sisena columna.
+      const r = codis.length ? await fes(y => ({ fets: CB.aplicaCodisV(codis)(y), portades: PT.aplicaPortadesBC(codis)(y) }), null, { desfes: false, auto: true }) : { fets: [], portades: 0 };   // ACT-814 (3.2, 3.3)
+      const fets = r.fets || [];
       if (fets.length) avisa(`Bandcamp: ${fets.length === 1 ? 'un codi nou' : fets.length + ' codis nous'}. El ▶ ja obre el disc a l'app.`);
+      else if (r.portades) avisa(`Bandcamp: ${r.portades === 1 ? 'una portada nova' : r.portades + ' portades noves'}.`);
     } catch (e) { b.errors.push('codis: ' + e.message); }
     try {
       // ACT-766: els que no s'han trobat en B.NITS nits queden apartats (fora del fitxer) i s'avisa una vegada.
@@ -3138,7 +3171,7 @@ async function sondes() {
     const discos = D.discosSensePortada(db()).filter(x => fresc('e' + x.id));
     const arts = D.artistesSenseRetrat(db()).filter(x => fresc('a' + x.id));
     if (!discos.length && !arts.length) return;
-    const n1 = await I.passa(discos, async x => { const r = await I.sondaPortada(x); if (!r) apunta('e' + x.id); return r; },
+    const n1 = await I.passa(discos, async x => { const r = await PT.sondaPortadaAmbRespald(x); if (!r) apunta('e' + x.id); return r; },   // obra XII: iTunes de respald
       lot => fes(D.posaPortadaSonda(lot), null, { desfes: false, auto: true }), { cada: 25, cadaMs: 60e3 });   // ACT-750 (b)
     const n2 = await I.passa(arts, async x => { const r = await I.sondaRetrat(x); if (!r) apunta('a' + x.id); return r; },
       lot => fes(D.posaRetratSonda(lot), null, { desfes: false, auto: true }), { cada: 25, cadaMs: 60e3 });
