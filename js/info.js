@@ -92,6 +92,9 @@ const espera = ms => new Promise(f => setTimeout(f, ms));
 //     buscar: «Torna-la a buscar» va directe a l'article triat.
 // MusicBrainz: l'edició emparellada o la primera de la cerca amb el mateix títol (la data i el segell, com sempre).
 // Torna { wiki: { titol, resum, context, recepcio, url, via } | null, mb, quan, noTrobada?, candidats?, triat? }.
+// Obra XIII, ACT-1001: «Cap d'aquests». Ricard diu que cap dels 5 resultats és el disc; es desa a meta «info:A» amb
+// triat = CAP i sense article. Un títol de la Wikipedia no pot portar «#», així que CAP no topa mai amb un article.
+export const CAP = '#cap';
 const WD = 'https://www.wikidata.org/w/api.php';
 const urlWiki = t => 'https://en.wikipedia.org/wiki/' + encodeURIComponent(String(t).replace(/ /g, '_'));
 async function article(titol, via) {
@@ -147,6 +150,8 @@ export async function busca({ art, titol, release = null, compositors = [], tria
   } catch {}
   try {
     // 3: la que va triar Ricard, sense buscar.
+    // «Cap d'aquests» (ACT-1001): tampoc no es torna a buscar (decisió de construcció, per ratificar).
+    if (triat === CAP) { out.triat = CAP; return out; }
     if (triat) { out.triat = triat; out.wiki = await article(triat, 'triada'); return out; }
     // 1: la via exacta, només amb l'edició de les escoltes o de la fitxa (mai amb la trobada per la cerca de MusicBrainz).
     if (release && rel) {

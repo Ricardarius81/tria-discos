@@ -1517,6 +1517,7 @@ function fullInfo(d, cercant = false) {
   const frases = INF.frasesEscolta(db(), d.album_id);
   const fitxa = `<div class="info-escolta" lang="en">${frases.map(f => `<p>${esc(f)}</p>`).join('')}</div>` + (inf ? `${w ? `<div class="info-wiki"><h4 class="gen-eix">Wikipedia <small>· en anglès</small></h4>${paras(w.resum)}${seccio(w.context)}${seccio(w.recepcio)}
         <p><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.titol)} a la Wikipedia</a></p></div>`
+        : inf.triat === INF.CAP ? '<p class="gris" id="infoCap">Has dit que cap dels articles que surten és d\'aquest disc. Si un dia n\'hi ha un, tria\'l a «No és aquest article».</p>'
         : inf.noTrobada ? `<p class="gris" id="infoNoTrobada">No l'he trobada: cap dels articles que surten no nomena ${esc(d.art)} a la introducció.</p>`
         : '<p class="gris">La Wikipedia no té cap pàgina d\'aquest disc (o no l\'he trobada).</p>'}
       <div class="canals"><button data-infonoes="${d.id}">No és aquest article <small>tria'l entre els que surten a la cerca</small></button></div>
@@ -1535,7 +1536,7 @@ async function buscaInfo(id) {
   fullInfo(d, true);
   // Obra XII (b), ACT-995 A: la tria de Ricard (meta «info:A», triat) mana i no es torna a buscar.
   const r = await INF.busca({ art: d.art, titol: d.titol, release: INF.releaseDeLAlbum(db(), d.album_id), compositors: INF.compositorsDe(db(), d.album_id), triat: INF.desada(db(), d.album_id)?.triat || null });
-  if (!r.wiki && !r.mb) { avisa('Ni la Wikipedia ni MusicBrainz en saben res.'); }
+  if (!r.wiki && !r.mb && r.triat !== INF.CAP) { avisa('Ni la Wikipedia ni MusicBrainz en saben res.'); }
   const relEd = SG.releaseDeLEdicio(db(), id);   // obra G (7.2): el segell, només de l'edició exacta i si no en té
   fes(y => { INF.desa(d.album_id, r)(y); SG.segellDeMB(id, relEd, r.mb)(y); }, null, { desfes: false });
   if ($('#full.obert [data-buscainfo]')) fullInfo(D.fitxa(db(), id));
@@ -1549,8 +1550,17 @@ async function infoNoEs(id) {
   try { l = await INF.resultats({ art: d.art, titol: d.titol }); } catch (e) { if ($('#infoTria')) $('#infoTria').innerHTML = `<p class="subtitol">La Wikipedia no respon (${esc(e.message)}).</p>`; return; }
   if (!$('#infoTria')) return;
   estat.infoTria = { id, l };
-  $('#infoTria').innerHTML = l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}</div>`
-                                      : '<p class="subtitol">La cerca no troba cap article.</p>';
+  // Obra XIII, ACT-1001: «Cap d'aquests», al final de la llista (també si la cerca no en troba cap).
+  const cap = `<div class="canals"><button data-infocap="${id}">Cap d'aquests <small>cap no és d'aquest disc</small></button></div>`;
+  $('#infoTria').innerHTML = (l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}</div>`
+                                       : '<p class="subtitol">La cerca no troba cap article.</p>') + cap;
+}
+// «Cap d'aquests» (ACT-1001): la Info es queda sense article, desat (meta «info:A», triat = INF.CAP).
+async function infoCap(id) {
+  const d = D.fitxa(db(), id); if (!d) return;
+  const abans = INF.desada(db(), d.album_id);
+  await fes(INF.desa(d.album_id, { wiki: null, mb: abans?.mb || null, quan: new Date().toISOString(), triat: INF.CAP }), null, { desfes: false });
+  if ($('#full.obert [data-buscainfo]')) fullInfo(D.fitxa(db(), id));
 }
 async function infoTria(i) {
   const x = estat.infoTria, t = x?.l?.[i]; if (!t) return;
@@ -2940,6 +2950,7 @@ document.addEventListener('click', e => {
   if (d.buscainfo) { buscaInfo(+d.buscainfo); return; }
   if (d.infonoes) { infoNoEs(+d.infonoes); return; }
   if (d.infotria !== undefined) { infoTria(+d.infotria); return; }
+  if (d.infocap) { infoCap(+d.infocap); return; }
   if (d.canvianoms) { const x = D.fitxa(db(), +d.canvianoms); if (x) { fullNoms(x); tornaA(x.id); } return; }
   if (d.desanoms) { const id = +d.desanoms, v = { titol: $('#inNomTit').value, nomEdicio: $('#inNomEd').value, artista: $('#inNomArt').value };
     let r; fes(y => (r = PR.canviaNoms(id, v)(y)), x => x.error || (x.canvis.length ? 'Canviat: ' + x.canvis.join(', ') + '.' : 'Res a canviar.'));
