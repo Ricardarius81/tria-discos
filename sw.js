@@ -9,7 +9,7 @@
 //
 // Només es toca el que és d'aquest lloc. Google, el Drive, ListenBrainz, MusicBrainz i les portades passen de llarg.
 
-const VERSIO = '3b45427d243e';
+const VERSIO = 'dabaf04efa6a';
 const FITXERS = [
   'index.html',
   'manifest.webmanifest',
@@ -20,7 +20,7 @@ const FITXERS = [
   'js/segells.js', 'js/escoltama.js', 'js/resums.js', 'js/anys.js', 'js/progres.js', 'js/obra4.js',
   'js/piles.js',
   'js/obraXb.js', 'js/portades.js',
-  'js/bandcamp.js',
+  'js/bandcamp.js', 'js/carab.js',
   'js/arreglos.js',
   'js/proper.js', 'js/partspistes.js',
   'js/codibc.js',
@@ -49,7 +49,7 @@ const FITXERS = [
   'icones/icona-512.png',
   'icones/icona-maskable-512.png',
   'icones/apple-touch-icon.png',
-  'icones/inici/tots.jpg', 'icones/inici/agr.jpg', 'icones/inici/llis.jpg', 'icones/inici/rot.jpg', 'icones/inici/apa.jpg', 'icones/inici/hist.jpg', 'icones/inici/gram.jpg', 'icones/inici/afi.jpg', 'icones/inici/cab.jpg', 'icones/podcasts/beck-did-it-better.jpg', 'icones/podcasts/el-fotimer.jpg',
+  'icones/inici/tots.jpg', 'icones/inici/agr.jpg', 'icones/inici/llis.jpg', 'icones/inici/rot.jpg', 'icones/inici/apa.jpg', 'icones/inici/hist.jpg', 'icones/inici/gram.jpg', 'icones/inici/afi.jpg', 'icones/inici/cab.jpg', 'icones/inici/carab.jpg', 'icones/podcasts/beck-did-it-better.jpg', 'icones/podcasts/el-fotimer.jpg',
   'so/silenci.mp3'
 ];
 const CAIXA = 'tria-discos-' + VERSIO;

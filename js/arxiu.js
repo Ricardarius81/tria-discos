@@ -531,6 +531,31 @@ export async function escriuPendentsBustia(text) {
   return r.json();
 }
 
+// ───────── la Cara B (obra XIV, ACT-1049 2) ─────────
+// Com la bústia: dos fitxers que crea la màquina (drive.file), un per sentit i cadascun amb un sol escriptor (ACT-294).
+// El full de casos l'omple la tasca (només afegint files); el fitxer de respostes l'escriu l'app i el llegeix la tasca de
+// nit. L'arxiu de l'app no es toca. Decisió de construcció de Claude (dos fitxers i no un sol full), per ratificar.
+export const CARAB_CASOS = 'tria-discos-cara-b';
+export const CARAB_RESPOSTES = 'tria-discos-cara-b-respostes.txt';
+export const CARAB_CAP_CASOS = 'cas,seccio,ordena,clau,disc,dubte,via,tipus,opcions\n';
+export const CARAB_CAP_RESP = '# cas | estat | resposta | comentari | foto | data\n';
+export async function llegeixCasosCaraB() {
+  if (!tePermis()) throw new Error('cal connectar amb el Drive');
+  const id = await fitxerBustia(CARAB_CASOS, FULL_MIME, 'text/csv', CARAB_CAP_CASOS);
+  return (await g(`${DRIVE}/${id}/export?mimeType=text/csv`)).text();
+}
+export async function llegeixRespostesCaraB() {
+  if (!tePermis()) throw new Error('cal connectar amb el Drive');
+  const id = await fitxerBustia(CARAB_RESPOSTES, 'text/plain', 'text/plain', CARAB_CAP_RESP);
+  return new TextDecoder().decode(await baixa(id));
+}
+export async function escriuRespostesCaraB(text) {
+  if (!tePermis()) throw new Error('cal connectar amb el Drive');
+  const id = await fitxerBustia(CARAB_RESPOSTES, 'text/plain', 'text/plain', CARAB_CAP_RESP);
+  return (await g(`${PUJADA}/${id}?uploadType=media&fields=id,modifiedTime`, { method: 'PATCH', headers: { 'Content-Type': 'text/plain; charset=UTF-8' }, body: text })).json();
+}
+export const pujaFotoCaraB = (nom, blob) => pujaImatge('Cara B', nom, blob);
+
 // ───────── les còpies de seguretat (tram 4, §3.5) ─────────
 // Una còpia és la parella «· còpia de seguretat AAAA-MM-DD» (.sqlite + .xlsx). Es troben pel nom, sempre sense la paperera
 // (H-04). Els recomptes de files de cada còpia viuen a les propietats internes del seu fitxer (appProperties, ACT-569):

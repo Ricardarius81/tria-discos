@@ -42,7 +42,8 @@ import * as PG from './progres.js?v=1';
 import * as O4 from './obra4.js?v=1';
 import * as RT from './retocs.js?v=1';
 import * as RA from './artista.js?v=1';
-import * as XB from './obraXb.js?v=1';   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
+import * as XB from './obraXb.js?v=1';
+import * as CR from './carab.js?v=1';   // obra XIV: la Cara B (ACT-1049)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3137,6 +3138,7 @@ async function despresDeConnectar() {
   }
   sondes();
   bustia();
+  CR.sincronitza();   // obra XIV: la Cara B, casos i respostes (ACT-1049)
   copiaAuto();
 }
 
@@ -3196,6 +3198,7 @@ A.vigilaPendents(r => {
   const fallava = estat.desatFallat; marcaDesat(r); if (r.desat && fallava) avisa('Desat al Drive.');
 });
 $('#s-inici').innerHTML = INI.htmlInici();   // obra VI: el menú es pinta un cop; el punt i l'exclamació hi viuen
+CR.instala({ obreFull, tancaFull, avisa }); CR.pintaBoto();   // obra XIV: la Cara B (ACT-1049)
 lliscar($('#s-faristol'));
 aparador(N.darrerAparador());
 lliscar($('#s-prestatgeria'), PSUBS_DIT, () => estat.psub || 'tots', psub);

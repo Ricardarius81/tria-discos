@@ -29,6 +29,7 @@ import { OBRA_Xb } from './obraXb.mjs';
 import { OBRA_XI } from './obraXI.mjs';
 import { OBRA_XII } from './obraXII.mjs';
 import { OBRA_XIII } from './obraXIII.mjs';
+import { OBRA_XIV } from './obraXIV.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2572,6 +2573,7 @@ export const COMPROVACIONS = [
   ...OBRA_XI,      // l'obra XI: la botonera «Si no trobes res», Historial i els dos pòdcasts (ACT-984)
   ...OBRA_XII,     // l'obra XII: portades per Bandcamp i iTunes (ACT-994) i la Info amb via exacta i comprovació (ACT-995 A)
   ...OBRA_XIII,    // l'obra XIII: «Cap d'aquests» a la Info (ACT-1001)
+  ...OBRA_XIV,     // l'obra XIV: la Cara B (ACT-1049, ACT-1050)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
