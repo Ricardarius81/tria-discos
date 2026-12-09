@@ -30,6 +30,7 @@ import { OBRA_XI } from './obraXI.mjs';
 import { OBRA_XII } from './obraXII.mjs';
 import { OBRA_XIII } from './obraXIII.mjs';
 import { OBRA_XIV } from './obraXIV.mjs';
+import { OBRA_XV } from './obraXV.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2227,7 +2228,8 @@ export const COMPROVACIONS = [
       const r = { text: (await pagina.locator('#s-cabina .linia-pes').innerText()).replace(/\s+/g, ' '), taronja: await pagina.locator('#s-cabina .linia-pes .pes-taronja').count(), vermell: await pagina.locator('#s-cabina .linia-pes .mal').count() };
       await pagina.evaluate(() => { if (document.body.dataset.sup === 'cabina') document.getElementById('btTornar').click(); }); await pagina.waitForTimeout(300); return r; };
     const r0 = await linia();
-    cal(/L'arxiu pesa [\d,]+ MB · l'última pujada va trigar [\d,]+ s/.test(r0.text), 'la línia del pes: ' + r0.text);
+    // Obra XV (ACT-1047): la línia porta ara el número de pistes entre els MB i la pujada (actualitzada a la mateixa obra).
+    cal(/L'arxiu pesa [\d,]+ MB · [\d.]+ pistes · l'última pujada va trigar [\d,]+ s/.test(r0.text), 'la línia del pes: ' + r0.text);
     igual(r0.taronja + r0.vermell, 0, 'colors amb un arxiu petit');
     await pagina.evaluate(async () => { (await import('./js/arxiu.js?v=21')).pes.mida = 16e6; });
     igual((await linia()).taronja, 1, 'taronja a 16 MB (15 des de l\'obra III, ACT-840 1)');
@@ -2574,6 +2576,7 @@ export const COMPROVACIONS = [
   ...OBRA_XII,     // l'obra XII: portades per Bandcamp i iTunes (ACT-994) i la Info amb via exacta i comprovació (ACT-995 A)
   ...OBRA_XIII,    // l'obra XIII: «Cap d'aquests» a la Info (ACT-1001)
   ...OBRA_XIV,     // l'obra XIV: la Cara B (ACT-1049, ACT-1050)
+  ...OBRA_XV,      // l'obra XV: filtre de temps, «Cap d'aquests», La Cabina i el pes (ACT-1046 a ACT-1048)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

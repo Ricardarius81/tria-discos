@@ -43,7 +43,8 @@ import * as O4 from './obra4.js?v=1';
 import * as RT from './retocs.js?v=1';
 import * as RA from './artista.js?v=1';
 import * as XB from './obraXb.js?v=1';
-import * as CR from './carab.js?v=1';   // obra XIV: la Cara B (ACT-1049)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
+import * as CR from './carab.js?v=1';   // obra XIV: la Cara B (ACT-1049)
+import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -162,7 +163,7 @@ function marcaDesat(r) {
   }
 }
 
-addEventListener('tria-desat', () => marcaDesat());   // l'avís «sense desar» es torna a mirar a cada pujada acabada (arreglo 20-11)
+addEventListener('tria-desat', () => { marcaDesat(); refrescaCabina(); });   // obra XV (ACT-1048 2): La Cabina es torna a pintar en acabar cada desat   // l'avís «sense desar» es torna a mirar a cada pujada acabada (arreglo 20-11)
 // Fer un canvi: s'escriu a l'arxiu, es pinta de seguida i es desa. «Desfés» torna l'arxiu a com era abans.
 async function fes(fn, text, { desfes = true, abans = null, auto = false, proper = true } = {}) {
   abans = abans || A.estat.db.export();
@@ -290,7 +291,7 @@ function botoPlay(d, classe) {
 function pintaReixa() {
   const rot = D.rotacio(db()), prefs = D.artistesPreferents(db());
   let segs; try { segs = SG.edicionsDeSegellsPreferents(db()); } catch { segs = new Set(); }   // obra G (7.8): marc platejat
-  $('#reixa').innerHTML = grups(rot).map(d => { if (d.grup) return tileGrup(d, prefs);
+  $('#reixa').innerHTML = FT.filtra(grups(rot), estat.minuts, FT.minutsRot).map(d => { if (d.grup) return tileGrup(d, prefs);   // obra XV: el filtre de temps (ACT-1046)
     const part = d.esperant
       ? `<span class="part">esperant</span><button class="repren" data-repren="${d.id}">Reprèn</button>`
       : (d.viva ? `<span class="part">${d.viva.nom ? esc(d.viva.nom) + ' · ' : ''}part ${d.viva.numero}/${d.parts.length}</span>` : '');
@@ -308,7 +309,7 @@ function pintaReixa() {
       <button class="nom-sota" data-fitxa="${d.id}" tabindex="-1"><span><b>${esc(tit)}</b><i>${esc(d.art)}</i></span></button>
       <div class="peu">${part}${tags}</div>
     </div>`;
-  }).join('') || `<p class="subtitol" style="margin:6px 0 0">No hi ha cap disc en rotació.</p>`;
+  }).join('') || `<p class="subtitol" style="margin:6px 0 0">${estat.minuts ? FT.buit(estat.minuts) : 'No hi ha cap disc en rotació.'}</p>`;
 }
 
 // El «proper» és un títol sense fitxa (§7.7, v1.34): el ▶ no pot obrir el disc, només buscar-lo al canal de l'artista.
@@ -518,10 +519,13 @@ function pintaHistorial() {
     const text = f => f.grup ? [f.grup, propis[f.grup] || '', ...f.edicions.map(id => noms.get(id) || '')].join(' ') : noms.get(f.edicio_id) || '';
     vistes = totes.filter(f => norm(text(f)).includes(filtre));
   }
+  // Obra XV (ACT-1046): amb minuts, les files es fan abans per saber el número que pinten, i es filtren i ordenen per durada.
+  const fetes = estat.minuts ? FT.filtra(vistes.map(filaHistorial).filter(Boolean), estat.minuts, FT.minutsHist) : null;
+  if (fetes) vistes = fetes;
   const max = estat.histMax || FINESTRA_HIST;
   let tr = '', h = '';
   for (const f0 of vistes.slice(0, max)) {
-    const f = filaHistorial(f0); if (!f) continue;
+    const f = fetes ? f0 : filaHistorial(f0); if (!f) continue;
     const g = tram(f.darrera); if (g !== tr) { tr = g; h += `<div class="hgrup">${g}</div>`; }
     // Un grup sonat d'una tirada compta com una escolta, igual que un disc (3-11, Ricard): el «tirada» de la fila sobrava.
     // «a mitges» (ACT-578): l'última escolta del disc encara no compta.
@@ -551,7 +555,7 @@ function pintaHistorial() {
     </div>`;
   }
   if (vistes.length > max) h += `<div class="barra-accions hmes"><button class="bt discret" data-histmes="1">Mostra'n més <small>· en queden ${vistes.length - max}</small></button></div>`;
-  caixa.innerHTML = h || (totes.length ? `<p class="subtitol" style="margin:18px 0 0">Res amb aquest nom.</p>`
+  caixa.innerHTML = h || (totes.length ? `<p class="subtitol" style="margin:18px 0 0">${estat.minuts ? FT.buit(estat.minuts) : 'Res amb aquest nom.'}</p>`
     : `<div class="marcador"><p class="cita">L'Historial encara és buit.</p><p>S'omple amb el que sona${E.arrencada(db()) ? ' des del ' + dia(E.arrencada(db())) : ''}: la màquina només sap el que passa des del dia que arrenca. Un disc hi surt tan bon punt sona; mentre no arriba al 75 %, porta «a mitges».</p></div>`);
   I.omple(caixa);
 }
@@ -1552,9 +1556,10 @@ async function infoNoEs(id) {
   if (!$('#infoTria')) return;
   estat.infoTria = { id, l };
   // Obra XIII, ACT-1001: «Cap d'aquests», al final de la llista (també si la cerca no en troba cap).
-  const cap = `<div class="canals"><button data-infocap="${id}">Cap d'aquests <small>cap no és d'aquest disc</small></button></div>`;
-  $('#infoTria').innerHTML = (l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}</div>`
-                                       : '<p class="subtitol">La cerca no troba cap article.</p>') + cap;
+  // Obra XV (ACT-1033): una sola línia, de la mida dels botons d'article i dins de la mateixa llista, sense la frase petita.
+  const cap = `<button data-infocap="${id}">Cap d'aquests</button>`;
+  $('#infoTria').innerHTML = l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}${cap}</div>`
+                                      : `<p class="subtitol">La cerca no troba cap article.</p><div class="canals">${cap}</div>`;
 }
 // «Cap d'aquests» (ACT-1001): la Info es queda sense article, desat (meta «info:A», triat = INF.CAP).
 async function infoCap(id) {
@@ -2205,7 +2210,8 @@ function pintaCabina() {
   el.innerHTML = `<div class="cap"><h1>Cabina</h1></div>
     ${CAB.seccio('arxiu', `
       <li><button data-connecta="1">Drive: <b class="${conn ? 'ok' : 'mal'}">${conn ? 'connectat' : 'sense connectar'}</b> <small>${conn ? 'torna a obrir des del Drive: baixa la versió del Drive' : 'connecta amb el Drive: cal per desar'}</small></button></li>
-      ${A.estat.pendent && conn ? `<li><button data-desaara="1">Desa ara <small><b class="mal">pendent de desar</b> · prova-ho una altra vegada</small></button></li>` : info('Estat', '<b class="ok">desat</b>')}
+      ${A.estat.pendent && conn ? `<li><button data-desaara="1">Desa ara <small><b class="mal">pendent de desar</b> · prova-ho una altra vegada</small></button></li>`
+        : A.estat.pendent ? info('Estat', '<b class="mal">pendent de desar</b> · connecta amb el Drive per desar') : info('Estat', '<b class="ok">desat</b>')}   ${''/* obra XV (ACT-1047): sense connexió no diu «desat» si hi ha canvis pendents */}
       ${info('Darrera versió al Drive', hora(A.estat.base))}
       ${info('On és l\'arxiu', `${A.NOM_CARPETA} / ${A.NOM_ARXIU}`)}
       ${liniaPes()}
@@ -2232,7 +2238,8 @@ function pintaCabina() {
 function liniaPes() {
   const m = A.pes.mida, u = A.pes.pujada; if (!m) return '';
   const color = m >= A.PES_VERMELL ? 'mal' : m >= A.PES_TARONJA ? 'pes-taronja' : '';
-  const mb = `L'arxiu pesa ${(m / 1e6).toLocaleString('ca', { maximumFractionDigits: 1 })} MB`;
+  // Obra XV (ACT-1047): dos decimals i el número de pistes de l'arxiu (Scrobble), per llegir com creix.
+  const mb = `L'arxiu pesa ${(m / 1e6).toLocaleString('ca', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MB · ${A.recomptes().scrobble.toLocaleString('ca')} pistes`;
   return `<li class="linia-pes"><span class="ll-info">Pes de l'arxiu <small>${color ? `<b class="${color}">${mb}</b>` : mb}${u ? ` · l'última pujada va trigar ${(u.ms / 1000).toLocaleString('ca', { maximumFractionDigits: 1 })} s` : ''}</small></span></li>`;
 }
 
@@ -2988,6 +2995,12 @@ document.addEventListener('pointerup', () => {
 });
 $('#fons').addEventListener('click', tancaFull);
 $('#cerca').addEventListener('input', () => pintaHistorial());
+// Obra XV (ACT-1046): un sol número per a les dues pantalles, només en memòria (s'esborra en tancar l'app).
+['#minRot', '#minHist'].forEach(s => $(s)?.addEventListener('input', e => {
+  estat.minuts = FT.llegeixMinuts(e.target.value);
+  const altre = $(s === '#minRot' ? '#minHist' : '#minRot'); if (altre) altre.value = e.target.value;
+  if (A.estat.db) { pintaReixa(); pintaHistorial(); I.omple(); }
+}));
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tancaFull(); });
 
 // ───────── arrencar i connectar ─────────

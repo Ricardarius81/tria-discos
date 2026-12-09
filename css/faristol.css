@@ -1116,3 +1116,8 @@ body.sobri .nt-ic img { border-radius: 1px; box-shadow: none; }
 .cb-nav button{padding:14px; font-size:16px}
 .cb-claude{display:block; width:100%; margin:18px 0 0}
 .cb .camp textarea{width:100%; box-sizing:border-box; background:var(--fons-3); border:1px solid var(--vora-2); border-radius:var(--r); color:var(--os); font:inherit; font-size:15px; padding:10px}
+/* Obra XV (ACT-1046): la casella de minuts a la meitat dreta de la línia de «Posa un disc en rotació» i de «Cerca a l'historial». */
+.linia-temps{display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:stretch}
+.linia-temps > *{margin:0; min-width:0; width:100%; box-sizing:border-box}
+.linia-temps{margin:0 0 16px}
+input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
