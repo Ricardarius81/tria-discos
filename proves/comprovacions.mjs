@@ -32,6 +32,7 @@ import { OBRA_XIII } from './obraXIII.mjs';
 import { OBRA_XIV } from './obraXIV.mjs';
 import { OBRA_XV } from './obraXV.mjs';
 import { OBRA_XVI } from './obraXVI.mjs';
+import { OBRA_XVI_B } from './obraXVIb.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2579,6 +2580,7 @@ export const COMPROVACIONS = [
   ...OBRA_XIV,     // l'obra XIV: la Cara B (ACT-1049, ACT-1050)
   ...OBRA_XV,      // l'obra XV: filtre de temps, «Cap d'aquests», La Cabina i el pes (ACT-1046 a ACT-1048)
   ...OBRA_XVI,     // l'obra XVI: un sol abast del preferent i «Cap d'aquests» a la fila (ACT-1056 a ACT-1058)
+  ...OBRA_XVI_B,   // l'obra XVI b: la pàgina de l'artista llegeix el proper per l'abast; un sol proper per Persona
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

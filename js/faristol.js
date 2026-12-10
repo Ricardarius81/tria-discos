@@ -361,10 +361,13 @@ function pintaArtista(aid) {
   const p = a.pid ? D.preferents(db()).find(x => x.id === a.pid) : null;
   // Obra VIII b (ACT-912 a ACT-914): el proper, per a tots els artistes (Artista.proper_titol), en una sola fulla, «El proper
   // de X», amb la discografia sencera; sense els botons d'anterior i següent. Triar-lo no fa preferent ningú.
-  const r = a.rot, pt = a.proper_titol;
-  const blocProper = pt ? `<div class="marcador"><p class="cita">El proper: ${esc(pt)}.</p><p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>
-        <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-escproper="${a.id}">Escoltar ara</button>
-        <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${a.id}">Treu-lo</button></div></div>` : '';
+  // Obra XVI b (ACT-1058 2): el proper es llegeix per l'abast (el seu o el d'una altra fitxa de la Persona), com a la fila del
+  // preferent; «Escoltar ara» i «Treu-lo» van a la fitxa on viu, i si és d'un altre projecte se'n diu el nom.
+  const pr = AB.properDelAbast(db(), a.id);
+  const r = a.rot, pt = pr?.proper_titol || null, de = pr && pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : '';
+  const blocProper = pt ? `<div class="marcador"><p class="cita">El proper: ${esc(pt)}${de}.</p><p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>
+        <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-escproper="${pr.aid}">Escoltar ara</button>
+        <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>` : '';
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
   const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
     ${!r && !pt && p ? (darrer ? `<div class="marcador"><p class="cita">L'últim que ha sonat: ${esc(darrer)}.</p><p>A «El proper de ${esc(a.nom)}» surt marcat.</p></div>`

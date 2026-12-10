@@ -123,6 +123,7 @@ export function partidesVei(db, preferentId) {
   const abast = files(db, 'SELECT id, nom_canonic, variants FROM artista').filter(a => dins.has(Number(a.id)));
   const nomsDe = id => { const a = abast.find(x => x.id === id); return new Set([a?.nom_canonic, ...llista(a?.variants)].map(norm).filter(Boolean)); };
   const ids = new Set(abast.map(a => a.id));
+  p.proper_titol = AB.properDelAbast(db, p.artista_id)?.proper_titol || null;   // obra XVI b: el proper, per l'abast
   const base = { preferent: p.id, art: p.nom, noms: nomsDe(p.artista_id), proper: p.proper_titol || null };
   const rot = rotacio(db).filter(e => ids.has(e.artista_id)).map(e => ({ titol: e.titol, art: e.art, noms: nomsDe(e.artista_id) }));
   if (rot.length) return { ...base, de: 'rotacio', discos: rot };
