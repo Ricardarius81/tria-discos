@@ -15,6 +15,7 @@ const llista = s => { try { return s ? JSON.parse(s) : []; } catch { return []; 
 const json = v => (v && v.length ? JSON.stringify(v) : null);
 const ara = () => new Date().toISOString();
 import * as PP from './partspistes.js?v=1';   // obra IX b
+import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 import * as T from './tags.js?v=1';
 import { SQL_COMPTA, esborraProperSiEsAquest } from './escoltes.js?v=15';
 
@@ -102,7 +103,10 @@ export function preferents(db) {
     FROM preferent p JOIN artista ar ON ar.id = p.artista_id ORDER BY p.ordre, p.id`);
   const rot = rotacio(db);
   // Obra IX b (ACT-959): el disc d'una col·laboració on és membre també és «el seu» en rotació (Artista.membres).
-  for (const p of ps) { const ids = new Set(PP.ambColaboracions(db, p.artista_id)); p.rot = rot.find(e => e.artista_id === p.artista_id) || rot.find(e => ids.has(e.artista_id)) || null; }
+  // Obra XVI (ACT-1058): l'abast sencer (Persona i col·laboracions), i el proper llegit per l'abast, amb la fitxa on viu.
+  const t = AB.taula(db);
+  for (const p of ps) { const ids = new Set(AB.abast(db, p.artista_id, t)); p.rot = rot.find(e => e.artista_id === p.artista_id) || rot.find(e => ids.has(e.artista_id)) || null;
+    const pr = AB.properDelAbast(db, p.artista_id, t); p.proper_titol = pr?.proper_titol || null; p.proper_art = pr?.nom || null; p.proper_aid = pr?.aid ?? null; }
   return ps;
 }
 
@@ -115,7 +119,8 @@ export function partidesVei(db, preferentId) {
   const p = un(db, `SELECT pr.id, ar.proper_titol, ar.id AS artista_id, ar.nom_canonic AS nom, COALESCE(ar.persona, ar.nom_canonic) AS pers
                     FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id WHERE pr.id = ?`, [preferentId]);
   if (!p) return null;
-  const abast = files(db, 'SELECT id, nom_canonic, variants, COALESCE(persona, nom_canonic) AS pers FROM artista').filter(a => norm(a.pers) === norm(p.pers));
+  const dins = new Set(AB.abast(db, p.artista_id));   // obra XVI (ACT-1058): l'abast sencer
+  const abast = files(db, 'SELECT id, nom_canonic, variants FROM artista').filter(a => dins.has(Number(a.id)));
   const nomsDe = id => { const a = abast.find(x => x.id === id); return new Set([a?.nom_canonic, ...llista(a?.variants)].map(norm).filter(Boolean)); };
   const ids = new Set(abast.map(a => a.id));
   const base = { preferent: p.id, art: p.nom, noms: nomsDe(p.artista_id), proper: p.proper_titol || null };
@@ -134,8 +139,7 @@ export function partidesVei(db, preferentId) {
 // Els artistes que compten com a preferents: els de la llista i les fitxes que comparteixen Persona amb algun d'ells
 // (l'abast del §7.7, F4-22). Així The Inward Circles compta com a Richard Skelton. Per al marc daurat de la rotació (31-10).
 export function artistesPreferents(db) {
-  const pers = new Set(files(db, `SELECT COALESCE(ar.persona, ar.nom_canonic) AS p FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id`).map(r => norm(r.p)));
-  return new Set(files(db, 'SELECT id, COALESCE(persona, nom_canonic) AS p FROM artista').filter(r => pers.has(norm(r.p))).map(r => r.id));
+  return AB.artistesPreferents(db);   // obra XVI (ACT-1058): l'abast sencer, també les col·laboracions
 }
 
 // El canal que la màquina proposa per a un disc nou: el del darrer disc del mateix artista, o Amazon (ACT-349).

@@ -1,6 +1,7 @@
 // La fitxa (obra 5): «Ves a l'artista», «Tria el següent de X» i la pregunta en sortir de rotació (ACT-771); «Copia d'un
 // altre disc» i «Com els altres de X» (ACT-772). Aquí no hi ha pantalla: el que es pregunta a l'arxiu i el que s'hi escriu.
 import * as T from './tags.js?v=1';
+import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 import * as F from './afinacio.js?v=4';
 
 const files = (db, sql, p = []) => {
@@ -15,10 +16,7 @@ const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 // ───────── ACT-771 ─────────
 // El preferent d'un artista, amb l'abast del §7.7 (la Persona compartida compta, com al marc daurat): Preferent.id o null.
 export function preferentDe(db, artistaId) {
-  const a = un(db, 'SELECT COALESCE(persona, nom_canonic) AS p FROM artista WHERE id = ?', [artistaId]); if (!a) return null;
-  const r = files(db, `SELECT pr.id, COALESCE(ar.persona, ar.nom_canonic) AS p FROM preferent pr JOIN artista ar ON ar.id = pr.artista_id
-                       ORDER BY pr.artista_id = ? DESC, pr.ordre`, [artistaId]).find(x => norm(x.p) === norm(a.p));
-  return r ? r.id : null;
+  return AB.preferentDelAbast(db, artistaId)?.id ?? null;   // obra XVI (ACT-1058): l'abast sencer
 }
 // La partida del disc anterior i el següent a partir d'un àlbum concret (el de la fitxa, o el que surt de rotació).
 export function partidaDelDisc(db, albumId) {

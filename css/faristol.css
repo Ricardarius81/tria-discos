@@ -1121,3 +1121,9 @@ body.sobri .nt-ic img { border-radius: 1px; box-shadow: none; }
 .linia-temps > *{margin:0; min-width:0; width:100%; box-sizing:border-box}
 .linia-temps{margin:0 0 16px}
 input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
+
+/* Obra XVI (ACT-1056 2): «Cap d'aquests» a la mateixa fila que l'últim article quan hi caben tots dos; els altres, un per fila. */
+.canals.canals-info{flex-direction:row; flex-wrap:wrap; grid-column:1 / -1}
+.canals.canals-info > button{flex:1 1 100%}
+.canals.canals-info > button[data-infotria]:nth-last-child(2){flex:1 1 auto}
+.canals.canals-info > button[data-infocap]{flex:0 0 auto}

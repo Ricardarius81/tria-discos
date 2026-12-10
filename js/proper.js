@@ -10,6 +10,7 @@
 //    artista.nom_canonic, artista.variants.
 import { norm } from './escoltes.js?v=15';
 import { colaboracionsDe } from './partspistes.js?v=1';   // obra IX b (ACT-959)
+import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p); const r = [];
@@ -77,7 +78,8 @@ export function darrerQueHaSonat(db, artistaId) {
 }
 
 // Qui porta el bloc del proper en sortir de rotació (ACT-915, 5): els preferents i els no preferents que ja tenen proper.
-export const portaBlocProper = (db, artistaId) => !!un(db, 'SELECT id FROM preferent WHERE artista_id = ?', [artistaId]) || !!properDe(db, artistaId);
+// Obra XVI (ACT-1058): el preferent de l'abast, no només el de la fitxa exacta (cas The Inward Circles).
+export const portaBlocProper = (db, artistaId) => !!AB.preferentDelAbast(db, artistaId) || !!properDe(db, artistaId);
 
 // La durada de MusicBrainz d'un àlbum per artista i títol: la primera edició oficial que en dona la llargada de les pistes.
 // Torna { minuts, font } o null. MusicBrainz demana una consulta per segon: aquí en són dues, seguides d'una espera.

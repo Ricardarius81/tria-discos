@@ -44,6 +44,7 @@ import * as RT from './retocs.js?v=1';
 import * as RA from './artista.js?v=1';
 import * as XB from './obraXb.js?v=1';
 import * as CR from './carab.js?v=1';   // obra XIV: la Cara B (ACT-1049)
+import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
@@ -316,7 +317,8 @@ function pintaReixa() {
 function playPreferent(p) {
   if (p.rot) return botoPlay(p.rot, 'fplay');
   if (!p.proper_titol) return '';
-  const canal = D.canalPerDefecte(db(), p.artista_id), e = enllac(canal, { art: p.nom, tit: p.proper_titol });
+  // Obra XVI (ACT-1058 2): el proper pot viure a una altra fitxa de la Persona; el ▶ busca amb el seu nom i el seu canal.
+  const canal = D.canalPerDefecte(db(), p.proper_aid || p.artista_id), e = enllac(canal, { art: p.proper_art || p.nom, tit: p.proper_titol });
   return `<a class="fplay cerca" ${aAttrs(e)} aria-label="Busca ${esc(p.proper_titol)} a ${esc(nomCanal(canal))}">▶</a>`;
 }
 function pintaFiles() {
@@ -440,10 +442,14 @@ const substitueix = proper => proper
   : `<p>El que triïs passa a ser el proper.</p>`;
 function fullProperDe(aid) {
   const a = RA.artista(db(), aid); if (!a) return;
-  let vs = []; try { vs = JSON.parse(db().exec('SELECT variants FROM artista WHERE id = ' + (+aid))[0]?.values[0][0] || '[]'); } catch {}
-  const noms = new Set([a.nom, ...vs].map(V.norm).filter(Boolean));   // Artista.nom_canonic i variants, per reconèixer-lo a fora
-  estat.vei = { aid, llista: true, art: a.nom, noms, candidats: [], marca: PR.darrerQueHaSonat(db(), aid) };
-  obreFull(`<h3>El proper de ${esc(a.nom)}</h3><p>Tota la discografia, per data${estat.vei.marca ? ` · marcat, l'últim que ha sonat` : ''}.</p>${substitueix(a.proper_titol)}
+  const nomsDe = id => { let vs = []; try { vs = JSON.parse(db().exec('SELECT variants FROM artista WHERE id = ' + (+id))[0]?.values[0][0] || '[]'); } catch {}
+    const n = db().exec('SELECT nom_canonic FROM artista WHERE id = ' + (+id))[0]?.values[0][0];
+    return new Set([n, ...vs].map(V.norm).filter(Boolean)); };   // Artista.nom_canonic i variants, per reconèixer-lo a fora
+  // Obra XVI (ACT-1058 1): la discografia de cada fitxa de la Persona (primer la pròpia), junta i per data.
+  const projectes = AB.projectes(db(), aid).map(x => ({ aid: x.id, art: x.nom, noms: nomsDe(x.id) }));
+  const pr = AB.properDelAbast(db(), aid);
+  estat.vei = { aid, llista: true, art: a.nom, noms: projectes[0].noms, projectes, candidats: [], marca: PR.darrerQueHaSonat(db(), aid) };
+  obreFull(`<h3>El proper de ${esc(a.nom)}</h3><p>Tota la discografia, per data${estat.vei.marca ? ` · marcat, l'últim que ha sonat` : ''}.</p>${substitueix(pr?.proper_titol || a.proper_titol)}
     <div class="canals" id="veins"><p class="subtitol">Cercant…</p></div>`, true);
   cercaVei();
 }
@@ -455,7 +461,8 @@ async function cercaVei(mbid = null) {
   // Obra IX (b), ACT-954: quan la cerca falla, «Reintenta» i «Escriu-lo tu» surten sempre, també amb connexió; i aquí
   // mateix, perquè l'«enrere» no porti a una altra pantalla i el moment es perdi.
   const reintenta = `<button data-reintentavei="${mbid ? esc(mbid) : '1'}">Reintenta <small>torna a buscar ara</small></button>`;
-  const r = navigator.onLine ? await V.discografia({ art: v.art, noms: v.noms, mbid }) : { sense: true };
+  const multi = !mbid && (v.projectes?.length || 0) > 1;
+  const r = !navigator.onLine ? { sense: true } : multi ? await discografiaJunta(v.projectes) : await V.discografia({ art: v.art, noms: v.noms, mbid });
   if (n !== cercaVeiN || !$('#veins')) return;
   const caixa = $('#veins');
   if (r.sense) { caixa.innerHTML = '<p class="subtitol">Sense connexió: escriu-lo tu, o torna-ho a provar quan n\'hi hagi.</p>' + reintenta + escriu; return; }
@@ -470,10 +477,28 @@ async function cercaVei(mbid = null) {
   caixa.innerHTML = (r.avis ? `<p class="subtitol">${esc(r.avis)}</p>` : '')
     + (!v.candidats.length && r.motiu ? `<p class="subtitol">No he trobat res: ${esc(r.motiu)}.</p>` : '')
     + v.candidats.map((x, i) => { const m = v.marca && V.norm(x.titol) === V.norm(v.marca);
-      return `<button data-triavei="${i}"${m ? ' class="darrer" data-darrer="1"' : ''}>${esc(x.titol)} <small>${m ? '<b>l\'últim que ha sonat</b> · ' : ''}${font(x)} · ${esc([x.tipus, x.any].filter(Boolean).join(' · '))}${x.cronologia ? ` · cronologia «${esc(x.cronologia)}»` : ''}</small></button>`; }).join('')
+      return `<button data-triavei="${i}"${m ? ' class="darrer" data-darrer="1"' : ''}>${esc(x.titol)} <small>${m ? '<b>l\'últim que ha sonat</b> · ' : ''}${x.projecte ? esc(x.projecte) + ' · ' : ''}${font(x)} · ${esc([x.tipus, x.any].filter(Boolean).join(' · '))}${x.cronologia ? ` · cronologia «${esc(x.cronologia)}»` : ''}</small></button>`; }).join('')
     + (!v.candidats.length && !r.avis && !r.motiu ? '<p class="subtitol">Res.</p>' : '')
     + (!v.candidats.length || r.font === 'iTunes' ? reintenta : '') + escriu;
   const m = caixa.querySelector('[data-darrer]'); if (m) m.scrollIntoView({ block: 'center' });   // ACT-913: s'obre situada en l'últim
+}
+
+// Obra XVI (ACT-1058 1): la discografia de cada fitxa de la Persona, una darrere l'altra (MusicBrainz demana calma), junta i
+// per data; cada títol porta el seu projecte i la fitxa on es desarà si es tria. Un projecte que falla, té homònims o no
+// es coneix no atura els altres: surt en una línia a dalt, i «Escriu-lo tu» sempre hi és.
+async function discografiaJunta(projectes) {
+  const candidats = [], avisos = [];
+  for (const p of projectes) {
+    const r = await V.discografia({ art: p.art, noms: p.noms });
+    if (r.sense) return { sense: true };
+    if (r.candidats?.length) candidats.push(...r.candidats.map(x => ({ ...x, projecte: p.art, aid: p.aid })));
+    if (r.error) avisos.push(`${p.art}: MusicBrainz no respon`);
+    else if (r.homonims) avisos.push(`${p.art}: hi ha més d'un artista amb aquest nom a MusicBrainz`);
+    else if (r.avis) avisos.push(`${p.art}: ${r.avis}`);
+    else if (!r.candidats?.length) avisos.push(`${p.art}: ${r.motiu || 'no he trobat res'}`);
+  }
+  candidats.sort((a, b) => (a.data || '9999').localeCompare(b.data || '9999') || a.titol.localeCompare(b.titol));
+  return { candidats, avis: avisos.join(' · ') || null, font: 'MusicBrainz' };
 }
 
 // ───────── l'Historial (§7.7, v1.34 i ACT-448) ─────────
@@ -1558,7 +1583,8 @@ async function infoNoEs(id) {
   // Obra XIII, ACT-1001: «Cap d'aquests», al final de la llista (també si la cerca no en troba cap).
   // Obra XV (ACT-1033): una sola línia, de la mida dels botons d'article i dins de la mateixa llista, sense la frase petita.
   const cap = `<button data-infocap="${id}">Cap d'aquests</button>`;
-  $('#infoTria').innerHTML = l.length ? `<div class="canals">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}${cap}</div>`
+  // Obra XVI (ACT-1056 2): la llista en fila que s'embolcalla (canals-info); «Cap d'aquests» comparteix fila amb l'últim si hi caben.
+  $('#infoTria').innerHTML = l.length ? `<div class="canals canals-info">${l.map((t, i) => `<button data-infotria="${i}" lang="en">${esc(t)}</button>`).join('')}${cap}</div>`
                                       : `<p class="subtitol">La cerca no troba cap article.</p><div class="canals">${cap}</div>`;
 }
 // «Cap d'aquests» (ACT-1001): la Info es queda sense article, desat (meta «info:A», triat = INF.CAP).
@@ -1609,11 +1635,13 @@ function blocProperSortida(id, marcat) {
   f.querySelectorAll('.escala [data-punt], [data-puntencara]').forEach(b => b.classList.toggle('triat', b.dataset.punt === String(marcat) || (marcat === 'encara' && b.dataset.puntencara !== undefined)));
   const d = D.fitxa(db(), id); if (!d) return;
   const pr = PR.properDe(db(), d.artista_id);
-  const html = `<div class="bloc-proper-sortida" data-blocproper="${d.artista_id}"><h3 style="margin-top:18px">El proper de ${esc(d.art)}</h3>${pr
+  // Obra XVI (ACT-1058 B): amb un preferent a l'abast, el seu nom («El proper de Richard Skelton»), i «Tria el proper» és el seu.
+  const pf = AB.preferentDelAbast(db(), d.artista_id), nomP = pf?.nom || d.art, aidP = pf?.artista_id || d.artista_id;
+  const html = `<div class="bloc-proper-sortida" data-blocproper="${d.artista_id}"><h3 style="margin-top:18px">El proper de ${esc(nomP)}</h3>${pr
     ? `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}.</p><p>El que havies decidit escoltar després.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-posaproper="${pr.aid}">Posa'l en rotació</button>
         <button class="bt" data-escproper="${pr.aid}">Escoltar ara</button></div></div>`
-    : `<div class="canals"><button data-properde="${d.artista_id}">Tria el proper <small>de tota la seva discografia</small></button></div>`}</div>`;
+    : `<div class="canals"><button data-properde="${aidP}">Tria el proper <small>de tota la seva discografia</small></button></div>`}</div>`;
   const vell = f.querySelector('.bloc-proper-sortida'); if (vell) vell.outerHTML = html;
   else (f.querySelector('.escala')?.parentElement?.querySelector('.barra-accions') || f.querySelector('.escala'))?.insertAdjacentHTML('afterend', html);
 }
@@ -2941,7 +2969,7 @@ document.addEventListener('click', e => {
   if (d.reintentavei) { const c = $('#veins'); if (c) c.innerHTML = '<p class="subtitol">Cercant…</p>'; cercaVei(d.reintentavei === '1' ? null : d.reintentavei); return; }   // obra IX (b)
   if (d.veimb) { const c = $('#veins'); if (c) c.innerHTML = '<p class="subtitol">Cercant…</p>'; cercaVei(d.veimb); return; }
   if (d.triavei) { const v = estat.vei, x = v?.candidats[+d.triavei]; if (!x) return;
-    tancaFull(); fes(PR.posaProper(v.aid, x.titol), 'El proper: ' + x.titol); return; }
+    tancaFull(); fes(PR.posaProper(x.aid || v.aid, x.titol), 'El proper: ' + x.titol); return; }   // obra XVI: a la fitxa del seu projecte
   if (d.vesartista) { obreArtista(D.preferents(db()).find(x => x.id === +d.vesartista)?.artista_id); return; }
   if (d.copiade) { const [id, que] = String(d.copiade).split('|'); const x = rot(id); if (x) { estat.copia = null; estat.copiaQue = que || null; fullCopiaTria(x); } return; }
   if (d.copiaorigen) { const x = estat.copia && rot(estat.copia.id); if (x) fullCopia(x, +d.copiaorigen); return; }
