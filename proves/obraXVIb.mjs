@@ -46,15 +46,17 @@ export const OBRA_XVI_B = [
     await pagina.click(`#s-artista [data-treuproper="${k.b}"]`); await esperaDesat();
     igual(consulta('SELECT proper_titol AS p FROM artista WHERE id = ?', [k.b])[0].p, null, '«Treu-lo» esborra el proper de la fitxa on viu (Artista.proper_titol)');
   } },
-  { nom: 'un sol proper per Persona: triar-ne un en una fitxa esborra el de les altres fitxes de la mateixa Persona (Artista.proper_titol)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  // ACT-1062 (obra XVII) canvia la (a) de l'ACT-1060: un proper per àlies. Aquesta comprovació mirava que s'esborrés el de
+  // l'altra fitxa; ara mira el contrari, i la fila diu el de la fitxa del preferent (el seu primer).
+  { nom: 'un proper per àlies (ACT-1062): triar-ne un en una fitxa no esborra el de les altres fitxes de la mateixa Persona (Artista.proper_titol)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const k = ids(consulta);
     await fes(pagina, "PR.posaProper(arg, 'Vell Skelton XVIb')(db);", k.a); await esperaDesat();
     await fes(pagina, "PR.posaProper(arg, 'Nou Cercle XVIb')(db);", k.b); await esperaDesat();
     igual(consulta('SELECT proper_titol AS p FROM artista WHERE id = ?', [k.b])[0].p, 'Nou Cercle XVIb', 'el nou, a la fitxa del seu projecte');
-    igual(consulta('SELECT proper_titol AS p FROM artista WHERE id = ?', [k.a])[0].p, null, 'el vell de l\'altra fitxa de la Persona, esborrat');
+    igual(consulta('SELECT proper_titol AS p FROM artista WHERE id = ?', [k.a])[0].p, 'Vell Skelton XVIb', 'el de l\'altra fitxa de la Persona, sense tocar');
     const fila = await pagina.evaluate(async a => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25');
       return D.preferents(A.estat.db).find(x => x.artista_id === a)?.proper_titol; }, k.a);
-    igual(fila, 'Nou Cercle XVIb', 'la fila del preferent diu el nou');
-    await fes(pagina, 'PR.posaProper(arg, null)(db);', k.b); await esperaDesat();
+    igual(fila, 'Vell Skelton XVIb', 'la fila del preferent diu el de la seva fitxa');
+    await fes(pagina, 'PR.posaProper(arg, null)(db);', k.b); await fes(pagina, 'PR.posaProper(arg, null)(db);', k.a); await esperaDesat();
   } },
 ];

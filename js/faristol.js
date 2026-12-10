@@ -45,6 +45,7 @@ import * as RA from './artista.js?v=1';
 import * as XB from './obraXb.js?v=1';
 import * as CR from './carab.js?v=1';   // obra XIV: la Cara B (ACT-1049)
 import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
+import * as DS from './desplegables.js?v=1';   // obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
@@ -331,7 +332,7 @@ function pintaFiles() {
   $('#files').classList.toggle('ordenant', estat.ordena);
   $('#files').innerHTML = ps.map((p, i) => {
     const r = p.rot, foto = p.retrat || r?.portada || null;
-    const linia = r ? `Ara estudies <em>${esc(r.titol)}</em>` : (p.proper_titol ? `El proper: <em>${esc(p.proper_titol)}</em>` : '');
+    const linia = r ? `Ara estudies <em>${esc(r.titol)}</em>` : (p.proper_titol ? `El proper: <em>${esc(p.proper_titol)}</em>${p.propers_n > 1 ? ` <small>+${p.propers_n - 1}</small>` : ''}` : '');   // obra XVII (ACT-1062 1)
     const mou = estat.ordena ? `<span class="mou">
         <button data-mou="${i}:-1" aria-label="Amunt" ${i === 0 ? 'disabled' : ''}>▲</button>
         <button data-mou="${i}:1" aria-label="Avall" ${i === ps.length - 1 ? 'disabled' : ''}>▼</button></span>
@@ -363,11 +364,12 @@ function pintaArtista(aid) {
   // de X», amb la discografia sencera; sense els botons d'anterior i següent. Triar-lo no fa preferent ningú.
   // Obra XVI b (ACT-1058 2): el proper es llegeix per l'abast (el seu o el d'una altra fitxa de la Persona), com a la fila del
   // preferent; «Escoltar ara» i «Treu-lo» van a la fitxa on viu, i si és d'un altre projecte se'n diu el nom.
-  const pr = AB.properDelAbast(db(), a.id);
-  const r = a.rot, pt = pr?.proper_titol || null, de = pr && pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : '';
-  const blocProper = pt ? `<div class="marcador"><p class="cita">El proper: ${esc(pt)}${de}.</p><p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>
+  // Obra XVII (ACT-1062): un proper per àlies, i la pàgina els ensenya tots, el de la fitxa primer.
+  const prs = AB.propersDelAbast(db(), a.id);
+  const r = a.rot, pt = prs[0]?.proper_titol || null;
+  const blocProper = prs.map((pr, i) => `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p>${i ? '' : `<p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>`}
         <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-escproper="${pr.aid}">Escoltar ara</button>
-        <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>` : '';
+        <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
   const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
     ${!r && !pt && p ? (darrer ? `<div class="marcador"><p class="cita">L'últim que ha sonat: ${esc(darrer)}.</p><p>A «El proper de ${esc(a.nom)}» surt marcat.</p></div>`
@@ -452,7 +454,11 @@ function fullProperDe(aid) {
   const projectes = AB.projectes(db(), aid).map(x => ({ aid: x.id, art: x.nom, noms: nomsDe(x.id) }));
   const pr = AB.properDelAbast(db(), aid);
   estat.vei = { aid, llista: true, art: a.nom, noms: projectes[0].noms, projectes, candidats: [], marca: PR.darrerQueHaSonat(db(), aid) };
-  obreFull(`<h3>El proper de ${esc(a.nom)}</h3><p>Tota la discografia, per data${estat.vei.marca ? ` · marcat, l'últim que ha sonat` : ''}.</p>${substitueix(pr?.proper_titol || a.proper_titol)}
+  // Obra XVII (ACT-1062): amb més d'un àlies, el triat substitueix només el del seu projecte.
+  const prs = AB.propersDelAbast(db(), aid), quin = projectes.length > 1
+    ? (prs.length ? `<p class="substitueix">El que triïs substitueix només el proper del seu projecte: ${prs.map(x => `«${esc(x.proper_titol)}» (${esc(x.nom)})`).join(' · ')}.</p>` : `<p>El que triïs passa a ser el proper del seu projecte.</p>`)
+    : substitueix(pr?.proper_titol || a.proper_titol);
+  obreFull(`<h3>El proper de ${esc(a.nom)}</h3><p>Tota la discografia, per data${estat.vei.marca ? ` · marcat, l'últim que ha sonat` : ''}.</p>${quin}
     <div class="canals" id="veins"><p class="subtitol">Cercant…</p></div>`, true);
   cercaVei();
 }
@@ -1637,11 +1643,13 @@ function blocProperSortida(id, marcat) {
   const f = $('#full'); if (!f.classList.contains('obert')) return;
   f.querySelectorAll('.escala [data-punt], [data-puntencara]').forEach(b => b.classList.toggle('triat', b.dataset.punt === String(marcat) || (marcat === 'encara' && b.dataset.puntencara !== undefined)));
   const d = D.fitxa(db(), id); if (!d) return;
-  const pr = PR.properDe(db(), d.artista_id);
   // Obra XVI (ACT-1058 B): amb un preferent a l'abast, el seu nom («El proper de Richard Skelton»), i «Tria el proper» és el seu.
   const pf = AB.preferentDelAbast(db(), d.artista_id), nomP = pf?.nom || d.art, aidP = pf?.artista_id || d.artista_id;
+  // Obra XVII (ACT-1062 2): el proper del mateix àlies que el disc que surt; si no en té, el d'un altre àlies (Persona); un
+  // disc d'una col·laboració, el del preferent.
+  const pr = PR.properDe(db(), d.artista_id) || (pf ? AB.properDelAbast(db(), pf.artista_id) : null);
   const html = `<div class="bloc-proper-sortida" data-blocproper="${d.artista_id}"><h3 style="margin-top:18px">El proper de ${esc(nomP)}</h3>${pr
-    ? `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}.</p><p>El que havies decidit escoltar després.</p>
+    ? `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.nom !== nomP ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p><p>El que havies decidit escoltar després.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-posaproper="${pr.aid}">Posa'l en rotació</button>
         <button class="bt" data-escproper="${pr.aid}">Escoltar ara</button></div></div>`
     : `<div class="canals"><button data-properde="${aidP}">Tria el proper <small>de tota la seva discografia</small></button></div>`}</div>`;
@@ -2090,8 +2098,12 @@ function fullNoms(d) {
 function fullProper(id) {   // «Escriu-lo tu» (ACT-912): id és Artista.id
   const p = RA.artista(db(), id); if (!p) return;
   estat.properDe = id;
+  // Obra XVII (ACT-1062 3): amb més d'un àlies, botons per triar de quin és, marcat el de la pàgina. Botons i no un nom escrit:
+  // el proper viu a una fitxa (Artista.proper_titol) i un nom mal escrit no en trobaria cap.
+  const pj = AB.projectes(db(), id);
+  const alies = pj.length > 1 ? `<div class="camp"><span>De</span><div class="chips" id="aliesProper">${pj.map(x => `<button type="button" data-aliesproper="${x.id}"${x.id === id ? ' class="triat"' : ''}>${esc(x.nom)}</button>`).join('')}</div></div>` : '';
   obreFull(`<h3>El proper de ${esc(p.nom)}</h3>
-    <p>El que has decidit escoltar primer. Només el títol: no entra a la rotació fins que l'hagis sentit.</p>
+    <p>El que has decidit escoltar primer. Només el títol: no entra a la rotació fins que l'hagis sentit.</p>${alies}
     <label class="camp"><span>Títol</span><input id="inProper" type="text" autocomplete="off" value="${esc(p.proper_titol || '')}"></label>
     <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desaproper="1">Desa'l</button></div>`);
   setTimeout(() => $('#inProper')?.focus(), 50);
@@ -2980,6 +2992,9 @@ document.addEventListener('click', e => {
     const x = rot(id); if (!x) return;
     fes(FX.copia(de, x.album_id, claus), 'Copiat: ' + claus.length + (claus.length === 1 ? ' cosa' : ' coses')); { const y = rot(id); if (y) fullFitxa(y); } return; }
   if (d.triaproper) { fullProper(+d.triaproper); return; }
+  if (d.aliesproper) { const id = +d.aliesproper; estat.properDe = id;   // obra XVII (ACT-1062 3)
+    $('#full').querySelectorAll('[data-aliesproper]').forEach(b => b.classList.toggle('triat', b === t));
+    const inp = $('#inProper'); if (inp) inp.value = RA.artista(db(), id)?.proper_titol || ''; return; }
   if (d.eraproper) { tancaFull(); fes(PR.esborraProper(+d.eraproper), 'D\'acord: el proper era aquest, nota esborrada.'); return; }
   if (d.posaproper) { const p = PR.properDe(db(), +d.posaproper); if (!p) return;
     fullAfegeixDisc({ art: p.nom, tit: p.proper_titol, canal: D.canalPerDefecte(db(), p.aid) }); return; }
@@ -3253,6 +3268,7 @@ $('#ordrePref').addEventListener('change', e => { R.posaOrdrePref(e.target.value
 $('#ordreSeg').innerHTML = O4.ORDRES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');   // Obra IV (d)
 $('#ordreSeg').value = O4.ordreSeg();
 $('#ordreSeg').addEventListener('change', e => { O4.posaOrdreSeg(e.target.value); pintaSegells(); });
+DS.arrenca();   // obra XVII (ACT-1063): vesteix els desplegables d'ara i els que vinguin
 document.addEventListener('input', e => { if (e.target.id === 'inLlista') { estat.nomLlistaTxt = e.target.value; pintaSugLlista(); }
   const am = e.target.dataset?.sfactemin; if (am) { const [k, i] = am.split('|'); const a = estat.actesMaDe?.[k]; if (a) a.min[i] = e.target.value; } });
 // ACT-787 (b): en canviar quants actes, es repinten les caselles (al «change», per no perdre el focus a cada tecla)

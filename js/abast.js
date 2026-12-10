@@ -60,10 +60,13 @@ export function artistesPreferents(db) {
 // El proper d'un artista: el seu o, si no en té, el d'una altra fitxa de la Persona (les col·laboracions no en porten).
 // El proper viu a la fitxa del projecte al qual pertany (ACT-1058 2), perquè el ▶ el busqui amb el nom bo.
 // { aid, id, nom, proper_titol } o null.
-export function properDelAbast(db, artistaId, t = taula(db)) {
+export function properDelAbast(db, artistaId, t = taula(db)) { return propersDelAbast(db, artistaId, t)[0] || null; }
+
+// Obra XVII (ACT-1062): un proper per àlies. Tots els de la Persona, primer el de la fitxa i després els altres en l'ordre de
+// projectes(). No hi ha camp de data del proper: l'ordre no pot ser «el més recent». [{ aid, id, nom, proper_titol }].
+export function propersDelAbast(db, artistaId, t = taula(db)) {
   const id = Number(artistaId), k = t.clau.get(id);
-  const ids = new Set(k === undefined ? [id] : t.persona.get(k));
-  const tots = files(db, 'SELECT id, nom_canonic AS nom, proper_titol FROM artista WHERE proper_titol IS NOT NULL').filter(x => ids.has(Number(x.id)));
-  const x = tots.find(y => Number(y.id) === id) || tots[0];
-  return x ? { aid: Number(x.id), id: Number(x.id), nom: x.nom, proper_titol: x.proper_titol } : null;
+  const ids = k === undefined ? [id] : t.persona.get(k), ordre = [id, ...ids.filter(x => x !== id)];
+  const tots = files(db, "SELECT id, nom_canonic AS nom, proper_titol FROM artista WHERE proper_titol IS NOT NULL AND TRIM(proper_titol) <> ''");
+  return ordre.map(x => tots.find(y => Number(y.id) === x)).filter(Boolean).map(x => ({ aid: Number(x.id), id: Number(x.id), nom: x.nom, proper_titol: x.proper_titol }));
 }

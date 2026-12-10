@@ -1127,3 +1127,26 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .canals.canals-info > button{flex:1 1 100%}
 .canals.canals-info > button[data-infotria]:nth-last-child(2){flex:1 1 auto}
 .canals.canals-info > button[data-infocap]{flex:0 0 auto}
+
+/* ---------- obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app ---------- */
+/* El <select> es queda a la vista com a camp (el seu text és el valor triat), però no rep el toc: el rep el botó transparent
+   de sobre, que obre la llista de l'app en lloc de la del sistema. */
+.despl{position:relative; display:inline-block; vertical-align:middle}
+.camp .despl{display:block}
+.despl select{pointer-events:none; -webkit-appearance:none; appearance:none; padding-right:24px}
+.despl::after{content:'▾'; position:absolute; right:9px; top:50%; transform:translateY(-50%); pointer-events:none; color:var(--os-3); font-size:12px}
+.camp .despl select{width:100%; background:var(--fons-3); border:1px solid var(--vora-2); border-radius:var(--r); color:var(--os);
+  font:inherit; padding:10px 28px 10px 10px}
+.despl-toc{position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; background:transparent; opacity:0; cursor:pointer}
+.despl-toc:focus-visible{opacity:1; outline:2px solid var(--accent); outline-offset:1px; background:transparent}
+.despl-llista{position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:60; min-width:170px; max-height:min(50vh,320px); overflow:auto;
+  display:flex; flex-direction:column; gap:2px; padding:6px; background:var(--fons-2); border:1px solid var(--vora-2);
+  border-radius:var(--r); box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.despl-llista.amunt{top:auto; bottom:calc(100% + 4px)}
+.despl-llista button{display:block; width:100%; text-align:left; padding:11px 12px; border:0; border-radius:8px; background:transparent;
+  color:var(--os); font-family:var(--sans); font-size:14px; cursor:pointer}
+.despl-llista button:hover{background:var(--fons-3)}
+.despl-llista button.triat{color:var(--accent); font-weight:700}
+.ordre-pref .despl-llista{left:auto; right:0}
+.ordre-pref .despl select{padding-right:14px}
+.ordre-pref .despl::after{right:0}

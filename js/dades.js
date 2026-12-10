@@ -106,7 +106,8 @@ export function preferents(db) {
   // Obra XVI (ACT-1058): l'abast sencer (Persona i col·laboracions), i el proper llegit per l'abast, amb la fitxa on viu.
   const t = AB.taula(db);
   for (const p of ps) { const ids = new Set(AB.abast(db, p.artista_id, t)); p.rot = rot.find(e => e.artista_id === p.artista_id) || rot.find(e => ids.has(e.artista_id)) || null;
-    const pr = AB.properDelAbast(db, p.artista_id, t); p.proper_titol = pr?.proper_titol || null; p.proper_art = pr?.nom || null; p.proper_aid = pr?.aid ?? null; }
+    const prs = AB.propersDelAbast(db, p.artista_id, t), pr = prs[0];   // obra XVII (ACT-1062 1): el de la seva fitxa i «+N»
+    p.proper_titol = pr?.proper_titol || null; p.proper_art = pr?.nom || null; p.proper_aid = pr?.aid ?? null; p.propers_n = prs.length; }
   return ps;
 }
 

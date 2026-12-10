@@ -42,13 +42,9 @@ export function dubtesProper(db, ids) {
   }
   return out;
 }
-// Obra XVI b: un sol proper per Persona. Triar-ne un en una fitxa esborra el de les altres fitxes de la mateixa Persona, com
-// promet la fulla («Substitueix X»); si no, el vell de la fitxa del preferent tapava el nou desat a la del projecte (ACT-1058 2).
-export const posaProper = (aid, titol) => db => {
-  const t = String(titol ?? '').trim() || null;
-  if (t) for (const x of AB.projectes(db, aid)) if (x.id !== Number(aid)) db.run('UPDATE artista SET proper_titol = NULL WHERE id = ? AND proper_titol IS NOT NULL', [x.id]);
-  db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [t, aid]);
-};
+// Obra XVII (ACT-1062, canvia la (a) de l'ACT-1060): un proper per àlies. Cada fitxa de la Persona guarda el seu
+// (Artista.proper_titol) i triar-ne un no toca el de les altres.
+export const posaProper = (aid, titol) => db => db.run('UPDATE artista SET proper_titol = ? WHERE id = ?', [String(titol ?? '').trim() || null, aid]);
 export const esborraProper = aid => posaProper(aid, null);
 
 // El proper d'un artista: el seu o, si no en té, el d'un altre nom seu (Persona). { aid, nom, proper_titol } o null.
