@@ -58,7 +58,8 @@ export const OBRA_XIV = [
     cal((await pagina.locator('#full .cb-disc').innerText()).includes('Szell'), 'després de «No el trobo» ha de passar al següent');
     await pagina.click('#full [data-cb="seg"]');
     const fitxer = () => troba(drive, 'tria-discos-cara-b-respostes.txt')?.bytes.toString('utf8') || '';
-    await espera(() => /^C1 \| respost \| Sí \| llegit bé \|/m.test(fitxer()) && /^C2 \| no-el-trobo \|/m.test(fitxer()), 'les respostes no han arribat al Drive: ' + JSON.stringify(fitxer()), 12000);
+    // ACT-1067 (9), reescrita a la regla nova (ACT-1065 1): la resposta porta la via amb el seu nom, «confirma=Sí».
+    await espera(() => /^C1 \| respost \| confirma=Sí \| llegit bé \|/m.test(fitxer()) && /^C2 \| no-el-trobo \|/m.test(fitxer()), 'les respostes no han arribat al Drive: ' + JSON.stringify(fitxer()), 12000);
     cal(!/^C3 /m.test(fitxer()), 'el cas en blanc no ha d\'anar al fitxer');
     await pagina.locator('#fons').click({ position: { x: 5, y: 5 } }).catch(() => {});
     await aInici(pagina);

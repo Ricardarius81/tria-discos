@@ -5,6 +5,9 @@
 //  · el full de casos «tria-discos-cara-b», que omple la tasca: cas, seccio, ordena, clau, disc, dubte, via, tipus, opcions;
 //  · el fitxer de respostes «tria-discos-cara-b-respostes.txt», que escriu l'app: cas | estat | resposta | comentari | foto | data.
 // Les respostes les aplica al volcat una tasca de nit amb les regles de les skills, no l'app (ACT-1049 3).
+// Obra XVIII (ACT-1067): totes les vies a cada cas (la del tipus, oberta; codi de barres, durada i foto, a un toc); la
+// resposta porta cada via amb el seu nom («confirma=… ; tria=… ; codi=… ; durada=…») i el «Text lliure» va al comentari,
+// amb dictat en castellà; sense la caixa de la via més ràpida (la pista va dins del dubte).
 import * as A from './arxiu.js?v=21';
 
 const $ = s => document.querySelector(s);
@@ -64,6 +67,13 @@ export function fusiona(remot, local) {
   return m;
 }
 // ACT-1050 (1): «No el trobo» compta com a contestat; el que es deixa en blanc no va al fitxer i continua pendent.
+// ACT-1067 (9): la resposta per vies, perquè la tasca de nit sàpiga què és cada cosa.
+export const VIES = ['confirma', 'tria', 'codi', 'durada'];
+export const ajunta = o => VIES.filter(k => o[k]).map(k => `${k}=${net(o[k]).replace(/;/g, ',')}`).join(' ; ');
+export function separa(t) {
+  const g = Object.fromEntries(String(t || '').split(' ; ').map(p => p.split('=')).filter(p => p.length > 1).map(([k, ...v]) => [k.trim(), v.join('=').trim()]));
+  if (g.confirma) g.tria = g.confirma; return g;
+}
 export const contestat = r => !!r && (r.estat === 'respost' || r.estat === 'no-el-trobo');
 export const casos = () => llegeix(K_CASOS, []);
 export const respostes = () => llegeix(K_RESP, {});
@@ -113,72 +123,125 @@ export function pintaBoto() {
 }
 
 // ───────── la pantalla ─────────
-const vista = { i: 0, tria: null, foto: null };
+// vista: el que hi ha a la pantalla i encara no s'ha desat. obert: les vies que s'han obert amb un toc (ACT-1067 1).
+const vista = { i: 0, tria: null, foto: null, treuFoto: false, obert: new Set() };
 let F = null;   // obreFull, tancaFull, avisa de faristol.js
 export const instala = f => { F = f; };
-function campsDe(c, r) {
-  const ops = opcions(c), val = r?.estat === 'respost' ? r.resposta : '';
-  if (ops.length) return `<div class="cb-tries">${ops.map(o => `<button class="bt cb-tria${(vista.tria ?? val) === o ? ' triat' : ''}" data-cb="tria" data-cbv="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  const ph = c.tipus === 'durada' ? 'Tal com està imprès, p. ex. 4:23:54' : c.tipus === 'codi' ? 'El codi de barres, si n\'hi ha' : 'Resposta';
-  const im = c.tipus === 'codi' ? ' inputmode="numeric"' : '';
-  return c.tipus === 'text' ? `<label class="camp"><textarea id="cbResposta" rows="2" placeholder="${ph}">${esc(val)}</textarea></label>`
-    : `<label class="camp"><input id="cbResposta" type="text"${im} autocomplete="off" placeholder="${ph}" value="${esc(val)}"></label>`;
+const NOMS = { codi: '＋ Codi de barres', durada: '＋ Durada' };
+const ID = (via, principal) => principal ? 'cbResposta' : via === 'codi' ? 'cbCodi' : 'cbDurada';
+function campVia(via, c, val, principal) {
+  if (via === 'tria') return `<div class="cb-tries">${opcions(c).map(o => `<button class="bt cb-tria${(vista.tria ?? val) === o ? ' triat' : ''}" data-cb="tria" data-cbv="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  const tanca = principal ? '' : `<button class="cb-x" data-cb="tanca" data-cbv="${via}" aria-label="Treu">✕</button>`;
+  const [nom, ph, im] = via === 'codi' ? ['Codi de barres', 'Els números de sota les barres', ' inputmode="numeric"'] : ['Durada', 'Tal com està imprès, p. ex. 43:12', ''];
+  return `<label class="camp cb-via-camp"><span>${nom}</span><div class="cb-fila"><input id="${ID(via, principal)}" type="text"${im} autocomplete="off" placeholder="${ph}" value="${esc(val)}">${tanca}</div></label>`;
 }
 function html() {
   const l = casos(), r = respostes(), n = l.length;
   if (!n) return '<div class="cb"><h3>Cara B</h3><p>No hi ha cap cas per resoldre.</p></div>';
   vista.i = Math.max(0, Math.min(vista.i, n - 1));
   const c = l[vista.i], re = r[c.cas], pend = l.filter(x => !contestat(r[x.cas])).length;
+  const g = re?.estat === 'respost' ? separa(re.resposta) : {};
   const fet = contestat(re) ? `<span class="cb-fet">${re.estat === 'no-el-trobo' ? 'No el trobo' : 'Contestat'}</span>` : '';
+  const principal = c.tipus === 'confirma' ? 'tria' : c.tipus;
+  for (const v of ['codi', 'durada']) if (g[v] && v !== principal) vista.obert.add(v);
+  const altres = ['codi', 'durada'].filter(v => v !== principal);
+  const local = !vista.treuFoto && (vista.foto || llegeix(K_FOTOS, {})[c.cas]) || null;
+  const nomFotoDesada = vista.treuFoto ? '' : vista.foto ? 'Foto a punt' : (re?.foto ? (re.foto === 'pendent' ? 'Foto a punt' : 'Foto: ' + re.foto) : '');
+  const text = principal === 'text';
   return `<div class="cb">
     <div class="cb-cap"><h3>Cara B</h3><span class="cb-comp">${vista.i + 1} / ${n} · ${pend} pendent${pend === 1 ? '' : 's'}</span></div>
     <p class="cb-seccio">${esc(c.seccio)}${c.clau ? ' · ' + esc(c.clau) : ''} ${fet}</p>
     <h4 class="cb-disc">${esc(c.disc)}</h4>
     <p class="cb-dubte">${esc(c.dubte)}</p>
-    ${c.via ? `<p class="cb-via"><b>La via més ràpida:</b> ${esc(c.via)}</p>` : ''}
-    ${campsDe(c, re)}
-    <label class="camp cb-camp"><span>Comentari</span><textarea id="cbComentari" rows="2">${esc(re?.comentari || '')}</textarea></label>
-    <label class="bt cb-foto"><input id="cbFoto" type="file" accept="image/*" capture="environment"><span>📷 Foto</span></label>
-    <span id="cbFotoEstat" class="cb-foto-estat">${vista.foto ? 'Foto a punt' : re?.foto ? 'Foto: ' + esc(re.foto) : ''}</span>
-    <button class="bt cb-notrobo" data-cb="notrobo">No el trobo</button>
-    <div class="cb-nav"><button class="bt" data-cb="ant"${vista.i ? '' : ' disabled'}>← Anterior</button><button class="bt principal" data-cb="seg">Següent →</button></div>
-    <button class="bt discret cb-claude" data-cb="claude">Pregunta-ho a Claude</button>
+    ${text ? '' : campVia(principal, c, g[principal] ?? '', true)}
+    ${altres.filter(v => vista.obert.has(v)).map(v => campVia(v, c, g[v] ?? '', false)).join('')}
+    <div class="cb-lliure"><label for="cbComentari" class="cb-etiq">${text ? 'La teva resposta' : 'Text lliure <i>· si cap opció serveix, explica-ho aquí</i>'}</label>
+      <textarea id="cbComentari" rows="${text ? 4 : 2}" placeholder="Escriu, o toca el micro i parla">${esc(re?.comentari || '')}</textarea>
+      <div class="cb-veu-fila"><button class="bt cb-veu" data-cb="veu" type="button">🎙️ Dicta</button><div id="cbVeuEstat" class="cb-veu-estat"></div></div>
+    </div>
+    <div class="cb-altres">
+      ${altres.filter(v => !vista.obert.has(v)).map(v => `<button class="bt cb-mes" data-cb="obre" data-cbv="${v}">${NOMS[v]}</button>`).join('')}
+      <label class="bt cb-mes cb-foto"><input id="cbFoto" type="file" accept="image/*" capture="environment"><span>📷 ${local || nomFotoDesada ? 'Canvia la foto' : 'Foto'}</span></label>
+    </div>
+    ${local || nomFotoDesada ? `<div class="cb-mini${local ? '' : ' sense'}">${local ? `<img src="${local}" alt="">` : ''}<span id="cbFotoEstat" class="cb-foto-estat">${esc(nomFotoDesada || 'Foto a punt')}</span><button class="cb-x" data-cb="treufoto" aria-label="Treu la foto">✕</button></div>`
+      : '<span id="cbFotoEstat" class="cb-foto-estat"></span>'}
+    <div class="cb-nav"><button class="bt" data-cb="ant"${vista.i ? '' : ' disabled'}>← Anterior</button><button class="bt principal" data-cb="seg">${vista.i === n - 1 ? 'Acaba ✓' : 'Següent →'}</button></div>
+    <div class="cb-peu"><button class="bt discret cb-notrobo" data-cb="notrobo">No el trobo</button><button class="bt discret cb-claude" data-cb="claude">Pregunta-ho a Claude</button></div>
   </div>`;
 }
-const pinta = () => { const f = $('#full .cb'); if (f) f.outerHTML = html(); };
+// Repinta conservant el que hi ha escrit: obrir una via o posar una foto no ha d'esborrar res.
+const llegeixPantalla = () => Object.fromEntries(['cbResposta', 'cbCodi', 'cbDurada', 'cbComentari'].map(id => [id, document.getElementById(id)?.value]));
+function pinta(conserva = false) {
+  const p = conserva ? llegeixPantalla() : {};
+  const f = $('#full .cb'); if (f) f.outerHTML = html();
+  if (conserva) for (const [id, v] of Object.entries(p)) { const e = document.getElementById(id); if (v != null && e) e.value = v; }
+}
 // ACT-1049 (3), ACT-1050 (1): cada sessió comença pel primer cas pendent en l'ordre, no on es va deixar.
 export function obre() {
   const l = casos(), r = respostes();
-  vista.i = Math.max(0, l.findIndex(c => !contestat(r[c.cas]))); vista.tria = null; vista.foto = null;
+  vista.i = Math.max(0, l.findIndex(c => !contestat(r[c.cas]))); neteja();
   F?.obreFull(html(), true);
 }
+const neteja = () => { aturaVeu(); vista.tria = null; vista.foto = null; vista.treuFoto = false; vista.obert = new Set(); };
 // Desa el que hi ha a la pantalla (si hi ha alguna cosa) a la cua local i la puja. En blanc, no es desa res.
 function desaActual(estatNou = null) {
   const c = casos()[vista.i]; if (!c) return;
-  const resposta = net(vista.tria ?? $('#cbResposta')?.value ?? ''), comentari = net($('#cbComentari')?.value ?? '');
-  const r = respostes(), abans = r[c.cas];
-  if (!estatNou && !resposta && !comentari && !vista.foto) return;
-  r[c.cas] = { estat: estatNou || 'respost', resposta: estatNou ? '' : resposta, comentari, foto: abans?.foto || '', data: new Date().toISOString() };
-  if (vista.foto) { const f = llegeix(K_FOTOS, {}); f[c.cas] = vista.foto; if (!desa(K_FOTOS, f)) F?.avisa('No hi cap la foto en aquest mòbil: torna-la a fer quan hi hagi xarxa.'); else r[c.cas].foto = 'pendent'; }
+  const r = respostes(), abans = r[c.cas], g = abans?.estat === 'respost' ? separa(abans.resposta) : {};
+  const principal = c.tipus === 'confirma' ? 'tria' : c.tipus, val = via => document.getElementById(ID(via, via === principal))?.value;
+  const o = { [c.tipus === 'confirma' ? 'confirma' : 'tria']: vista.tria ?? g.tria ?? '', codi: val('codi') ?? g.codi ?? '', durada: val('durada') ?? g.durada ?? '' };
+  const resposta = ajunta(o), comentari = net($('#cbComentari')?.value ?? '');
+  const fotos = llegeix(K_FOTOS, {});
+  if (vista.treuFoto && fotos[c.cas]) { delete fotos[c.cas]; desa(K_FOTOS, fotos); }
+  const teFoto = !vista.treuFoto && (vista.foto || abans?.foto);
+  if (!estatNou && !resposta && !comentari && !teFoto) return;   // en blanc: no es desa res i el que hi havia es queda
+  r[c.cas] = { estat: estatNou || 'respost', resposta: estatNou ? '' : resposta, comentari, foto: vista.treuFoto ? '' : (abans?.foto || ''), data: new Date().toISOString() };
+  if (vista.foto && !estatNou) { const f = llegeix(K_FOTOS, {}); f[c.cas] = vista.foto; if (!desa(K_FOTOS, f)) F?.avisa('No hi cap la foto en aquest mòbil: torna-la a fer quan hi hagi xarxa.'); else r[c.cas].foto = 'pendent'; }
   desa(K_RESP, r);
   sincronitza();
 }
-function mou(d) { vista.i += d; vista.tria = null; vista.foto = null; pinta(); $('#full').scrollTop = 0; pintaBoto(); }
+function mou(d) { vista.i += d; neteja(); pinta(); $('#full').scrollTop = 0; pintaBoto(); }
 async function redueix(fitxer, max = 1280) {
   const img = await createImageBitmap(fitxer), k = Math.min(1, max / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); img.close?.();
   return c.toDataURL('image/jpeg', 0.72);
 }
+// ───────── el dictat (ACT-1067 4): el del navegador, en castellà; necessita connexió ─────────
+let rec = null;
+function aturaVeu() { const r = rec; rec = null; try { r?.stop(); } catch {} const b = $('#full .cb-veu'); if (b) { b.classList.remove('escoltant'); b.textContent = '🎙️ Dicta'; } }
+function veu() {
+  const s = $('#cbVeuEstat');
+  if (rec) { aturaVeu(); if (s) s.textContent = ''; return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { if (s) s.textContent = 'Aquest navegador no dicta. El micro del teclat fa el mateix.'; return; }
+  const ta = $('#cbComentari'), base = ta.value ? ta.value.replace(/\s*$/, ' ') : '';
+  let fixat = '';
+  rec = new SR(); rec.lang = 'es-ES'; rec.interimResults = true; rec.continuous = true;
+  rec.onresult = e => { let prov = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fixat += t; else prov += t; }
+    ta.value = base + fixat + prov; };
+  rec.onerror = e => { const m = { 'not-allowed': 'El micròfon no té permís. El micro del teclat fa el mateix.', 'service-not-allowed': 'El micròfon no té permís. El micro del teclat fa el mateix.',
+    network: 'Cal connexió per dictar.', 'no-speech': 'No he sentit res.' };
+    if (s) s.textContent = m[e.error] || ('Error: ' + e.error); aturaVeu(); };
+  rec.onend = () => { if (rec) aturaVeu(); };
+  try { rec.start(); const b = $('#full .cb-veu'); b.classList.add('escoltant'); b.textContent = '■ Para'; if (s) s.textContent = 'Escoltant…'; }
+  catch { if (s) s.textContent = 'No he pogut engegar el micro.'; rec = null; }
+}
+// «← Tornar» des de la Cara B desa el que hi ha, com Anterior i Següent (decisió de construcció de la XVIII).
+document.addEventListener('click', e => { if (e.target.closest('[data-tornafull]') && $('#full .cb')) { desaActual(); aturaVeu(); } }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.id === 'btCaraB') { obre(); return; }
   const que = t.dataset.cb; if (!que || t.disabled) return;
-  if (que === 'tria') { vista.tria = vista.tria === t.dataset.cbv ? null : t.dataset.cbv;
+  if (que === 'obre') { vista.obert.add(t.dataset.cbv); pinta(true); setTimeout(() => document.getElementById(ID(t.dataset.cbv, false))?.focus(), 30); return; }
+  if (que === 'tanca') { const e2 = document.getElementById(ID(t.dataset.cbv, false)); if (e2) e2.value = ''; vista.obert.delete(t.dataset.cbv); pinta(true); return; }
+  if (que === 'treufoto') { vista.foto = null; vista.treuFoto = true; pinta(true); return; }
+  if (que === 'veu') { veu(); return; }
+  if (que === 'tria') { vista.tria = vista.tria === t.dataset.cbv ? '' : t.dataset.cbv;
     document.querySelectorAll('#full .cb-tria').forEach(b => b.classList.toggle('triat', b.dataset.cbv === vista.tria)); return; }
   if (que === 'seg') { desaActual(); if (vista.i < casos().length - 1) mou(1); else { F?.tancaFull(); pintaBoto(); F?.avisa('Cara B: has arribat al final.'); } return; }
   if (que === 'ant') { desaActual(); mou(-1); return; }
-  if (que === 'notrobo') { desaActual('no-el-trobo'); if (vista.i < casos().length - 1) mou(1); else { F?.tancaFull(); pintaBoto(); } return; }
+  if (que === 'notrobo') { vista.foto = null; desaActual('no-el-trobo'); if (vista.i < casos().length - 1) mou(1); else { F?.tancaFull(); pintaBoto(); } return; }
   if (que === 'claude') {
     const c = casos()[vista.i]; if (!c) return;
     const txt = `Cara B · ${c.cas} · ${c.seccio} · ${c.clau}\n${c.disc}\nDubte: ${c.dubte}${c.via ? '\nVia ràpida: ' + c.via : ''}`;
@@ -189,6 +252,6 @@ document.addEventListener('click', e => {
 document.addEventListener('change', async e => {
   if (e.target.id !== 'cbFoto' || !e.target.files?.[0]) return;
   const s = $('#cbFotoEstat'); if (s) s.textContent = 'Reduint la foto…';
-  try { vista.foto = await redueix(e.target.files[0]); if (s) s.textContent = 'Foto a punt'; }
+  try { vista.foto = await redueix(e.target.files[0]); vista.treuFoto = false; pinta(true); }
   catch (err) { vista.foto = null; if (s) s.textContent = 'No he pogut llegir la foto'; }
 });
