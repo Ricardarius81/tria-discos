@@ -1179,3 +1179,26 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .cb-nav{margin:18px 0 0}
 .cb-peu{display:flex; justify-content:space-between; gap:10px; margin:12px 0 0}
 .cb .cb-notrobo, .cb .cb-claude{display:inline-block; width:auto; margin:0; padding:9px 12px; font-size:13.5px}
+/* ---------- obra XIX (ACT-1070): la franja de les preguntes 8 i 9 a Discos en Rotació ---------- */
+.franja-rot{position:sticky; bottom:calc(58px + env(safe-area-inset-bottom,0px)); z-index:20; margin:18px -4px 0;
+  background:var(--fons-2); border:1px solid var(--accent); border-radius:10px; padding:10px 12px 11px;
+  box-shadow:0 -8px 22px rgba(0,0,0,.45)}
+.franja-rot[hidden]{display:none}
+.fr-cap{display:flex; align-items:center; gap:10px}
+.fr-cob{position:relative; width:40px; height:40px; flex:0 0 40px; border-radius:4px; overflow:hidden; background:var(--fons)}
+.fr-cob img{width:100%; height:100%; object-fit:cover; display:block}
+.fr-txt{flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25}
+.fr-txt small{font-size:11px; color:var(--accent); text-transform:uppercase; letter-spacing:.04em}
+.fr-txt b,.fr-txt i{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.fr-txt b{font-family:var(--serif); font-size:15px; font-weight:600}
+.fr-txt i{font-size:12px; color:var(--os-2); font-style:normal}
+.fr-nav{display:flex; align-items:center; gap:2px; font-size:12px; color:var(--os-2); white-space:nowrap}
+.fr-nav button{background:none; border:0; color:var(--os); font-size:20px; padding:2px 7px; cursor:pointer}
+.fr-q{margin:8px 0 8px; font-family:var(--serif); font-size:16px}
+.fr-bt{display:flex; gap:6px; flex-wrap:wrap}
+.fr-bt button{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;
+  background:transparent; color:var(--os); border:1px solid var(--vora-2)}
+.fr-bt button.principal{background:var(--accent); border-color:var(--accent); color:var(--fons); font-weight:600}
+.marca-preg{position:absolute; top:-6px; left:-6px; z-index:3; width:24px; height:24px; border-radius:50%;
+  border:2px solid var(--fons); background:var(--accent); color:var(--fons); font-weight:700; font-size:13px;
+  line-height:1; padding:0; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.5)}

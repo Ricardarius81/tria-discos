@@ -46,6 +46,7 @@ import * as XB from './obraXb.js?v=1';
 import * as CR from './carab.js?v=2';   // obra XIV: la Cara B (ACT-1049)
 import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
 import * as DS from './desplegables.js?v=1';   // obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app
+import * as FR from './franja.js?v=1';   // obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
@@ -233,7 +234,7 @@ function titolAuto(nom, m) {
   const re = new RegExp('^' + nom.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i');
   return m.map((x, i) => i === 0 ? x.titol : (x.titol.replace(re, '').replace(/^\((.*)\)$/, '$1').trim() || x.titol)).join(' + ');
 }
-function tileGrup(g, prefs) {
+function tileGrup(g, prefs, marca = '') {
   const m = g.membres, arts = [...new Set(m.map(x => x.art))].join(' · ');
   const total = m.every(x => x.min) ? m.reduce((s, x) => s + x.min, 0) : null;
   // El títol sempre hi és, sota la imatge: si la portada no arriba, el tros no es queda buit (4-11, Infinitati).
@@ -242,7 +243,7 @@ function tileGrup(g, prefs) {
   return `<div class="disc grup${pref}">
       <button class="coberta collage amb-img n${Math.min(m.length, 4)}" data-grup="${esc(g.grup)}" aria-label="Grup ${esc(g.grup)}">
         <span class="trossos">${trossos}</span>${total ? `<span class="durada">${total}′</span>` : `<span class="durada falta">falta la durada</span>`}
-      </button><button class="escoltar" data-grupplay="${esc(g.grup)}" aria-label="Escoltar ${esc(g.grup)}">▶</button>
+      </button><button class="escoltar" data-grupplay="${esc(g.grup)}" aria-label="Escoltar ${esc(g.grup)}">▶</button>${marca}
       <button class="nom-sota" data-grup="${esc(g.grup)}" tabindex="-1"><span><b>${esc(titolGrup(g.grup, m))}</b><i>${esc(arts)}</i></span></button>
       <div class="peu"><span class="part">${m.length} discos junts</span></div>
     </div>`;
@@ -293,7 +294,11 @@ function botoPlay(d, classe) {
 function pintaReixa() {
   const rot = D.rotacio(db()), prefs = D.artistesPreferents(db());
   let segs; try { segs = SG.edicionsDeSegellsPreferents(db()); } catch { segs = new Set(); }   // obra G (7.8): marc platejat
-  $('#reixa').innerHTML = FT.filtra(grups(rot), estat.minuts, FT.minutsRot).map(d => { if (d.grup) return tileGrup(d, prefs);   // obra XV: el filtre de temps (ACT-1046)
+  // Obra XIX (ACT-1070): les preguntes 8 i 9, a la franja de baix, en l'ordre de les rajoles; cada rajola amb pregunta, la seva marca.
+  const tots = grups(rot), ordre = tots.flatMap(d => d.grup ? d.membres.map(x => x.id) : [d.id]);
+  const qs = FR.preguntes(db(), ordre), ambQ = new Set(qs.map(x => x.id));
+  pintaFranja(qs);
+  $('#reixa').innerHTML = FT.filtra(tots, estat.minuts, FT.minutsRot).map(d => { if (d.grup) return tileGrup(d, prefs, FR.marca(d.membres.map(x => x.id).filter(id => ambQ.has(id))));   // obra XV: el filtre de temps (ACT-1046)
     const part = d.esperant
       ? `<span class="part">esperant</span><button class="repren" data-repren="${d.id}">Reprèn</button>`
       : (d.viva ? `<span class="part">${d.viva.nom ? esc(d.viva.nom) + ' · ' : ''}part ${d.viva.numero}/${d.parts.length}</span>` : '');
@@ -307,11 +312,19 @@ function pintaReixa() {
     return `<div class="disc${prefs.has(d.artista_id) ? ' pref' : ''}${segs.has(d.id) ? ' seg' : ''}">
       <button class="coberta ${d.portada ? 'amb-img' : ''}" data-fitxa="${d.id}" aria-label="Fitxa de ${esc(tit)}">
         ${d.portada ? IMG(d.portada) : ''}${icoPila(d.id, true)}<span class="a">${esc(d.art)}</span><span class="t">${esc(tit)}</span><span class="filet"></span>${dur}
-      </button>${play}
+      </button>${play}${ambQ.has(d.id) ? FR.marca([d.id]) : ''}
       <button class="nom-sota" data-fitxa="${d.id}" tabindex="-1"><span><b>${esc(tit)}</b><i>${esc(d.art)}</i></span></button>
       <div class="peu">${part}${tags}</div>
     </div>`;
   }).join('') || `<p class="subtitol" style="margin:6px 0 0">${estat.minuts ? FT.buit(estat.minuts) : 'No hi ha cap disc en rotació.'}</p>`;
+}
+
+// Obra XIX (ACT-1070): la franja. Sense preguntes, amagada (la pantalla queda exactament com abans).
+let preguntesFranja = [];
+function pintaFranja(qs = preguntesFranja) {
+  preguntesFranja = qs; const f = $('#franjaRot'); if (!f) return;
+  f.innerHTML = FR.html(qs, IMG); f.hidden = !qs.length;
+  if (qs.length) I.omple(f);
 }
 
 // El «proper» és un títol sense fitxa (§7.7, v1.34): el ▶ no pot obrir el disc, només buscar-lo al canal de l'artista.
@@ -944,7 +957,7 @@ function targetesSafata(q2, nous) {
 function cuaSafata() {
   if (!A.estat.db) return { q2: [], nous: [], soltes: [], rot: [], tg: [] };
   const { nous, soltes } = E.discosNous(db(), mbCache), q2 = E.preguntes2(db());
-  return { q2, nous, soltes, rot: E.preguntesRotacio(db()), tg: targetesSafata(q2, nous) };
+  return { q2, nous, soltes, rot: FR.nomesSafata(E.preguntesRotacio(db())), tg: targetesSafata(q2, nous) };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
 }
 function xipsContext(clau, c, cap) {
   const tmp = estat.ctxTmp?.[clau];
@@ -2852,6 +2865,11 @@ document.addEventListener('click', e => {
     fes(y => { const r = E.creaDiscNou({ album: x.album || x.pista, artista: x.artista, recording_msid: x.recording_msid, minuts: min, canal, rotacio: on === 'rotacio', parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts, ...(ma ? { parts: ma } : {}) })(y);   // ACT-787 (c); (b), els actes a mà manen
                if (pref) D.afegeixPreferentId(r.artista_id)(y); return r; },
       `${x.album || x.pista} entra a l'arxiu${on === 'rotacio' ? ' i a la rotació' : ''}${pref ? ', i l\'artista a preferents' : ''}`); return; }
+  // Obra XIX (ACT-1070): la marca d'una rajola porta la seva pregunta a la franja; les fletxes passen d'una a l'altra.
+  if (d.franja) { const ids = d.franja.split(',').map(Number), ara = $('#franjaRot [data-sfq8], #franjaRot [data-sfq9]');
+    const vist = ara ? +(ara.dataset.sfq8 || ara.dataset.sfq9).split('|')[0] : null, i = ids.indexOf(vist);
+    FR.tria(ids[(i + 1) % ids.length]); pintaFranja(); return; }
+  if (d.franjamou) { FR.mou(+d.franjamou, preguntesFranja); pintaFranja(); return; }
   // les preguntes 7, 8 i 9
   if (d.sfq7) { const [id, r] = d.sfq7.split('|'); fes(E.respon7(+id, r === 'si'), r === 'si' ? 'Entra a la rotació' : 'D\'acord: no tornaré a preguntar fins d\'aquí a cinc escoltes'); return; }
   if (d.sfq8) { const [id, r] = d.sfq8.split('|'), x = D.fitxa(db(), +id); if (!x) return;
