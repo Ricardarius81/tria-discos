@@ -38,6 +38,19 @@ export const OBRA_XIX = [
     const marques = await pagina.evaluate(() => [...document.querySelectorAll('#reixa .marca-preg')].map(m => m.dataset.franja));
     for (const x of p) cal(marques.some(m => m.split(',').includes(String(x.id))), `«${x.titol}» no porta la marca a la seva portada`);
     cal(await pagina.locator('#reixa .disc.grup .marca-preg').count() === 1, 'el grup no porta la marca a la seva rajola');
+    // La marca no pot trepitjar res de la portada: ni la icona de les Piles (a dalt a l'esquerra), ni el ▶, ni la durada.
+    const xoc = await pagina.evaluate(() => [...document.querySelectorAll('#reixa .marca-preg')].map(m => {
+      const disc = m.closest('.disc'), c = disc.querySelector('.coberta').getBoundingClientRect(), r = m.getBoundingClientRect();
+      const talla = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const zona = { left: c.left + 8, top: c.top + 8, right: c.left + 8 + 3 * 24, bottom: c.top + 8 + 24 };   // on van les icones de les Piles
+      const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+      const res = [];
+      if (cx < c.left + c.width / 2 || cy < c.top + c.height / 2) res.push('no és a baix a la dreta de la portada');
+      if (talla(r, zona)) res.push('trepitja la icona de les Piles');
+      for (const s of ['.escoltar', '.coberta .durada']) { const e = disc.querySelector(s); if (e && talla(r, e.getBoundingClientRect())) res.push('trepitja ' + s); }
+      return res.join(', ');
+    }).filter(Boolean));
+    cal(!xoc.length, 'la marca xoca: ' + xoc.join(' · '));
     const posicio = await pagina.evaluate(() => getComputedStyle(document.getElementById('franjaRot')).position);
     igual(posicio, 'sticky', 'la franja no es queda fixa a baix (position)');
     await pagina.click('#btSafata'); await pagina.waitForTimeout(400);

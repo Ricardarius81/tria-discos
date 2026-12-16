@@ -1199,6 +1199,8 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .fr-bt button{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;
   background:transparent; color:var(--os); border:1px solid var(--vora-2)}
 .fr-bt button.principal{background:var(--accent); border-color:var(--accent); color:var(--fons); font-weight:600}
-.marca-preg{position:absolute; top:-6px; left:-6px; z-index:3; width:24px; height:24px; border-radius:50%;
+/* a baix a la dreta de la portada (el marge en % es compta sobre l'amplada, i la portada és quadrada): a dalt a l'esquerra
+   hi ha la icona de les Piles, a dalt a la dreta el ▶ i a baix a l'esquerra la durada */
+.marca-preg{position:absolute; top:0; right:-6px; margin-top:calc(100% - 18px); z-index:3; width:24px; height:24px; border-radius:50%;
   border:2px solid var(--fons); background:var(--accent); color:var(--fons); font-weight:700; font-size:13px;
   line-height:1; padding:0; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.5)}
