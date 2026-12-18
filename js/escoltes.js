@@ -845,6 +845,20 @@ export function habituals(db, ara = Date.now()) {
                        GROUP BY context ORDER BY n DESC, MAX(data_hora) DESC`, [des]).map(x => x.context);
   return [...new Set([...r, ...HABITUALS_INICI])].slice(0, 6);
 }
+// Obra XX (ACT-1073): la llista sencera, en l'ordre de la plegada. Primer els sis d'habituals, iguals i al mateix lloc;
+// després la resta, per usos dels últims 14 dies, desempat per usos de sempre i, sense cap ús, l'ordre del §4.5.
+// La fan servir «Veure'ls tots» de la safata, «Corregeix l'escolta», «Apunta una escolta» i «Una Pila nova» (amb
+// CONTEXTOS_PETICIO). Camps: Escolta.context, Escolta.data_hora. SÍMPTOMA: en desplegar, un dels sis canvia de lloc.
+export function ordreContextos(db, llista = CONTEXTOS, ara = Date.now()) {
+  const des = new Date(ara - FINESTRA_HABITUALS * 864e5).toISOString(), n14 = new Map(), tot = new Map();
+  files(db, `SELECT context, COUNT(*) AS n, SUM(data_hora >= ?) AS r FROM escolta WHERE context IS NOT NULL GROUP BY context`, [des])
+    .forEach(x => { tot.set(x.context, x.n); n14.set(x.context, x.r || 0); });
+  // dels sis, fora només els que aquesta llista deixa fora expressament (Estudi cant a la de petició)
+  const cap = habituals(db, ara).filter(c => llista.includes(c) || !CONTEXTOS.includes(c));
+  const resta = llista.filter(c => !cap.includes(c)).sort((a, b) => (n14.get(b) || 0) - (n14.get(a) || 0)
+    || (tot.get(b) || 0) - (tot.get(a) || 0) || CONTEXTOS.indexOf(a) - CONTEXTOS.indexOf(b));
+  return [...cap, ...resta];
+}
 // Els botons d'atenció i els seus valors no es diuen igual, i és expressament (pregunta 4).
 export const ATENCIONS = [['Despert', 'Efectes plens'], ['Dormint', 'Dormir'], ['Estudi cant', 'Estudi cant']];
 // L'atenció es deriva del context (pregunta 1). Obra X (ACT-972): ja no es pregunta mai. «A casa» és «a casa, despert»;

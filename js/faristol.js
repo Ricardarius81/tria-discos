@@ -689,7 +689,7 @@ function fullNovaPila(repinta = false) {
   obreFull(`<h3>Una Pila nova</h3><p>Els seus discos en surten quan sonen en el context que triïs. Pren el color següent: <span class="punt-color" style="background:${col}"></span></p>
     <label class="camp"><span>Nom</span><input id="inNovaPila" type="text" autocomplete="off" value="${esc(nom)}" placeholder="p. ex. Platja"></label>
     <div class="camp"><span>Context</span></div>
-    <div class="sf-chips">${E.CONTEXTOS_PETICIO.map(c => `<button class="${cx.has(c) ? 'principal' : ''}" data-ctxnovapila="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+    <div class="sf-chips">${E.ordreContextos(db(), E.CONTEXTOS_PETICIO).map(c => `<button class="${cx.has(c) ? 'principal' : ''}" data-ctxnovapila="${esc(c)}">${esc(c)}</button>`).join('')}</div>
     <div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt principal" data-desanovapila="1">Crea-la</button></div>`);
 }
 function pintaPiles() {
@@ -964,7 +964,7 @@ function xipsContext(clau, c, cap) {
   if (tmp) return `<p class="sf-q">${tmp === 'No ho sé' ? 'I com ho escoltaves?' : 'A casa: com ho escoltaves?'}</p>
     <div class="sf-chips">${E.ATENCIONS.map(([b]) => `<button data-sfatencio="${clau}|${b}">${b}</button>`).join('')}</div>
     <button class="sf-link" data-sfctxdesfes="${clau}">Canvia el lloc</button>`;
-  const tots = estat.ctxTots?.[clau], llista = tots ? E.CONTEXTOS : E.habituals(db());
+  const tots = estat.ctxTots?.[clau], llista = tots ? E.ordreContextos(db()) : E.habituals(db());   // obra XX (ACT-1073): desplegada, en l'ordre de la plegada
   const pre = c.feina ? 'Treballant' : null;
   const ll = pre && !llista.includes(pre) ? [pre, ...llista] : llista;
   return `${pre ? `<p class="sf-pre">${c.comptes.length > 1 ? 'Hi ha pistes' : 'Ve'} del compte de feina: la màquina proposa <b>Treballant</b>.</p>` : ''}
@@ -1738,7 +1738,7 @@ function fullEscoltaMa(d) {
     <label class="camp"><span>Com</span><select id="selCanalMa">${EM.CANALS_MA.map(c => `<option value="${c}"${c === perDefecte ? ' selected' : ''}>${{ CD: 'CD', vinil: 'Vinil', streaming: 'Streaming' }[c]}</option>`).join('')}</select></label>
     <label class="camp" id="campAppMa"${perDefecte === 'streaming' ? '' : ' hidden'}><span>Canal</span><select id="selAppMa">${apps.map(a => `<option value="${esc(a)}"${a === app ? ' selected' : ''}>${esc(CANALS[a]?.nom || nomCanal(a))}</option>`).join('')}</select></label>
     <label class="camp"><span>Va començar</span><input id="inIniciMa" type="datetime-local" value="${dataLocal(ini)}"></label>
-    <label class="camp"><span>Context</span><select id="selCtxMa"><option value="">—</option>${E.CONTEXTOS.map(c => `<option>${esc(c)}</option>`).join('')}<option>No ho sé</option></select></label>
+    <label class="camp"><span>Context</span><select id="selCtxMa"><option value="">—</option>${E.ordreContextos(db()).map(c => `<option>${esc(c)}</option>`).join('')}<option>No ho sé</option></select></label>
     <div id="avisDupMa" hidden></div>
     <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desaescoltama="${d.id}">Apunta-la</button></div>`, true);
   $('#selCanalMa').onchange = e => { $('#campAppMa').hidden = e.target.value !== 'streaming'; };
@@ -1753,7 +1753,7 @@ function fullCorregeix(edId, u) {
   obreFull(`<h3>Corregeix l'escolta</h3><p>${esc(d.titol)} · ${new Date(x.data).toLocaleDateString('ca-ES', { day: 'numeric', month: 'short' })} · ${textEscolta(x)}</p>
     ${x.trossos.map(t => `<div class="corr-tros"><p class="sf-q">${x.trossos.length > 1 ? `Tros de les ${hm(t.data_hora)} · ${pct(t.completitud ?? 0)} · ` : ''}ara: ${ctxTxt(t)}</p>
       ${tmp?.id === t.id ? `<p class="sf-pre">${esc(tmp.ctx)}: com ho escoltaves?</p><div class="sf-chips">${E.ATENCIONS.map(([b]) => `<button data-corratencio="${edId}|${u}|${t.id}|${esc(b)}">${b}</button>`).join('')}</div>`
-        : `<div class="sf-chips">${[...E.CONTEXTOS, 'No ho sé'].map(c => `<button class="${t.context === c ? 'principal' : ''}" data-corrctx="${edId}|${u}|${t.id}|${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
+        : `<div class="sf-chips">${[...E.ordreContextos(db()), 'No ho sé'].map(c => `<button class="${t.context === c ? 'principal' : ''}" data-corrctx="${edId}|${u}|${t.id}|${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
     </div>`).join('')}`, true);
   const b = $('#full .torna-full'); if (b) { delete b.dataset.tornafull; b.dataset.escoltesfitxa = edId; }
 }
