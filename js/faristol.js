@@ -2030,12 +2030,15 @@ function fullDurada(d) {
 const nEscoltes = id => E.escoltesDeLEdicio(db(), id).compten;
 function fullPuntuar(d, encara = true) {
   const n = nEscoltes(d.id);
-  obreFull(`<span class="etiq-sortida">Surt de rotació</span><h3>Quina nota li poses?</h3><p>${esc(d.titol)} · ${esc(d.art)} · ${n === 1 ? 'una escolta' : n + ' escoltes'}</p>
+  // Obra XXI (ACT-1077, contradiu la ACT-426): primer els tags i la nota al final, perquè es revisi tot abans que la nota
+  // tanqui la fulla. La nota va dins de .bloc-nota: el bloc «El proper de…» (ACT-915) s'hi afegeix al final, sota els botons.
+  obreFull(`<span class="etiq-sortida">Surt de rotació</span><p>${esc(d.titol)} · ${esc(d.art)} · ${n === 1 ? 'una escolta' : n + ' escoltes'}</p>
+    <h3 style="margin-top:18px">Els tags</h3>${blocTags(D.fitxa(db(), d.id) || d)}
+    <div class="bloc-nota"><h3 style="margin-top:22px">Quina nota li poses?</h3>
     <div class="escala">${D.ESCALA.map(([n, v]) => `<button data-punt="${v}" data-id="${d.id}">${n}</button>`).join('')}</div>
     <div class="barra-accions" style="position:static;padding:0">
       <button class="bt" data-puntencara="${d.id}">Encara no</button>
-      <button class="bt discret" data-torna="${d.id}">Torna'l a la rotació</button></div>
-    <h3 style="margin-top:22px">Els tags</h3>${blocTags(D.fitxa(db(), d.id) || d)}`);
+      <button class="bt discret" data-torna="${d.id}">Torna'l a la rotació</button></div></div>`);
   $('#full').classList.add('nota-sortida');
   if (encara) $('#full').dataset.encaraNo = d.id;
   estat.sortint = d.id; estat.tagsSortida = null;
@@ -2046,10 +2049,12 @@ function fullPart(d) {
   const nom = d.viva.nom || d.titol;
   if (n >= ultima) {
     fes(D.treu(d.id), `${d.titol} fora de rotació`, { abans: estat.abansSortida });
-    obreFull(`<span class="etiq-sortida">Surt de rotació</span><h3>${esc(nom)}: quina nota li poses?</h3><p>Era l'última part de ${esc(d.titol)}. L'edició es tanca, i la nota d'una caixa arriba en tancar la caixa.</p>
+    // Obra XXI (ACT-1077): el mateix ordre que fullPuntuar; aquí només «Encara no».
+    obreFull(`<span class="etiq-sortida">Surt de rotació</span><p>Era l'última part de ${esc(d.titol)}. L'edició es tanca, i la nota d'una caixa arriba en tancar la caixa.</p>
+      <h3 style="margin-top:18px">Els tags</h3>${blocTags(D.fitxa(db(), d.id) || d)}
+      <div class="bloc-nota"><h3 style="margin-top:22px">${esc(nom)}: quina nota li poses?</h3>
       <div class="escala">${D.ESCALA.map(([k, v]) => `<button data-punt="${v}" data-id="${d.id}">${k}</button>`).join('')}</div>
-      <div class="barra-accions" style="position:static;padding:0"><button class="bt" data-puntencara="${d.id}">Encara no</button></div>
-      <h3 style="margin-top:22px">Els tags</h3>${blocTags(D.fitxa(db(), d.id) || d)}`);
+      <div class="barra-accions" style="position:static;padding:0"><button class="bt" data-puntencara="${d.id}">Encara no</button></div></div>`);
     $('#full').classList.add('nota-sortida');
     $('#full').dataset.encaraNo = d.id; estat.sortint = d.id; estat.tagsSortida = null; return;
   }
