@@ -1301,8 +1301,8 @@ export const COMPROVACIONS = [
   // ───────── L'Afinació (v1.49, ACT-656 a ACT-686) ─────────
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
-    // La 19 des de l'obra XXII (ACT-1080): número fix posat al dia.
-    igual(consulta('PRAGMA user_version')[0].user_version, 19, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X; la 19, obra XXII)');
+    // La 19 des de l'obra XXII (ACT-1080) i la 20 des del seu arreglo: número fix posat al dia.
+    igual(consulta('PRAGMA user_version')[0].user_version, 20, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X; la 19, obra XXII; la 20, el seu arreglo)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');

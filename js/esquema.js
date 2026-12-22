@@ -356,6 +356,13 @@ export const MIGRACIONS = [
   UPDATE escolta SET context = '${nou}' WHERE context = '${vell}';
   UPDATE pila SET contextos = replace(contextos, '"${vell}"', '"${nou}"');`).join('\n  ')}
   UPDATE pila SET contextos = replace(replace(contextos, '"Llit","Llit"', '"Llit"'), '"Llit", "Llit"', '"Llit"');
+  `,
+  // v20 · arreglo de l'obra XXII (22-12): la safata encara proposava «Treballant» a les sessions del compte de feina, i una
+  //   resposta donada amb l'arxiu ja a la 19 desava el nom vell. Torna a passar «Treballant» a «Feina», a scrobble i a
+  //   escolta alhora: el recàlcul dona el mateix i CALCUL no puja.
+  `
+  UPDATE scrobble SET context = 'Feina' WHERE context = 'Treballant';
+  UPDATE escolta SET context = 'Feina' WHERE context = 'Treballant';
   `
 ];
 

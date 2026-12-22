@@ -832,6 +832,8 @@ export function preguntes2(db) {
 export const CONTEXTOS = ['Casa', 'Escolta activa', 'Cotxe (sol)', 'Cotxe (acompanyat)', 'Lectura', 'Lectura acompanyada',
   'Dinar / sopar familiar', 'Feina', 'Gimnàs', 'Passeig', 'Neteja / Cuina', 'Dutxa', 'Amor', 'Platja',
   'Avió / Tren / Bus', 'Llit', 'Estudi cant'];
+// El que la safata proposa quan la sessió ve del compte de feina: surt de la llista, per no quedar enrere si canvia de nom.
+export const CONTEXT_FEINA = CONTEXTOS.find(c => c === 'Feina');
 // Obra X (ACT-972): «Estudi cant» és un context només de la safata (contestar què va passar): no té fila al §4.5 i no es
 // demana mai (§4.3). Les Piles i, quan torni, La Gramola fan servir aquesta llista, la de petició, sense ell.
 export const CONTEXTOS_PETICIO = CONTEXTOS.filter(c => c !== 'Estudi cant');

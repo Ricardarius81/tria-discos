@@ -85,6 +85,37 @@ export const OBRA_XXII = [
     cal(r.hab.every(c => r.ll.includes(c)), 'un dels sis habituals no és a la llista: ' + r.hab.join(', '));
     igual(r.at, ['Dormir', 'Efectes plens', 'Efectes plens', 'Estudi cant'], 'Escolta.atencio que surt del context');
   } },
+  { nom: 'Safata: una sessió del compte de feina proposa «Feina», un sol cop i ressaltada; cap botó de context porta un nom que no és a la llista', sintetic: true, async fes({ pagina, lb, esperaDesat }) {
+    const t0 = Math.floor((Date.now() - 6 * 3600e3) / 1000);
+    lb.escoltes.push({ compte: 'crimsonnnnfeina', listened_at: t0, recording_msid: 'msid-banc-xxii-f', track_metadata: { artist_name: 'Miles Davis', track_name: 'Shhh / Peaceful', release_name: 'In a Silent Way', additional_info: { duration_ms: 283e3 } } });
+    await pagina.click('#btSafata'); await pagina.waitForTimeout(1200); await esperaDesat();
+    const card = pagina.locator('#safataCos .sf-card', { hasText: 'compte de feina' }).first(); await card.waitFor({ timeout: 5000 });
+    const xips = () => card.locator('[data-sfctx]').evaluateAll(b => b.map(x => [x.dataset.sfctx.split('|').slice(1).join('|'), x.classList.contains('principal')]));
+    const mira = async quina => {
+      const l = await xips(), ll = await pagina.evaluate(async () => (await import('./js/escoltes.js?v=15')).CONTEXTOS);
+      igual(l.filter(x => x[1]).map(x => x[0]), ['Feina'], quina + ': el context ressaltat'); igual(l.filter(x => x[0] === 'Feina').length, 1, quina + ': quants cops surt Feina');
+      igual(l.map(x => x[0]).filter(c => c !== 'No ho sé' && !ll.includes(c)), [], quina + ': botons amb un nom que no és a CONTEXTOS');
+    };
+    await mira('plegada'); cal((await card.innerText()).includes('proposa Feina'), 'la frase no diu «proposa Feina»');
+    await card.locator('[data-sftots]').first().click(); await pagina.waitForTimeout(300); await mira('desplegada');
+    await reobre(pagina);
+  } },
+  { nom: 'codi (ACT-1080): cap nom vell de context entre cometes o en un text de js/, llevat de les migracions', sintetic: true, async fes() {
+    const { readdirSync, readFileSync } = await import('node:fs'), dir = new URL('../js/', import.meta.url);
+    const vells = [...PARELLES.filter(([a, b]) => a !== b).map(([a]) => a), 'Llegir'], mal = [];
+    for (const f of readdirSync(dir)) { if (!f.endsWith('.js') || f === 'esquema.js') continue;
+      readFileSync(new URL(f, dir), 'utf8').split('\n').forEach((l, i) => { const codi = l.replace(/(^|\s)\/\/.*$/, ''); for (const v of vells) if (codi.includes(v)) mal.push(`${f}:${i + 1} «${v}»`); }); }
+    igual(mal, [], 'noms vells al codi');
+  } },
+  { nom: 'estructura 20: una escolta contestada «Treballant» quan l\'arxiu ja era a la 19 passa a Feina (Scrobble.context, Escolta.context)', sintetic: true, async fes({ pagina, consulta }) {
+    cal(consulta('PRAGMA user_version')[0].user_version >= 20, 'estructura de l\'arxiu del Drive, 20 o més');
+    const r = await pagina.evaluate(async () => { const { MIGRACIONS } = await import('./js/esquema.js?v=10');
+      const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f }), d = new SQL.Database(); MIGRACIONS.slice(0, 19).forEach(m => d.exec(m));
+      d.run("INSERT INTO escolta (id, edicio_id, data_hora, context, atencio, completitud) VALUES (1, 1, '2026-12-22T15:30:00Z', 'Treballant', 'Efectes plens', 1), (2, 1, '2026-12-22T21:30:00Z', 'Lectura', 'Efectes plens', 1)");
+      d.run("INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio, escolta_id) VALUES ('c', '2026-12-22T15:30:00Z', 'a', 'p', 'x', 1000, 'm', 'resolt', 'Treballant', 'Efectes plens', 1)");
+      d.exec(MIGRACIONS[19]); const q = s => d.exec(s)[0].values; const o = [q('SELECT context, atencio FROM escolta ORDER BY id'), q('SELECT context, atencio FROM scrobble')]; d.close(); return o; });
+    igual(r, [[['Feina', 'Efectes plens'], ['Lectura', 'Efectes plens']], [['Feina', 'Efectes plens']]], 'després de migrar');
+  } },
   { nom: 'llindar (ACT-1081): en mode Dormir, el 60 % no compta i el 75 % sí; en unió, cada tros pesa el que ha sonat; CALCUL puja', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f }), d = new SQL.Database(A.estat.db.export());

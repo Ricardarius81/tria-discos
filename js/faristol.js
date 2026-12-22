@@ -971,9 +971,9 @@ function xipsContext(clau, c, cap) {
     <div class="sf-chips">${E.ATENCIONS.map(([b]) => `<button data-sfatencio="${clau}|${b}">${b}</button>`).join('')}</div>
     <button class="sf-link" data-sfctxdesfes="${clau}">Canvia el lloc</button>`;
   const tots = estat.ctxTots?.[clau], llista = tots ? E.ordreContextos(db()) : E.habituals(db());   // obra XX (ACT-1073): desplegada, en l'ordre de la plegada
-  const pre = c.feina ? 'Treballant' : null;
+  const pre = c.feina ? E.CONTEXT_FEINA : null;
   const ll = pre && !llista.includes(pre) ? [pre, ...llista] : llista;
-  return `${pre ? `<p class="sf-pre">${c.comptes.length > 1 ? 'Hi ha pistes' : 'Ve'} del compte de feina: la màquina proposa <b>Treballant</b>.</p>` : ''}
+  return `${pre ? `<p class="sf-pre">${c.comptes.length > 1 ? 'Hi ha pistes' : 'Ve'} del compte de feina: la màquina proposa <b>${esc(pre)}</b>.</p>` : ''}
     <p class="sf-q">${cap || 'On ho escoltaves?'}</p>
     <div class="sf-chips">${ll.map(x => `<button class="${x === pre ? 'principal' : ''}" data-sfctx="${clau}|${esc(x)}">${esc(x)}</button>`).join('')}
       <button class="nose" data-sfctx="${clau}|No ho sé">No ho sé</button>
