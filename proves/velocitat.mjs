@@ -48,12 +48,13 @@ export async function velocitat({ navegador, ORIGEN, ara = Date.now() }) {
                                                     recording_msid: p.recording_msid, release_mbid: null, caa_release_mbid: null });
   // Cada cas: el canvi i des de quan (desDe), fet sobre dues còpies. Una es calcula per trossos i l'altra sencera, i
   // s'ha de donar el mateix. El temps de cada una, dins d'una transacció, com a la màquina (arxiu.canvia).
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   const casos = [
     ['una pista nova, ara', db => { const p = pistaDe(db, `SELECT s.album, s.recording_msid, s.pista, s.duration_ms, s.listened_at, s.id FROM scrobble s JOIN escolta x ON x.id = s.escolta_id
         JOIN edicio e ON e.id = x.edicio_id WHERE e.rotacio_actual = 1 ORDER BY s.listened_at DESC LIMIT 1`);
       const t = ara - 2 * MIN; E.desaScrobbles([nova(p, t)])(db); return iso(t); }],
     ['contestar la sessió d\'avui', db => { const ids = db.exec(`SELECT id FROM scrobble WHERE estat = 'pendent' ORDER BY listened_at DESC LIMIT 12`)[0]?.values.map(r => r[0]) || [];
-      E.contesta(ids, 'Dormir')(db); return null; }, true],
+      E.contesta(ids, 'Llit')(db); return null; }, true],
     ['ignorar una pista de fa un any', db => { const p = pistaDe(db, `SELECT album, recording_msid, pista, duration_ms, listened_at, id FROM scrobble WHERE escolta_id IS NOT NULL
         AND listened_at > '${iso(ara - 365 * D)}' ORDER BY listened_at LIMIT 1 OFFSET 3`);
       db.run(`UPDATE scrobble SET estat = 'ignorat' WHERE id = ${p.id}`); return p.listened_at; }],

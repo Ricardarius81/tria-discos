@@ -97,6 +97,7 @@ export const RETOCS = [
     igual(consulta('SELECT nom FROM pila WHERE id = ?', [id])[0]?.nom, 'Gimnàs nou', 'Pila.nom');
     cal((await pagina.locator('#piles .pila-nom').innerText()).includes('Gimnàs nou'), 'el nom nou no surt a Piles');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'tornar a començar (ACT-898, In Moll del 27-11): sencer al gimnàs després d\'un matí a mitges és una escolta nova i entera, no la continuació', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
@@ -110,7 +111,7 @@ export const RETOCS = [
         d.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
                VALUES (?, ?, 'Markus Guentner', ?, 'In Moll (25th Anniversary Edition)', ?, ?, 'resolt', ?, 'Efectes plens')`,
                [compte, new Date(t * 1000).toISOString(), `In Moll ${i + 1} (25th Anniversary Edition)`, sg * 1000, 'msid-im-' + (i + 1), ctx]); t += sg; }); };
-      posa('crimsonnnnfeina', 1795763118, 6, 'Treballant');   // el matí: la 7 no va arribar a ListenBrainz
+      posa('crimsonnnnfeina', 1795763118, 6, 'Feina');   // el matí: la 7 no va arribar a ListenBrainz
       posa('crimsonnnn', 1795798674, 7, 'Gimnàs');            // el gimnàs: les set
       E.recalcula(d);
       return d.exec('SELECT unio, context, ROUND(completitud, 2) FROM escolta ORDER BY data_hora')[0]?.values || [];
@@ -119,7 +120,7 @@ export const RETOCS = [
     igual(unions.size, 2, 'escoltes (Escolta.unio) del matí i del gimnàs');
     const g = r.filter(x => x[1] === 'Gimnàs');
     igual(g.length, 1, 'trossos Gimnàs'); cal(g[0][2] >= 0.95, 'el tros Gimnàs (Escolta.completitud) no és sencer: ' + g[0][2]);
-    const m = r.filter(x => x[1] === 'Treballant');
+    const m = r.filter(x => x[1] === 'Feina');
     cal(m.length === 1 && m[0][2] < 0.75, 'el matí hauria de quedar a mitges: ' + JSON.stringify(m));
   } },
 ];

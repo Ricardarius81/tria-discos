@@ -38,6 +38,7 @@ import { OBRA_XVIII } from './obraXVIII.mjs';
 import { OBRA_XIX } from './obraXIX.mjs';
 import { OBRA_XX } from './obraXX.mjs';
 import { OBRA_XXI } from './obraXXI.mjs';
+import { OBRA_XXII } from './obraXXII.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -81,6 +82,7 @@ async function contestaElQueHiHa({ pagina, esperaDesat }, excepte = ['Structures
   await pagina.click('#btSafata');   // la safata llegeix ListenBrainz
   await pistesArribades(pagina, pistes);
   await pagina.click('[data-tornasafata]').catch(() => {});
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   const r = await pagina.evaluate(async excepte => {
     const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
     return A.canvia(db => {
@@ -88,7 +90,7 @@ async function contestaElQueHiHa({ pagina, esperaDesat }, excepte = ['Structures
       const albums = (db.exec("SELECT DISTINCT album FROM scrobble WHERE estat = 'pendent' AND album IS NOT NULL")[0]?.values || []).map(v => v[0]);
       for (const al of albums.filter(a => !excepte.includes(a))) {
         const ids = db.exec("SELECT id FROM scrobble WHERE estat = 'pendent' AND album = ?", [al])[0].values.map(v => v[0]);
-        E.contesta(ids, 'A casa', 'Despert')(db);
+        E.contesta(ids, 'Casa', 'Despert')(db);
       }
     });
   }, excepte);
@@ -238,8 +240,9 @@ export const COMPROVACIONS = [
   { nom: 'sessió que sona: el disc llest compta al número de la safata (ACT-530)', sintetic: true, async fes({ pagina }) {
     igual(await pagina.locator('#safataNum').innerText(), '3', 'número de la safata (In a Silent Way, el pòdcast i Angel\'s Flight)');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'sessió que sona: contestar Angel\'s Flight sol escriu resposta_de «disc» i deixa Structures per contestar', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
-    const b = pagina.locator('#safataCos .sf-oberta .sf-separat', { hasText: 'Angel\'s Flight' }).locator('[data-sfctx^="d"]:not([data-sfctx$="|A casa"]):not([data-sfctx$="|No ho sé"])').first();
+    const b = pagina.locator('#safataCos .sf-oberta .sf-separat', { hasText: 'Angel\'s Flight' }).locator('[data-sfctx^="d"]:not([data-sfctx$="|Casa"]):not([data-sfctx$="|No ho sé"])').first();
     const ctx = (await b.getAttribute('data-sfctx')).split('|')[1];
     await b.click(); await esperaDesat();
     const a = consulta("SELECT estat, context, resposta_de FROM scrobble WHERE album = 'Angel''s Flight'");
@@ -268,14 +271,15 @@ export const COMPROVACIONS = [
     igual(r.structures, 'pendent', 'Structures from Silence (no hereta d\'un altre disc contestat sol)');
     igual(r.estatTargeta, 'pendent', 'la sessió, tancada, segueix per contestar');
   } },
-  { nom: 'safata: contestar In a Silent Way «A casa» escriu la resposta a les dues pistes, sense preguntar l\'atenció (ACT-972)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
+  { nom: 'safata: contestar In a Silent Way «Casa» escriu la resposta a les dues pistes, sense preguntar l\'atenció (ACT-972)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
     // Obra X (ACT-972): «A casa» ja no pregunta l'atenció; abans es tocava «Despert» després.
-    await targeta.locator('[data-sfctx$="|A casa"]').click();
-    igual(await pagina.locator('[data-sfatencio]').count(), 0, 'botons d\'atenció després de «A casa»');
+    await targeta.locator('[data-sfctx$="|Casa"]').click();
+    igual(await pagina.locator('[data-sfatencio]').count(), 0, 'botons d\'atenció després de «Casa»');
     await esperaDesat();
     const r = consulta("SELECT estat, context, atencio FROM scrobble WHERE album = 'In a Silent Way'");
-    cal(r.length === 2 && r.every(x => x.estat === 'resolt' && x.context === 'A casa' && x.atencio === 'Efectes plens'), 'resposta: ' + JSON.stringify(r));
+    cal(r.length === 2 && r.every(x => x.estat === 'resolt' && x.context === 'Casa' && x.atencio === 'Efectes plens'), 'resposta: ' + JSON.stringify(r));
   } },
   { nom: 'escoltes: In a Silent Way compta com una escolta, amb les seves pistes', sintetic: true, async fes({ consulta }) {
     const e = consulta('SELECT id, context, completitud FROM escolta WHERE edicio_id = 5');
@@ -287,6 +291,7 @@ export const COMPROVACIONS = [
     const t = await pagina.locator('#hist').innerText();
     cal(t.includes('In a Silent Way') && t.includes('1 escolta'), 'l\'Historial no té In a Silent Way amb una escolta: ' + t.slice(0, 200));
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'safata: «Canvia» d\'una resolta la torna a la cua sense resposta', sintetic: true, async fes({ pagina, consulta, esperaDesat, obreSafata }) {
     await obreSafata();
     await pagina.locator('[data-sfresolta]').first().click(); await pagina.waitForTimeout(300);
@@ -298,7 +303,7 @@ export const COMPROVACIONS = [
     await pagina.waitForTimeout(300);
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
     // Obra X (ACT-972): sense el toc a «Despert».
-    await targeta.locator('[data-sfctx$="|A casa"]').click();
+    await targeta.locator('[data-sfctx$="|Casa"]').click();
     await esperaDesat();
   } },
 
@@ -563,6 +568,7 @@ export const COMPROVACIONS = [
 
   // ───────── la sessió acabada i els discos contestats diferent (3-11, Savall) ─────────
   { bloc: 'la sessió acabada i els discos contestats diferent (3-11, Savall)', async prepara(ctx) { escoltesDelGrup(ctx.lb); await contestaElQueHiHa(ctx, ['Structures from Silence'], 10); } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: '«Canvia» d\'una sessió amb dos discos: cada disc amb el seu context, i es pot tornar a la safata un disc sol', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat }) {
     // una sessió tancada de fa tres hores, amb dos discos seguits, contestats per separat (com Porgy and Bess i Savall)
     const t0 = Math.floor((Date.now() - 3 * 3600e3) / 1000);
@@ -577,22 +583,23 @@ export const COMPROVACIONS = [
       await bloc.locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
       await card().locator('.sf-separat', { hasText: titol }).locator(`[data-sfctx$="|${ctx}"]`).click(); await pagina.waitForTimeout(400); await esperaDesat();
     };
-    await respon('In a Silent Way', 'Treballant');
+    await respon('In a Silent Way', 'Feina');
     await respon('Infinitati', 'Amor');
     const fila = pagina.locator('#safataCos .sf-resolta', { hasText: 'Infinitati' }).first();
     const text = await fila.innerText();
-    cal(text.includes('Treballant') && text.includes('Amor'), 'la fila de «Resoltes» no ensenya el context de cada disc: ' + text);
+    cal(text.includes('Feina') && text.includes('Amor'), 'la fila de «Resoltes» no ensenya el context de cada disc: ' + text);
     await fila.locator('[data-sfresolta]').click(); await pagina.waitForTimeout(300);
     igual(await pagina.locator('#full [data-sfreobre]').count(), 3, 'botons de «Canvia» (la sessió i un per disc)');
     await pagina.locator('#full [data-sfreobre]', { hasText: 'Infinitati' }).click();
     await pagina.waitForTimeout(400); await esperaDesat();
     igual(consulta("SELECT estat FROM scrobble WHERE recording_msid = 'msid-banc-sav2'")[0].estat, 'pendent', 'Infinitati, tornat a la safata');
-    igual(JSON.stringify(consulta("SELECT estat, context FROM scrobble WHERE recording_msid = 'msid-banc-sav1'")[0]), '{"estat":"resolt","context":"Treballant"}', 'In a Silent Way (no s\'ha de tocar)');
+    igual(JSON.stringify(consulta("SELECT estat, context FROM scrobble WHERE recording_msid = 'msid-banc-sav1'")[0]), '{"estat":"resolt","context":"Feina"}', 'In a Silent Way (no s\'ha de tocar)');
     // es torna a contestar, per deixar-ho com estava («Veure'ls tots» ja hi pot ser obert)
     if (!await card().locator('[data-sfctx$="|Amor"]').count()) { await card().locator('[data-sftots]').first().click(); await pagina.waitForTimeout(250); }
     await card().locator('[data-sfctx$="|Amor"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
-    igual(JSON.stringify(consulta("SELECT context FROM scrobble WHERE recording_msid IN ('msid-banc-sav1','msid-banc-sav2') ORDER BY recording_msid").map(x => x.context)), '["Treballant","Amor"]', 'contextos després de tornar a contestar Infinitati');
+    igual(JSON.stringify(consulta("SELECT context FROM scrobble WHERE recording_msid IN ('msid-banc-sav1','msid-banc-sav2') ORDER BY recording_msid").map(x => x.context)), '["Feina","Amor"]', 'contextos després de tornar a contestar Infinitati');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'sessió oberta: quan tot està contestat i no sona res, no surt a la safata (opció A)', sintetic: true, async fes({ pagina, esperaDesat }) {
     // d'aquí 40 minuts: Structures from Silence ja ha acabat i la sessió encara no es tanca (fins als 52)
     await pagina.clock.setFixedTime(new Date(Date.now() + 40 * 60e3));
@@ -602,7 +609,7 @@ export const COMPROVACIONS = [
     // es contesta tot el que hi queda (Structures i el que hagin deixat les comprovacions d'abans)
     for (let i = 0; i < 6 && await oberta().locator('[data-sftots^="d"]').count(); i++) {
       await oberta().locator('[data-sftots^="d"]').first().click(); await pagina.waitForTimeout(250);
-      await oberta().locator('[data-sfctx$="|Llegir"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
+      await oberta().locator('[data-sfctx$="|Lectura"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
     }
     igual(await oberta().count(), 0, 'sessions obertes amb Structures, tot contestat i res sonant');
   } },
@@ -628,6 +635,7 @@ export const COMPROVACIONS = [
     igual(consulta("SELECT context FROM scrobble WHERE recording_msid = 'msid-banc-sav2'")[0].context, 'Amor', 'la resposta de Ricard (no s\'ha de tocar)');
     await pagina.click('[data-tornasafata]').catch(() => {});
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'trossos sumats: Savall en dos contextos compta com una escolta; la pista repetida compta un sol cop; repetir quan ja compta n\'obre una altra', sintetic: true, async fes({ pagina, lb, consulta }) {
     const r0 = await pagina.evaluate(async () => {
       const A = await import('./js/arxiu.js?v=21');
@@ -658,7 +666,7 @@ export const COMPROVACIONS = [
     const r = await pagina.evaluate(async () => {
       const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
       const ids = A.estat.db.exec("SELECT id FROM scrobble WHERE album = 'Das Paradies und die Peri' ORDER BY listened_at")[0].values.map(v => v[0]);
-      return A.canvia(db => { E.contesta(ids.slice(0, 3), 'Amor')(db); E.contesta(ids.slice(3), 'Dormir')(db); });
+      return A.canvia(db => { E.contesta(ids.slice(0, 3), 'Amor')(db); E.contesta(ids.slice(3), 'Llit')(db); });
     });
     cal(r.desat, 'no s\'ha desat la resposta: ' + r.motiu);
     const esc = consulta('SELECT id, context, atencio, completitud, unio FROM escolta WHERE edicio_id = 9 ORDER BY data_hora');
@@ -666,15 +674,16 @@ export const COMPROVACIONS = [
     // no arriba al 50 %: és un repàs i va a l'escolta d'abans. Abans d'aquesta regla obria una escolta nova (eren 3 trossos).
     igual(esc.length, 2, 'trossos (Escolta) de Savall');
     igual(esc[0].unio, esc[0].id, 'Escolta.unio del primer tros (la unió porta el seu id)');
-    igual(esc[1].unio, esc[0].id, 'Escolta.unio del tros de Dormir (de la mateixa escolta sencera)');
+    igual(esc[1].unio, esc[0].id, 'Escolta.unio del tros de Llit (de la mateixa escolta sencera)');
     igual(esc[0].completitud, 0.606, 'Escolta.completitud del tros d\'Amor');
-    igual(esc[1].completitud, 0.354, 'Escolta.completitud del tros de Dormir (la Part III repetida compta un sol cop)');
-    igual(JSON.stringify(esc.map(e => e.context)), '["Amor","Dormir"]', 'Escolta.context de cada tros (ACT-815: el repàs no fa tros propi)');
+    igual(esc[1].completitud, 0.354, 'Escolta.completitud del tros de Llit (la Part III repetida compta un sol cop)');
+    igual(JSON.stringify(esc.map(e => e.context)), '["Amor","Llit"]', 'Escolta.context de cada tros (ACT-815: el repàs no fa tros propi)');
     const { SQL_COMPTA } = await import('../js/escoltes.js');
     igual(consulta(`SELECT COUNT(DISTINCT COALESCE(s.unio, s.id)) AS n FROM escolta s WHERE s.edicio_id = 9 AND ${SQL_COMPTA}`)[0].n, 1, 'escoltes senceres de Savall que compten');
   } },
   // ───────── la pista repetida, la mateixa pista i la durada sospitosa (ACT-694 a ACT-696, 8-11) ─────────
   // Sobre una base apart, a la pàgina: les pistes de veritat del Chuck Berry del 7-11 i de l'In Moll, sense trepitjar res.
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'pista repetida (ACT-695, Chuck Berry del 7-11): tornar a començar una cançó en reprendre el disc no el parteix; repetir-ne dues quan ja és sencer no surt «a mitges»; dues senceres en 15 hores compten dues', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
@@ -693,7 +702,7 @@ export const COMPROVACIONS = [
         [203.7,'Nadine',153],[206.25,'No Particular Place To Go',161],[208.93,'I Want To Be Your Driver',133]];
       const t0 = Date.parse('2026-11-07T17:20:37Z');
       const posa = (d, l, desDe = 0, msid = n => 'msid-cb-' + n) => l.forEach(([m, n, sg], i) => d.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-        VALUES ('crimsonnnn', ?, 'Chuck Berry', ?, 'The Great Twenty-Eight', ?, ?, 'resolt', 'Conduint (sol)', 'Efectes plens')`, [new Date(t0 + (desDe + m) * 60e3).toISOString(), n, sg * 1000, msid(n) + (i === 25 ? '' : '')]));
+        VALUES ('crimsonnnn', ?, 'Chuck Berry', ?, 'The Great Twenty-Eight', ?, ?, 'resolt', 'Cotxe (sol)', 'Efectes plens')`, [new Date(t0 + (desDe + m) * 60e3).toISOString(), n, sg * 1000, msid(n) + (i === 25 ? '' : '')]));
       const unions = d => d.exec('SELECT unio, ROUND(SUM(completitud), 3) FROM escolta GROUP BY unio ORDER BY MIN(data_hora)')[0]?.values || [];
       const hist = d => E.historial(d).find(x => x.edicio_id === 1);
       const out = {};
@@ -717,6 +726,7 @@ export const COMPROVACIONS = [
     cal(r.h2.darrera > r.h1.darrera, 'el disc no puja amb les dues cançons repetides');
     igual(r.u3.length, 2, 'escoltes senceres amb el disc dues vegades en 15 hores'); igual(r.h3.n, 2, 'escoltes que compten amb el disc dues vegades en 15 hores');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'la mateixa pista (ACT-694): In Moll 1 amb un altre recording_msid i 227 ms de diferència és la mateixa; dos «I. Allegro» de durada diferent no ho són', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
@@ -727,7 +737,7 @@ export const COMPROVACIONS = [
       d.run(`INSERT INTO edicio (id, album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (1, 1, 61, 0, 'amazon', '["In Moll"]'), (2, 2, 20, 0, 'amazon', '["Concerts"]')`);
       const dur = [524000, 404000, 600000, 400000, 368000, 413000, 969000];
       const posa = (ed, album, t, nom, ms, msid) => d.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-        VALUES ('crimsonnnn', ?, 'x', ?, ?, ?, ?, 'resolt', 'A casa', 'Efectes plens')`, [new Date(t).toISOString(), nom, album, ms, msid]);
+        VALUES ('crimsonnnn', ?, 'x', ?, ?, ?, ?, 'resolt', 'Casa', 'Efectes plens')`, [new Date(t).toISOString(), nom, album, ms, msid]);
       const m0 = Date.parse('2026-11-07T12:04:00Z'), n0 = Date.parse('2026-11-07T22:14:00Z');
       let t = m0; dur.forEach((ms, i) => { posa(1, 'In Moll', t, 'In Moll ' + (i + 1), ms, 'msid-mati-' + i); t += ms; });
       t = n0; dur.forEach((ms, i) => { posa(1, 'In Moll', t, 'In Moll ' + (i + 1), i ? ms : ms - 227, 'msid-nit-' + i); t += ms; });
@@ -744,6 +754,7 @@ export const COMPROVACIONS = [
     igual(r.conc.length, 1, 'escoltes del disc de concerts'); igual(r.conc[0][1], 1, 'cobertura del disc de concerts (els dos «I. Allegro» compten tots dos)');
     igual(r.sosp.length, 0, 'durades sospitoses (no n\'hi ha cap)');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'durada sospitosa (ACT-696): el Chuck Berry de 69′ amb 58′ a la fitxa, d\'una tirada, avisa amb «Posa 69′»; «La durada és bona» guarda Edició.durada_confirmada i calla; canviar la durada el torna a obrir', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
@@ -755,7 +766,7 @@ export const COMPROVACIONS = [
       const s = [141,142,163,173,136,142,186,160,150,156,194,180,159,160,166,128,132,140,161,139,146,106,123,105,108,153,161,133];
       let t = Date.parse('2026-11-07T17:20:37Z');
       s.forEach((sg, i) => { d.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-        VALUES ('crimsonnnn', ?, 'Chuck Berry', ?, 'The Great Twenty-Eight', ?, ?, 'resolt', 'Conduint (sol)', 'Efectes plens')`, [new Date(t).toISOString(), 'Pista ' + i, sg * 1000, 'msid-cbs-' + i]); t += sg * 1000; });
+        VALUES ('crimsonnnn', ?, 'Chuck Berry', ?, 'The Great Twenty-Eight', ?, ?, 'resolt', 'Cotxe (sol)', 'Efectes plens')`, [new Date(t).toISOString(), 'Pista ' + i, sg * 1000, 'msid-cbs-' + i]); t += sg * 1000; });
       E.recalcula(d);
       const q0 = E.duradesSospitoses(d).get(1);
       E.confirmaDurada(1)(d);
@@ -1081,11 +1092,12 @@ export const COMPROVACIONS = [
     igual(await pagina.locator('#llistes [data-llista]').count(), 1, 'llistes a Agrupacions després d\'esborrar Prova');
     await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'llistes (opció C, 7-11): dues cançons del mateix àlbum no fan néixer un disc si una és d\'una llista (llista_canco.recording_msid)', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const A = await import('./js/arxiu.js?v=21'), L = await import('./js/llistes.js?v=1'), E = await import('./js/escoltes.js?v=15');
       const t = d => new Date(Date.now() - 9 * 864e5 - 60 * 60e3 + d * 60e3).toISOString();
-      const posa = (db, k, d) => { db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context) VALUES ('crimsonnnn', ?, 'Händel', ?, 'Messiah (Chorus)', 180000, ?, 'resolt', 'Treballant')`,
+      const posa = (db, k, d) => { db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context) VALUES ('crimsonnnn', ?, 'Händel', ?, 'Messiah (Chorus)', 180000, ?, 'resolt', 'Feina')`,
         [t(d), 'Cor ' + k, 'msid-banc-' + k]); return db.exec('SELECT last_insert_rowid()')[0].values[0][0]; };
       let a, l; await A.canvia(db => { a = posa(db, 'll6', 0); l = L.crea('AA Messiah', [a])(db).id; posa(db, 'll7', 40); });
       const db = A.estat.db, clau = 'messiahchorus';
@@ -1289,7 +1301,8 @@ export const COMPROVACIONS = [
   // ───────── L'Afinació (v1.49, ACT-656 a ACT-686) ─────────
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
-    igual(consulta('PRAGMA user_version')[0].user_version, 18, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X)');
+    // La 19 des de l'obra XXII (ACT-1080): número fix posat al dia.
+    igual(consulta('PRAGMA user_version')[0].user_version, 19, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X; la 19, obra XXII)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');
@@ -1495,6 +1508,7 @@ export const COMPROVACIONS = [
     cal((await pagina.locator('#full').innerText()).includes('La caixa · 2 parts'), 'després, la fitxa de la caixa');
     await pagina.click('[data-tornafull]'); await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'durada sospitosa (ACT-696): surt a L\'Afinació amb el motiu «durada?» i a la fitxa; «Posa 9′» escriu Edició.durada_total i l\'avís s\'apaga', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     // un disc de 6′ a la fitxa que en va sonar 9, fa 30 dies (lluny de tota la resta), contestat
     const r0 = await pagina.evaluate(async () => {
@@ -1505,7 +1519,7 @@ export const COMPROVACIONS = [
         db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 6, 0, 'amazon', '["Disc Curt"]')`, [al]);
         const t0 = Date.now() - 30 * 864e5;
         [0, 1, 2].forEach(i => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-          VALUES ('crimsonnnnfeina', ?, 'Banc Durada', ?, 'Disc Curt', 180000, ?, 'resolt', 'A casa', 'Efectes plens')`, [new Date(t0 + i * 180000).toISOString(), 'Pista ' + i, 'msid-banc-curt-' + i]));
+          VALUES ('crimsonnnnfeina', ?, 'Banc Durada', ?, 'Disc Curt', 180000, ?, 'resolt', 'Casa', 'Efectes plens')`, [new Date(t0 + i * 180000).toISOString(), 'Pista ' + i, 'msid-banc-curt-' + i]));
         E.recalcula(db);
       });
     });
@@ -1552,6 +1566,7 @@ export const COMPROVACIONS = [
     await esperaDesat();
     await espera(() => !troba('tria-discos-bustia-pendents.txt').bytes.toString('utf8').includes(linia), 'el disc ja té codi i encara surt als pendents', 20000);
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'completar (ACT-701): una escolta a mitges es completa amb la següent del disc dins de 7 dies, amb la data de la segona meitat; a 8 dies, dues a mitges', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     // dos discos de 12′ (quatre pistes de 3′): un en dues meitats a 3 dies de distància, l'altre a 8 dies; lluny de tota la resta
     const r = await pagina.evaluate(async () => {
@@ -1563,7 +1578,7 @@ export const COMPROVACIONS = [
           db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 12, 0, 'amazon', ?)`, [al, JSON.stringify([titol])]);
           const t = i => Date.now() - (i < 2 ? dies0 : dies1) * 864e5 + (i % 2) * 180000;
           [0, 1, 2, 3].forEach(i => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-            VALUES ('crimsonnnnfeina', ?, 'Banc Meitats', ?, ?, 180000, ?, 'resolt', 'A casa', 'Efectes plens')`, [new Date(t(i)).toISOString(), titol + ' ' + i, titol, 'msid-' + titol + '-' + i]));
+            VALUES ('crimsonnnnfeina', ?, 'Banc Meitats', ?, ?, 180000, ?, 'resolt', 'Casa', 'Efectes plens')`, [new Date(t(i)).toISOString(), titol + ' ' + i, titol, 'msid-' + titol + '-' + i]));
         };
         disc('Disc Completat', 50, 47); disc('Disc Separat', 70, 62);
         E.recalcula(db);
@@ -1592,6 +1607,7 @@ export const COMPROVACIONS = [
     cal(res.sep && res.sep.n === 0 && res.sep.mitges, 'l\'Historial del Disc Separat: s\'esperava «0 escoltes · a mitges» i hi ha ' + JSON.stringify(res.sep));
     igual(res.nSep, 0, 'escoltes que compten del Disc Separat');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'la que ja compta (ACT-719): una escolta al 75 % s\'acaba amb les pistes que falten dins de 7 dies, amb la data del tram que la fa comptar; una pista repetida n\'obre una de nova', sintetic: true, async fes({ pagina, consulta }) {
     // Discos de 12′ (quatre pistes de 3′), lluny de tota la resta. Cada pista va al dia que diu el seu tram.
     //  · Disc Cobham: pistes 0-2 el dia 40 (75 %: compta) i la 3 el dia 38 → una unió sencera, amb la data del dia 40.
@@ -1605,7 +1621,7 @@ export const COMPROVACIONS = [
           db.run('INSERT INTO album (titol, artista_id) VALUES (?, ?)', [titol, ar]); const al = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
           db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 12, 0, 'amazon', ?)`, [al, JSON.stringify([titol])]);
           pistes.forEach(([i, dia], k) => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-            VALUES ('crimsonnnnfeina', ?, 'Banc Cobham', ?, ?, 180000, ?, 'resolt', 'A casa', 'Efectes plens')`,
+            VALUES ('crimsonnnnfeina', ?, 'Banc Cobham', ?, ?, 180000, ?, 'resolt', 'Casa', 'Efectes plens')`,
             [new Date(Date.now() - dia * 864e5 + k * 180000).toISOString(), titol + ' ' + i, titol, 'msid-' + titol + '-' + i]));
         };
         disc('Disc Cobham', [[0, 40], [1, 40], [2, 40], [3, 38]]);
@@ -1740,6 +1756,7 @@ export const COMPROVACIONS = [
     await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'); await A.canvia(db => db.run("DELETE FROM meta WHERE clau LIKE 'banc-cursa-%'")); });
     await esperaDesat();
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'última pista de fiat (ACT-730, CALCUL 4): una pista comptada sencera perquè no en va sonar cap més, represa l\'endemà, entra a la mateixa escolta; si pesa el 75 % o més, o han passat més de 7 dies, n\'obre una de nova', sintetic: true, async fes({ pagina, consulta }) {
     // Discos lluny de tota la resta (dies 18 a 4,5), compte de feina.
     //  · Disc Fiat: quatre pistes de 3′ (12′) seguides el dia 18; l'última, de fiat. La 3 torna el dia 17 → una sola escolta.
@@ -1754,7 +1771,7 @@ export const COMPROVACIONS = [
           db.run('INSERT INTO album (titol, artista_id) VALUES (?, ?)', [titol, ar]); const al = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
           db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, ?, 0, 'amazon', ?)`, [al, min, JSON.stringify([titol])]);
           pistes.forEach(([i, dia, dur], k) => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-            VALUES ('crimsonnnnfeina', ?, 'Banc Fiat', ?, ?, ?, ?, 'resolt', 'A casa', 'Efectes plens')`,
+            VALUES ('crimsonnnnfeina', ?, 'Banc Fiat', ?, ?, ?, ?, 'resolt', 'Casa', 'Efectes plens')`,
             [new Date(Date.now() - dia * 864e5 + k * dur).toISOString(), titol + ' ' + i, titol, dur, 'msid-' + titol + '-' + i]));
         };
         disc('Disc Fiat', 12, [[0, 18, 180000], [1, 18, 180000], [2, 18, 180000], [3, 18, 180000], [3, 17, 180000]]);
@@ -1855,7 +1872,8 @@ export const COMPROVACIONS = [
     cal((await pagina.locator('#full').innerText()).includes('Gènere'), 'el segon toc no s\'ha quedat a la fitxa (hi ha un diàleg?)');
     await pagina.click('[data-tornafull]'); await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
   } },
-  { nom: 'escoltes a la fitxa (ACT-736): totals i llista; corregir el context escriu als scrobbles del tros i es torna a calcular (passar a Dormir fa comptar el 60 %)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
+  { nom: 'escoltes a la fitxa (ACT-736): totals i llista; corregir el context escriu als scrobbles del tros i es torna a calcular (passar a Llit no fa comptar el 60 %)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const r = await pagina.evaluate(async () => {
       const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); let id;
       await A.canvia(db => {
@@ -1864,7 +1882,7 @@ export const COMPROVACIONS = [
         db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 10, 0, 'amazon', '["Disc Dorm"]')`, [al]);
         id = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         [0, 1].forEach(i => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio, resposta_de)
-          VALUES ('crimsonnnn', ?, 'Banc Dorm', ?, 'Disc Dorm', 180000, ?, 'resolt', 'A casa', 'Efectes plens', 'targeta')`, [new Date(Date.now() - 16 * 864e5 + i * 180000).toISOString(), 'Dorm ' + i, 'msid-banc-dorm-' + i]));
+          VALUES ('crimsonnnn', ?, 'Banc Dorm', ?, 'Disc Dorm', 180000, ?, 'resolt', 'Casa', 'Efectes plens', 'targeta')`, [new Date(Date.now() - 16 * 864e5 + i * 180000).toISOString(), 'Dorm ' + i, 'msid-banc-dorm-' + i]));
         E.recalcula(db);
       }); return id; });
     await esperaDesat();
@@ -1877,16 +1895,17 @@ export const COMPROVACIONS = [
     await pagina.click('#full [data-escoltesfitxa]');
     igual(await pagina.locator('#full .esc-fila').count(), 1, 'files de la llista');
     igual(await pagina.locator('#full .esc-fila.mitges').count(), 1, 'la fila, «a mitges»');
-    await pagina.click('#full .esc-fila .modifica'); await pagina.click('#full [data-corrctx$="|Dormir"]'); await esperaDesat();
+    await pagina.click('#full .esc-fila .modifica'); await pagina.click('#full [data-corrctx$="|Llit"]'); await esperaDesat();
     igual(JSON.stringify(consulta("SELECT DISTINCT context, atencio, resposta_de FROM scrobble WHERE album = 'Disc Dorm'")),
-          JSON.stringify([{ context: 'Dormir', atencio: 'Dormir', resposta_de: 'disc' }]), 'els scrobbles del tros després de corregir');
-    igual(await compten(), '1/0', 'després de passar-la a Dormir (el 50 %)');
-    igual(await pagina.locator('#full .esc-fila.mitges').count(), 0, 'la llista torna, i la fila ja no és «a mitges»');
+          JSON.stringify([{ context: 'Llit', atencio: 'Dormir', resposta_de: 'disc' }]), 'els scrobbles del tros després de corregir');
+    // ACT-1081 (obra XXII): un sol llindar, el 75 %. Abans, el 60 % en mode Dormir comptava ('1/0') i la fila deixava de ser «a mitges».
+    igual(await compten(), '0/1', 'després de passar-la a Llit (el 60 % no compta)');
+    igual(await pagina.locator('#full .esc-fila.mitges').count(), 1, 'la llista torna, i la fila continua «a mitges»');
     // Obra X (ACT-972): «Estudi cant» és un context; abans era «A casa» + l'atenció «Estudi cant».
     await pagina.click('#full .esc-fila .modifica'); await pagina.click('#full [data-corrctx$="|Estudi cant"]');
     await esperaDesat();
     igual(JSON.stringify(consulta("SELECT DISTINCT context, atencio FROM scrobble WHERE album = 'Disc Dorm'")), JSON.stringify([{ context: 'Estudi cant', atencio: 'Estudi cant' }]), 'context i atenció després de «Estudi cant»');
-    igual(await compten(), '0/1', 'després: ja no compta');
+    igual(await compten(), '0/1', 'després: tampoc no compta');
     await pagina.click('#full .torna-full'); await pagina.waitForTimeout(150); await pagina.click('[data-tornafull]');
     await pagina.evaluate(() => document.querySelector('[data-anar=\"faristol\"]').click());
   } },
@@ -1906,6 +1925,7 @@ export const COMPROVACIONS = [
     await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'); await A.canvia(db => db.run('UPDATE edicio SET rotacio_actual = 0 WHERE id = ?', [id])); }, id);
     await esperaDesat(); await reobre(pagina);
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'historial amb finestra (ACT-737): es pinten els cent discos més recents i «Mostra\'n més»; el cercador busca en tot; no s\'esborra res', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol }) {
     // 130 discos d'una pista de 3′, sencers, un cada 45 minuts a partir de fa 70 dies (lluny de tota la resta).
     await pagina.evaluate(async () => {
@@ -1917,7 +1937,7 @@ export const COMPROVACIONS = [
           db.run('INSERT INTO album (titol, artista_id) VALUES (?, ?)', [t, ar]); const al = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
           db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 3, 0, 'amazon', ?)`, [al, JSON.stringify([t])]);
           db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-            VALUES ('crimsonnnn', ?, 'Banc Historial', ?, ?, 180000, ?, 'resolt', 'A casa', 'Efectes plens')`, [new Date(Date.now() - 70 * 864e5 + i * 45 * 60e3).toISOString(), t, t, 'msid-banc-hist-' + i]);
+            VALUES ('crimsonnnn', ?, 'Banc Historial', ?, ?, 180000, ?, 'resolt', 'Casa', 'Efectes plens')`, [new Date(Date.now() - 70 * 864e5 + i * 45 * 60e3).toISOString(), t, t, 'msid-banc-hist-' + i]);
         }
         E.recalcula(db);
       });
@@ -2012,12 +2032,13 @@ export const COMPROVACIONS = [
     igual(sub('Banc Sub Espai'), '["Post-Rock"]', '«Post Rock» amb el llapis passa a «Post-Rock»');
     igual(sub('Banc Sub Guió'), '["Post-Rock"]', '«Post-Rock» es queda');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'escoltes a la fitxa (ACT-742, 4 a 7): «Escoltes», la darrera (Escolta.data_hora més recent, compti o no) amb «· a mitges», «Modifica» a cada una i les fulles de la fitxa a pantalla completa', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = consulta("SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Disc Dorm'")[0].id;
     // una escolta a mitges ahir, més recent que la que ja hi ha
     await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
       await A.canvia(db => { db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio, resposta_de)
-        VALUES ('crimsonnnnfeina', ?, 'Banc Dorm', 'Dorm 0', 'Disc Dorm', 120000, 'msid-banc-dorm-ahir', 'resolt', 'Treballant', 'Efectes plens', 'targeta')`, [new Date(Date.now() - 864e5).toISOString()]);
+        VALUES ('crimsonnnnfeina', ?, 'Banc Dorm', 'Dorm 0', 'Disc Dorm', 120000, 'msid-banc-dorm-ahir', 'resolt', 'Feina', 'Efectes plens', 'targeta')`, [new Date(Date.now() - 864e5).toISOString()]);
         E.recalcula(db); }); });
     await esperaDesat();
     const darrera = consulta(`SELECT MAX(data_hora) AS d FROM escolta WHERE edicio_id = ?`, [id])[0].d;
@@ -2411,10 +2432,11 @@ export const COMPROVACIONS = [
 
   // ───────── obra 3: les Piles (estructura 11) ─────────
   { bloc: 'obra 3: les Piles, tocar una entrada, la sortida i «Ja escoltats» (ACT-706, ACT-707, ACT-708, ACT-710 a ACT-714, ACT-720, ACT-744, ACT-773)' },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'estructura 11 (ACT-744, ACT-707): pila i pila_entrada amb data_sortida; Gimnàs, Avió/Tren/Bus i Cotxe amb els seus contextos; The Fat of the Land a Gimnàs, de text', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await esperaDesat(10000).catch(() => {});
     const ps = consulta('SELECT nom, contextos FROM pila ORDER BY posicio');
-    igual(JSON.stringify(ps.map(p => [p.nom, JSON.parse(p.contextos)])), JSON.stringify([['Gimnàs', ['Al gimnàs']], ['Avió/Tren/Bus', ['Avió / Tren / Bus']], ['Cotxe', ['Conduint (sol)', 'Conduint (acompanyat)']]]), 'les Piles i els contextos');
+    igual(JSON.stringify(ps.map(p => [p.nom, JSON.parse(p.contextos)])), JSON.stringify([['Gimnàs', ['Gimnàs']], ['Avió/Tren/Bus', ['Avió / Tren / Bus']], ['Cotxe', ['Cotxe (sol)', 'Cotxe (acompanyat)']]]), 'les Piles i els contextos');
     cal(consulta('PRAGMA table_info(pila_entrada)').some(c => c.name === 'data_sortida'), 'falta Pila_entrada.data_sortida');
     const e = consulta("SELECT pila_id, album_id, data_sortida FROM pila_entrada WHERE titol = 'The Fat of the Land'");
     igual(JSON.stringify(e), JSON.stringify([{ pila_id: 1, album_id: null, data_sortida: null }]), 'la llavor a Gimnàs');
@@ -2464,6 +2486,7 @@ export const COMPROVACIONS = [
     igual(consulta('SELECT COUNT(*) AS n FROM pila_entrada WHERE album_id = 1')[0].n, 0, 'Treu esborra la fila');
     await pagina.click('#full [data-tornafull]').catch(() => {});
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'la sortida (ACT-707, ACT-708, ACT-744) i casar (ACT-711), a una base apart: el 75 % dels trossos del context; dos contextos de Cotxe sumen; abans de l\'alta no compta; el text sense parèntesis es casa amb el que ha sonat', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
       const P = await import('./js/piles.js?v=1'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
@@ -2477,11 +2500,11 @@ export const COMPROVACIONS = [
       e(1, 1, 'Miles Davis', 'Kind of Blue', 1); e(2, 1, 'Miles Davis', 'Agharta', 2); e(3, 3, 'Miles Davis', 'Kind of Blue', 1);
       e(4, 2, 'keith jarrett', 'Live [remaster]', null); e(5, 1, 'Miles Davis', 'Bitches Brew', 5);
       let id = 0; const s = (ed, h, ctx, c, unio) => { id++; d.run('INSERT INTO escolta (id, edicio_id, data_hora, context, completitud, unio) VALUES (?, ?, ?, ?, ?, ?)', [id, ed, h, ctx, c, unio ?? null]); return id; };
-      const u1 = s(2, '2026-11-11T18:00:00.000Z', 'Al gimnàs', 0.5); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u1, u1]); s(2, '2026-11-14T18:00:00.000Z', 'Al gimnàs', 0.3, u1);
-      const u2 = s(3, '2026-11-11T19:00:00.000Z', 'Al gimnàs', 0.5); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u2, u2]); s(3, '2026-11-11T21:00:00.000Z', 'A casa', 0.5, u2);
-      const u3 = s(1, '2026-11-12T08:00:00.000Z', 'Conduint (sol)', 0.4); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u3, u3]); s(1, '2026-11-12T17:00:00.000Z', 'Conduint (acompanyat)', 0.4, u3);
+      const u1 = s(2, '2026-11-11T18:00:00.000Z', 'Gimnàs', 0.5); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u1, u1]); s(2, '2026-11-14T18:00:00.000Z', 'Gimnàs', 0.3, u1);
+      const u2 = s(3, '2026-11-11T19:00:00.000Z', 'Gimnàs', 0.5); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u2, u2]); s(3, '2026-11-11T21:00:00.000Z', 'Casa', 0.5, u2);
+      const u3 = s(1, '2026-11-12T08:00:00.000Z', 'Cotxe (sol)', 0.4); d.run('UPDATE escolta SET unio = ? WHERE id = ?', [u3, u3]); s(1, '2026-11-12T17:00:00.000Z', 'Cotxe (acompanyat)', 0.4, u3);
       s(5, '2026-11-13T10:00:00.000Z', 'Avió / Tren / Bus', 0.9);
-      s(6, '2026-11-09T18:00:00.000Z', 'Al gimnàs', 1);
+      s(6, '2026-11-09T18:00:00.000Z', 'Gimnàs', 1);
       const n = P.sortides(d);
       const fe = d.exec('SELECT id, album_id, data_sortida FROM pila_entrada ORDER BY id')[0].values;
       const casa1 = P.casaText(d, 'MILES DAVIS', 'kind of blue');
@@ -2591,6 +2614,7 @@ export const COMPROVACIONS = [
   ...OBRA_XIX,    // l'obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
   ...OBRA_XX,     // l'obra XX: la marca dins la portada i l'ordre dels contextos (ACT-1073)
   ...OBRA_XXI,    // l'obra XXI: la fulla de sortida, primer els tags i la nota al final (ACT-1077)
+  ...OBRA_XXII,   // l'obra XXII: contextos en substantius, Llit, un sol llindar i la rotació d'un grup a l'Historial (ACT-1080 a ACT-1084)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

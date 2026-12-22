@@ -28,8 +28,9 @@ export async function fesFoto() {
   db.run('SAVEPOINT f');
   db.run(`UPDATE edicio SET emparellaments = CASE id WHEN 2 THEN '["Careful Now"]' WHEN 3 THEN '["Careful Now (Unmasked)"]' WHEN 6 THEN '["Infinitati"]' END WHERE id IN (2, 3, 6)`);
   E.desaScrobbles(lb)(db);
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   const ids = db.exec("SELECT id FROM scrobble WHERE artista NOT LIKE 'Beck%'")[0].values.map(v => v[0]);
-  E.contesta(ids, 'A casa', 'Despert')(db);
+  E.contesta(ids, 'Casa', 'Despert')(db);
   E.recalcula(db);
   db.run('RELEASE f');
   const bytes = db.export(); db.close();

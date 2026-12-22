@@ -29,6 +29,7 @@ export const OBRA_V = [
       d.exec(MIGRACIONS[14]); return d.exec('SELECT id, data_ordre_rotacio FROM edicio ORDER BY id')[0].values; });
     igual(JSON.stringify(r), JSON.stringify([[1, '2026-11-01T10:00:00.000Z'], [2, null]]), 'Edició.data_ordre_rotacio després de migrar (en rotació: la de referència; fora: buida)');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'l\'ordre de Rotació (ACT-856 a): treure i cancel·lar, i «Encara no», no el pugen; entrar sí; de la safata, a l\'hora de l\'escolta', sintetic: true, async fes({ pagina, esperaDesat, consulta }) {
     // Dos discos nous que entren a mà: el segon, a dalt (entrar mou l'ordre).
     const a = await fes(pagina, "return D.posaEnRotacio({ art: 'Banc V', tit: 'Ordre A', min: 40, canal: 'amazon' })(db).id;");
@@ -54,7 +55,7 @@ export const OBRA_V = [
     o = await ordre(pagina); igual(o[0], 'Ordre A', 'A, després d\'un toc de ▶, a dalt');
     // De la safata (E.respon7 «sí»): un disc fora de rotació amb una escolta d'ahir entra a l'hora de l'escolta, no a dalt.
     const c = await fes(pagina, `const id = D.posaEnRotacio({ art: 'Banc V', tit: 'Ordre C', min: 40, canal: 'amazon' })(db).id; D.treu(id)(db);
-      db.run("INSERT INTO escolta (edicio_id, data_hora, context, completitud, origen) VALUES (?, ?, 'A casa', 1, 'a mà')", [id, new Date(Date.now() - 86400e3).toISOString()]);
+      db.run("INSERT INTO escolta (edicio_id, data_hora, context, completitud, origen) VALUES (?, ?, 'Casa', 1, 'a mà')", [id, new Date(Date.now() - 86400e3).toISOString()]);
       E.respon7(id, true)(db); return id;`);
     o = await ordre(pagina);
     cal(o.indexOf('Ordre C') > o.indexOf('Ordre A') && o.indexOf('Ordre C') > o.indexOf('Ordre B'), `C, entrat des de la safata amb una escolta d'ahir, sota A i B: ${o.slice(0, 6).join(' · ')}`);

@@ -97,7 +97,8 @@ export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5, fi
   const PARAULES = ['Silent', 'Structures', 'Flight', 'Light', 'Ocean', 'Night', 'Glass', 'Mirror', 'Forest', 'Stone', 'River', 'Echo',
     'Drift', 'Horizon', 'Winter', 'Salt', 'Ash', 'Signal', 'Field', 'Pulse', 'Garden', 'Shadow', 'Morning', 'Dust', 'Ember', 'Cloud'];
   const BR = ['Ambient', 'Jazz', 'Clàssica', 'Rock', 'Electrònica', 'Neoclàssica', 'Progressiu', 'Folk / cantautor', 'Krautrock', 'Post-rock'];
-  const CTX = ['Treballant', 'A casa', 'Caminant / pel carrer', 'Avió / Tren / Bus', 'Dormir', 'Escolta activa', 'Conduint (sol)', 'Llegir'];
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
+  const CTX = ['Feina', 'Casa', 'Passeig', 'Avió / Tren / Bus', 'Llit', 'Escolta activa', 'Cotxe (sol)', 'Lectura'];
   const inici = ara - anys * 365 * D;
   db.exec('BEGIN');
   const run = (sql, p = []) => db.run(sql, p);
@@ -139,6 +140,7 @@ export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5, fi
   for (let i = 0; i < 3000; i++) run('INSERT INTO puntuacio (edicio_id, valor, data) VALUES (?, ?, ?)', [entre(1, edId), entre(0, 5), iso(inici + atzar() * (ara - inici))]);
   // Les escoltes: cada dia, de dues a quatre sessions, cada una d'un a tres discos; tres de cada cinc, de la rotació.
   const rotacio = eds.filter(e => e.rot);
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   const st = db.prepare(`INSERT OR IGNORE INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, caa_release_mbid,
                          estat, context, atencio, resposta_de) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
   for (let dia = 0; dia < anys * 365; dia++) {
@@ -166,7 +168,7 @@ export async function arxiuGran(ara = Date.now(), { discos = 10000, anys = 5, fi
         for (let p = 1; p <= fins; p++) {
           const pista = Math.round(durada * p / np) - Math.round(durada * (p - 1) / np);
           st.run([compte, iso(t), desconegut ? 'Artista desconegut' : 'Artista', `Pista ${p}`, album, pista, `msid-${e.id}-${p}`, atzar() < 0.3 ? 'caa-' + e.id : null,
-                  resolt ? 'resolt' : 'pendent', resolt ? ctx : null, resolt ? (ctx === 'Dormir' ? 'Dormir' : 'Efectes plens') : null, resolt ? 'targeta' : null]);
+                  resolt ? 'resolt' : 'pendent', resolt ? ctx : null, resolt ? (ctx === 'Llit' ? 'Dormir' : 'Efectes plens') : null, resolt ? 'targeta' : null]);
           t += pista;
         }
       }

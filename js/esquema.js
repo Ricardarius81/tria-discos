@@ -3,6 +3,16 @@
 // si cal canviar alguna cosa, s'afegeix una migració nova al final.
 // Les llistes es desen com a text JSON. Les dates, com a text ISO 8601 en UTC.
 
+// Per a l'estructura 19 (obra XXII, ACT-1080): el nom vell de cada context i el nou. Els que no hi surten no canvien.
+export const CONTEXTOS_V19 = [['A casa', 'Casa'], ['Conduint (sol)', 'Cotxe (sol)'], ['Conduint (acompanyat)', 'Cotxe (acompanyat)'],
+  ['Llegir', 'Lectura'], ['Llegir acompanyat', 'Lectura acompanyada'], ['Treballant', 'Feina'], ['Al gimnàs', 'Gimnàs'],
+  ['Netejar / Cuinar', 'Neteja / Cuina'], ['Caminant / pel carrer', 'Passeig'], ['Dormir', 'Llit'], ['Malalt al llit', 'Llit']];
+// De les 21:00 a les 6:00, hora d'Espanya (ACT-1084). Les hores de l'arxiu són UTC: +2 de l'últim diumenge de març a l'últim
+// d'octubre (01:00 UTC), +1 la resta de l'any. Amb SQL, sense dependre de la zona horària del mòbil que obre l'arxiu.
+const HORA_ES = c => `CAST(strftime('%H', ${c}, CASE WHEN ${c} >= date(strftime('%Y', ${c}) || '-04-01', 'weekday 0', '-7 days') || 'T01'
+    AND ${c} < date(strftime('%Y', ${c}) || '-11-01', 'weekday 0', '-7 days') || 'T01' THEN '+2 hours' ELSE '+1 hours' END) AS INTEGER)`;
+const DE_NIT = c => `(${HORA_ES(c)} >= 21 OR ${HORA_ES(c)} < 6)`;
+
 export const MIGRACIONS = [
   // v1 · el model del §8.3 que fa servir el Faristol mínim (v1.33-v1.37)
   `
@@ -332,6 +342,20 @@ export const MIGRACIONS = [
   `
   UPDATE scrobble SET context = 'Estudi cant' WHERE context = 'A casa' AND atencio = 'Estudi cant';
   UPDATE escolta SET context = 'Estudi cant' WHERE context = 'A casa' AND atencio = 'Estudi cant';
+  `,
+  // v19 · obra XXII (ACT-1080, ACT-1084): els contextos, tots substantius, i Llit en lloc de Dormir i de Malalt al llit. Es
+  //   canvien els noms desats a scrobble, escolta i pila.contextos; Escolta.atencio no es toca, llevat de les de sota.
+  //   Les escoltes velles de Llegir que van començar entre les 21:00 i les 6:00, hora d'Espanya, passen a Llit amb
+  //   l'atenció Dormir (ACT-1084): mana l'inici de l'escolta (escolta.data_hora), i hi van totes les seves pistes, perquè
+  //   el recàlcul treu l'escolta de les pistes. Una pista sense escolta es mira per la seva hora. Puja CALCUL (10).
+  `
+  UPDATE scrobble SET context = 'Llit', atencio = 'Dormir' WHERE context = 'Llegir' AND escolta_id IN (SELECT id FROM escolta WHERE ${DE_NIT('data_hora')});
+  UPDATE scrobble SET context = 'Llit', atencio = 'Dormir' WHERE context = 'Llegir' AND (escolta_id IS NULL OR escolta_id NOT IN (SELECT id FROM escolta)) AND ${DE_NIT('listened_at')};
+  UPDATE escolta SET context = 'Llit', atencio = 'Dormir' WHERE context = 'Llegir' AND ${DE_NIT('data_hora')};
+  ${CONTEXTOS_V19.map(([vell, nou]) => `UPDATE scrobble SET context = '${nou}' WHERE context = '${vell}';
+  UPDATE escolta SET context = '${nou}' WHERE context = '${vell}';
+  UPDATE pila SET contextos = replace(contextos, '"${vell}"', '"${nou}"');`).join('\n  ')}
+  UPDATE pila SET contextos = replace(replace(contextos, '"Llit","Llit"', '"Llit"'), '"Llit", "Llit"', '"Llit"');
   `
 ];
 

@@ -551,6 +551,11 @@ function filaHistorial(f) {
   const d = D.fitxa(db(), f.edicio_id);
   return d ? { ...f, d, titol: d.titol, art: d.art, min: d.min } : null;
 }
+// Obra XXII (ACT-1082 1): l'estat de rotació de la fila d'un grup, dels discos de la fila (l'última tirada, els del mosaic), no
+// del grup sencer. Tots: «en rotació», com a les altres files; només alguns: «2 de 3 en rotació»; cap: res, i sense
+// «＋ Rotació», perquè la fila no sap a quin disc aplicar-lo. «2 de 3» va sobre «en rotació», en dues línies: en una, la columna
+// de la dreta s'eixamplava i partia «1 escolta» i el títol. Camp: Edició.rotacio_actual.
+const rotacioDelGrup = m => { const n = m.filter(x => x.rotacio_actual).length; return !n ? '' : n === m.length ? 'en rotació' : `${n} de ${m.length}<br>en rotació`; };
 function nomsPerCercar() {
   const st = db().prepare(`SELECT e.id, a.titol, ar.nom_canonic AS art FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id`);
   const m = new Map(); while (st.step()) { const r = st.getAsObject(); m.set(r.id, r.art + ' ' + r.titol); } st.free();
@@ -580,13 +585,14 @@ function pintaHistorial() {
     if (f.grup) {
       const cob = f.membres.find(x => x.portada)?.portada;
       const fons = cob && I.adreca(cob) ? `--img:url('${esc(I.adreca(cob))}')` : '';
+      const enRot = rotacioDelGrup(f.membres);
       h += `<div class="hfila" style="${fons}">
         <button class="hcap" data-fitxagrup="${esc(f.grup)}" aria-label="Fitxa del grup ${esc(f.titol)}">
           <span class="hcob collage n${Math.min(f.membres.length, 4)}"><span class="trossos">${f.membres.slice(0, 4).map(x => `<span class="tros">${x.portada ? IMG(x.portada) : ''}</span>`).join('')}</span></span>
           <span class="htxt"><span class="htit">${esc(f.titol)}</span><span class="hart">${esc(f.art)}</span>
             <span class="hmeta"><u>${quan(f.darrera)}</u> · ${n}</span></span>
         </button>
-        <span class="hdreta">${f.min ? `<span class="hdur">${f.min}′</span>` : ''}</span><button class="hplay" data-hgrup="${esc(f.grup)}" aria-label="Escoltar ${esc(f.titol)}">▶</button>
+        <span class="hdreta">${f.min ? `<span class="hdur">${f.min}′</span>` : ''}${enRot ? `<span class="hja hja-grup">${enRot}</span>` : ''}</span><button class="hplay" data-hgrup="${esc(f.grup)}" aria-label="Escoltar ${esc(f.titol)}">▶</button>
       </div>`;
       continue;
     }
@@ -961,7 +967,7 @@ function cuaSafata() {
 }
 function xipsContext(clau, c, cap) {
   const tmp = estat.ctxTmp?.[clau];
-  if (tmp) return `<p class="sf-q">${tmp === 'No ho sé' ? 'I com ho escoltaves?' : 'A casa: com ho escoltaves?'}</p>
+  if (tmp) return `<p class="sf-q">${tmp === 'No ho sé' ? 'I com ho escoltaves?' : 'Casa: com ho escoltaves?'}</p>
     <div class="sf-chips">${E.ATENCIONS.map(([b]) => `<button data-sfatencio="${clau}|${b}">${b}</button>`).join('')}</div>
     <button class="sf-link" data-sfctxdesfes="${clau}">Canvia el lloc</button>`;
   const tots = estat.ctxTots?.[clau], llista = tots ? E.ordreContextos(db()) : E.habituals(db());   // obra XX (ACT-1073): desplegada, en l'ordre de la plegada
@@ -1706,7 +1712,7 @@ function fullTags(d) {
 // escolta deixa corregir el context i l'atenció de cada tros (Ricard: «asi puedo retocar cosas de la safata que tal vez puse
 // mal y ya no he vuelto a ver»). Compleix el símptoma escrit per a la fila del grup de l'Historial: el total va a la fitxa.
 const pct = x => Math.round(Math.min(x, 1) * 100) + ' %';
-const ctxTxt = t => t.context ? esc(t.context) + (t.atencio && t.atencio !== 'Efectes plens' && t.context !== 'Dormir' ? ' · ' + esc(t.atencio) : '') : '<i>sense contestar</i>';
+const ctxTxt = t => t.context ? esc(t.context) + (t.atencio && t.atencio !== 'Efectes plens' && t.context !== 'Llit' ? ' · ' + esc(t.atencio) : '') : '<i>sense contestar</i>';
 function textEscolta(x) {
   const n = x.trossos.length;
   return x.compta ? (x.sencera ? 'sencera' : 'compta · ' + pct(x.cobertura)) + (n > 1 ? `, en ${n} trossos` : '') : 'a mitges · ' + pct(x.cobertura);
@@ -1723,7 +1729,7 @@ function fullEscoltes(d) {
       <span class="ctx">${textEscolta(x)}<small>${[...new Set(x.trossos.map(ctxTxt))].join(' + ')}${x.fisica ? ' · física' : x.ama ? ' · a mà' : ''}</small></span>
       <button class="modifica" data-corregeix="${d.id}|${x.u}">Modifica</button></div></li>`).join('')}</ul>`
       : '<p class="gris">Encara no n\'hi ha cap.</p>'}
-    <p class="gris" style="font-size:12px;margin-top:10px">«Modifica» corregeix el context o l'atenció d'una escolta. Es torna a calcular: passar-la a Dormir canvia si compta.</p>`, true);
+    <p class="gris" style="font-size:12px;margin-top:10px">«Modifica» corregeix el context d'una escolta.</p>`, true);
   tornaA(d.id);
 }
 // L'escolta a mà (obra II, ACT-839, ACT-840 2): CD, vinil o streaming (i el canal), l'inici «ara menys la durada», el context
@@ -2803,7 +2809,7 @@ document.addEventListener('click', e => {
     fes(E.contesta(ids, ctx, null, deQui(clau)), ctx === 'No ho sé' ? 'No ho sé' : ctx); return; }
   if (d.sfatencio) { const [clau, b] = d.sfatencio.split('|'), ctx = estat.ctxTmp?.[clau]; if (!ctx) return; delete estat.ctxTmp[clau];
     const ids = idsDe(clau, tgDe(clau)); if (!ids.length) return;
-    fes(E.contesta(ids, ctx, b, deQui(clau)), r => r.ctx === 'Dormir' && ctx === 'A casa' ? 'A casa, dormint: queda com a Dormir' : ctx + ' · ' + b); return; }
+    fes(E.contesta(ids, ctx, b, deQui(clau)), r => r.ctx === 'Llit' && ctx === 'Casa' ? 'Casa, dormint: queda com a Llit' : ctx + ' · ' + b); return; }
   if (d.sfctxdesfes) { delete estat.ctxTmp[d.sfctxdesfes]; pintaSafata(); return; }
   if (d.sftots) { (estat.ctxTots ||= {})[d.sftots] = true; pintaSafata(); return; }
   if (d.sfsepara) { (estat.separades ||= new Set()).add(+d.sfsepara); pintaSafata(); return; }

@@ -38,6 +38,7 @@ export const OBRA_II = [
     const r = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); const x = E.escoltesDeLEdicio(A.estat.db, id); return { c: x.compten, f: x.escoltes[0]?.fisica }; }, id);
     igual(JSON.stringify(r), JSON.stringify({ c: 1, f: true }), 'compta com una escolta, i és física (CD)');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'escolta a mà (ACT-839): amb streaming es tria el canal d\'escolta (Escolta.canal), l\'inici es pot canviar, i no és física', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = await posa(pagina, 'Banc Artista Ma2', 'Banc Disc Ma2', 30); await esperaDesat(); await reobre(pagina);
     await obreFullMa(pagina, id);
@@ -47,7 +48,7 @@ export const OBRA_II = [
     igual(await pagina.inputValue('#selAppMa'), 'amazon', 'per defecte, el canal del disc (Edició.App d\'escolta)');
     await pagina.selectOption('#selAppMa', 'youtube'); await pagina.fill('#inIniciMa', '2026-11-15T21:30');
     // Obra X (ACT-972): el context Dormir dona l'atenció Dormir; abans era «A casa» + «Dormint».
-    await pagina.selectOption('#selCtxMa', 'Dormir');
+    await pagina.selectOption('#selCtxMa', 'Llit');
     await pagina.click(`#full [data-desaescoltama="${id}"]`); await esperaDesat();
     const e = consulta(`SELECT canal, origen, atencio, data_hora FROM escolta WHERE edicio_id = ${id}`)[0];
     igual(JSON.stringify([e.canal, e.origen, e.atencio]), JSON.stringify(['youtube', 'a mà', 'Dormir']), 'Escolta.canal, origen i atencio');
@@ -56,12 +57,13 @@ export const OBRA_II = [
     const f = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); return E.escoltesDeLEdicio(A.estat.db, id).escoltes[0]?.fisica; }, id);
     igual(f, false, 'una escolta d\'streaming a mà no és física');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'escolta a mà (ACT-840 2): si ja hi ha una escolta de ListenBrainz del disc a prop d\'aquesta hora, avisa i no l\'apunta fins que es confirma', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = await posa(pagina, 'Banc Artista Dup', 'Banc Disc Dup', 40); await esperaDesat();
     await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21');
       await A.canvia(db => db.run("INSERT INTO escolta (edicio_id, data_hora, canal, completitud, origen) VALUES (?, ?, 'App', 1, 'listenbrainz')", [id, new Date(Date.now() - 45 * 60000).toISOString()])); }, id);
     await esperaDesat(); await reobre(pagina); await obreFullMa(pagina, id);
-    await pagina.selectOption('#selCtxMa', 'Treballant'); await pagina.click(`#full [data-desaescoltama="${id}"]`);
+    await pagina.selectOption('#selCtxMa', 'Feina'); await pagina.click(`#full [data-desaescoltama="${id}"]`);
     await pagina.waitForSelector('#avisDupMa', { state: 'visible' });
     igual(consulta(`SELECT COUNT(*) AS n FROM escolta WHERE edicio_id = ${id} AND origen = 'a mà'`)[0].n, 0, 'sense confirmar, no s\'apunta');
     await pagina.click(`#full [data-desaescoltama="${id}"][data-forca]`); await esperaDesat();

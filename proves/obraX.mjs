@@ -47,24 +47,26 @@ export const OBRA_X = [
     igual(JSON.stringify(r.s), esperat, 'Scrobble.context després de migrar');
     igual(JSON.stringify(r.e), esperat, 'Escolta.context després de migrar');
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'contextos (ACT-971): els sis habituals compten només els últims 14 dies (Escolta.context, data_hora)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const ed = consulta('SELECT id FROM edicio ORDER BY id LIMIT 1')[0].id;
     // Platja, moltes fa 20 dies; Al gimnàs, poques fa 2 dies.
     await fes(pagina, `const ins = (d, c) => db.run("INSERT INTO escolta (edicio_id, data_hora, context, atencio, completitud, origen) VALUES (?, ?, ?, 'Efectes plens', 1, 'a mà')", [arg.ed, d, c]);
-      for (let i = 0; i < 30; i++) ins(arg.vell, 'Platja'); for (let i = 0; i < 2; i++) ins(arg.nou, 'Al gimnàs');`, { ed, vell: fa(20), nou: fa(2) });
+      for (let i = 0; i < 30; i++) ins(arg.vell, 'Platja'); for (let i = 0; i < 2; i++) ins(arg.nou, 'Gimnàs');`, { ed, vell: fa(20), nou: fa(2) });
     await esperaDesat();
     const h = await llegeix(pagina, 'return E.habituals(db);');
     igual(h.length, 6, 'quants habituals');
-    cal(h.includes('Al gimnàs'), 'Al gimnàs (2 escoltes fa 2 dies) hi ha de ser: ' + h.join(', '));
+    cal(h.includes('Gimnàs'), 'Gimnàs (2 escoltes fa 2 dies) hi ha de ser: ' + h.join(', '));
     cal(!h.includes('Platja'), 'Platja (30 escoltes fa 20 dies) no hi ha de ser: ' + h.join(', '));
     igual(await llegeix(pagina, 'return E.FINESTRA_HABITUALS;'), 14, 'la finestra, en dies');
-    await fes(pagina, "db.run(\"DELETE FROM escolta WHERE origen = 'a mà' AND context IN ('Platja', 'Al gimnàs') AND edicio_id = ?\", [arg]);", ed);
+    await fes(pagina, "db.run(\"DELETE FROM escolta WHERE origen = 'a mà' AND context IN ('Platja', 'Gimnàs') AND edicio_id = ?\", [arg]);", ed);
     await esperaDesat();
   } },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'atenció (ACT-972): ja no es pregunta; Estudi cant és context de la safata, no de petició, i dona l\'atenció Estudi cant', sintetic: true, async fes({ pagina }) {
-    const r = await llegeix(pagina, `return { casa: E.preguntaAtencio('A casa'), nose: E.preguntaAtencio('No ho sé'), safata: E.CONTEXTOS.includes('Estudi cant'),
-      peticio: E.CONTEXTOS_PETICIO.includes('Estudi cant'), at: ['Estudi cant', 'Dormir', 'A casa', 'No ho sé'].map(E.atencioDe), n: E.CONTEXTOS.length - E.CONTEXTOS_PETICIO.length };`);
-    igual(r.casa, false, '«A casa» pregunta l\'atenció'); igual(r.nose, false, '«No ho sé» pregunta l\'atenció');
+    const r = await llegeix(pagina, `return { casa: E.preguntaAtencio('Casa'), nose: E.preguntaAtencio('No ho sé'), safata: E.CONTEXTOS.includes('Estudi cant'),
+      peticio: E.CONTEXTOS_PETICIO.includes('Estudi cant'), at: ['Estudi cant', 'Llit', 'Casa', 'No ho sé'].map(E.atencioDe), n: E.CONTEXTOS.length - E.CONTEXTOS_PETICIO.length };`);
+    igual(r.casa, false, '«Casa» pregunta l\'atenció'); igual(r.nose, false, '«No ho sé» pregunta l\'atenció');
     igual(r.safata, true, 'Estudi cant a la llista de la safata'); igual(r.peticio, false, 'Estudi cant a la llista de petició'); igual(r.n, 1, 'diferència entre les dues llistes');
     igual(JSON.stringify(r.at), JSON.stringify(['Estudi cant', 'Dormir', 'Efectes plens', 'Efectes plens']), 'Escolta.Atenció que surt del context');
   } },

@@ -4,6 +4,7 @@ const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b
 
 export const OBRA_D = [
   { bloc: 'obra D: el repàs (ACT-815)' },
+  // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'repàs (ACT-815): després d\'una escolta que compta, només pistes ja sonades dins de 15 h i per sota del 50 % no fan escolta; al 50 % o passades les 15 h, sí', sintetic: true, async fes({ pagina, consulta }) {
     // Discos de 12′ (quatre pistes de 3′), lluny de tota la resta (dies 60 a 54, compte crimsonnnnfeina). Cada pista va a
     // l'hora que diu el seu tram: [pista, dia, minuts després de l'inici del dia triat].
@@ -19,7 +20,7 @@ export const OBRA_D = [
           db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments) VALUES (?, 12, 0, 'amazon', ?)`, [al, JSON.stringify([titol])]);
           const t0 = Date.now() - dia * 864e5;
           pistes.forEach(([i, min]) => db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio)
-            VALUES ('crimsonnnnfeina', ?, 'Banc Repàs', ?, ?, 180000, ?, 'resolt', 'A casa', 'Efectes plens')`,
+            VALUES ('crimsonnnnfeina', ?, 'Banc Repàs', ?, ?, 180000, ?, 'resolt', 'Casa', 'Efectes plens')`,
             [new Date(t0 + min * 60000).toISOString(), titol + ' ' + i, titol, 'msid-' + titol + '-' + i]));
         };
         disc('Disc Dutxa', 60, [[0, 0], [1, 3], [2, 6], [3, 9], [0, 129]]);

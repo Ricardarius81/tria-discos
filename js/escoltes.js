@@ -103,7 +103,7 @@ export const ESPERA_DISC = 5 * MIN;       // ACT-528: un disc d'una sessió que 
 let darreraLectura;
 export const fixaLectura = t => { darreraLectura = Number.isFinite(t) && t > 0 ? t : null; };
 const finsA = (ara, llegit) => llegit === undefined ? ara : Math.min(ara, llegit ?? -Infinity);
-export const LLINDAR = 0.75, LLINDAR_DORMIR = 0.5;
+export const LLINDAR = 0.75;   // un de sol, també en mode Dormir (ACT-1081, obra XXII); abans, Dormir comptava amb el 50 %
 // ACT-695 i ACT-696 (8-11, Ricard): una escolta és sencera quan la seva cobertura (la suma d'Escolta.completitud dels seus
 // trossos, sense dividir pel llindar) arriba a 0,95; passa de 1,05, la durada de la fitxa és sospitosa de curta.
 // Mesurat a l'arxiu el 8-11: les escoltes senceres de veritat donen entre 0,984 i 1,018 (durades en minuts arrodonits).
@@ -291,17 +291,16 @@ function cronologia(scr) {
   return scr;
 }
 
-// Dormir compta amb el 50 % (§8.5, §4.6). Mentre la targeta és pendent no se sap si dormia: es calcula amb el 75 % (ACT-447).
-// Des de l'estructura 6 (ACT-585), el que compta és l'escolta sencera (la unió), no el tros. Llindar mixt: cada tros pesa
-// la seva completitud dividida pel seu llindar, i la unió compta si la suma arriba a 1. Un tros sol que arriba al seu
-// llindar pesa 1: la regla d'abans és el cas d'un sol tros. Una escolta física (sense unió) es mira sola, com abans.
-const llindarDe = at => at === 'Dormir' ? LLINDAR_DORMIR : LLINDAR;
-const PES = x => `(${x}.completitud / (CASE WHEN ${x}.atencio = 'Dormir' THEN ${LLINDAR_DORMIR} ELSE ${LLINDAR} END))`;
+// Un sol llindar, el 75 %, en tots els modes d'atenció (ACT-1081, obra XXII; §8.5, §4.6). Fins a CALCUL 9, el mode Dormir
+// comptava amb el 50 %, pel temporitzador, que Ricard gairebé no fa servir.
+// Des de l'estructura 6 (ACT-585), el que compta és l'escolta sencera (la unió), no el tros: cada tros pesa la seva
+// completitud dividida pel llindar, i la unió compta si la suma arriba a 1. Una escolta física (sense unió) es mira sola.
+const PES = x => `(${x}.completitud / ${LLINDAR})`;
 const PROU = 1 - 1e-9;                     // la suma de quocients pot quedar a una milionèsima d'1 per l'arrodoniment
 // Una escolta apuntada a mà (ACT-837, estructura 13): Escolta.origen 'a mà'. Una fila sense origen (escrita per codi d'abans
 // de l'estructura 13, o a mà a la base) es jutja com abans: sense cap pista lligada. Així cap fila vella queda òrfena.
 export const SQL_A_MA = `(origen = 'a mà' OR (origen IS NULL AND id NOT IN (SELECT escolta_id FROM scrobble WHERE escolta_id IS NOT NULL)))`;
-export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LLINDAR} OR (s.atencio = 'Dormir' AND s.completitud >= ${LLINDAR_DORMIR}))
+export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LLINDAR})
   ELSE (SELECT SUM(${PES('x')}) FROM escolta x WHERE x.unio = s.unio) >= ${PROU} END)`;
 // La marca del càlcul (ACT-700, 8-11): les escoltes es van calcular amb aquesta estructura i aquestes regles.
 // Abans, només es tornaven a calcular quan arribaven pistes noves, en confirmar un emparellament o en canviar una durada:
@@ -313,7 +312,7 @@ export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LL
 // canviï una regla de recalcula, i també quan una migració canviï alguna cosa que recalcula llegeix (la migració el puja
 // ella mateixa, al mateix canvi). El banc ho vigila: migra una foto de l'arxiu sintètic feta amb l'estructura anterior,
 // ho torna a calcular tot i, si surt diferent i CALCUL no ha pujat, falla.
-export const CALCUL = 9;   // 9: ACT-947, la Part per les seves pistes (obra IX b) · 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
+export const CALCUL = 10;  // 10: ACT-1081, un sol llindar del 75 %, i els contextos de l'estructura 19 (obra XXII) · 9: ACT-947, la Part per les seves pistes (obra IX b) · 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
                            // 4: ACT-730, l'última pista comptada de fiat es pot reprendre 7 dies · 5: ACT-777, l'acte del nom de la pista
 const MARCA = 'calcul-escoltes';
 const marcaDelCodi = () => String(CALCUL);
@@ -410,7 +409,7 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
   const complDe = (u, t) => u.durada ? Math.round(sonatDe(u, t) / (u.durada * MIN) * 1000) / 1000 : null;
   const cobertura = u => [...u.trossos.values()].reduce((x, t) => x + (complDe(u, t) ?? 0), 0);
   const clauDe = (u, s) => { const i = u.pistes.findIndex(p => mateixaPista(p, s)); return i; };
-  const compta = u => [...u.trossos.values()].reduce((x, t) => x + (complDe(u, t) ?? 0) / llindarDe(t.at), 0) >= PROU;
+  const compta = u => [...u.trossos.values()].reduce((x, t) => x + (complDe(u, t) ?? 0) / LLINDAR, 0) >= PROU;
   // Completar (ACT-701, 8-11, Ricard: OK a la proposta de Claude i als 7 dies): quan la finestra de 15 hores ja ha passat,
   // una unió que no compta (suma de completitud/llindar < 1, com SQL_COMPTA) no es tanca si la pista nova arriba dins dels
   // 7 dies (FINESTRA_COMPLETAR) des de la seva última pista: la pista hi entra, sense repetir pista (mateixaPista), i la
@@ -725,9 +724,9 @@ export function escoltesDeLEdicio(db, edicioId) {
     // ACT-837 (dues feines d'una paraula): «física» és Escolta.canal CD o vinil; «a mà» (Escolta.origen) és la que compta sola.
     const fisica = tr.every(t => t.canal === 'CD' || t.canal === 'vinil'), ama = tr.every(t => t.origen === 'a mà' || (t.origen == null && !t.pistes));
     const cob = tr.reduce((x, t) => x + (t.completitud ?? 0), 0);
-    const compta = f => (f.completitud ?? 0) / llindarDe(f.atencio);
+    const compta = f => (f.completitud ?? 0) / LLINDAR;
     const comptaU = ama && tr.length === 1 && cap.unio === null
-      ? (cap.completitud ?? 0) >= LLINDAR || (cap.atencio === 'Dormir' && (cap.completitud ?? 0) >= LLINDAR_DORMIR)
+      ? (cap.completitud ?? 0) >= LLINDAR
       : tr.reduce((x, t) => x + compta(t), 0) >= PROU;
     return { u, data: cap.data_hora, trossos: tr, fisica, ama, cobertura: Math.round(cob * 1000) / 1000, compta: comptaU, sencera: cob >= ENTERA - 1e-9 };
   });
@@ -742,13 +741,13 @@ export function escoltesDeLEdicio(db, edicioId) {
 }
 // Corregir el context i l'atenció d'un tros des de la fitxa (ACT-736): «Lo corregido se escribe en los scrobbles de ese
 // tramo, que es como viaja lo contestado en la safata, y se recalcula». És contesta() sobre les pistes del tros, com un
-// disc sol ('disc', ACT-537). Pasar una escolta a Dormir canvia si compta (el 50 %). Una escolta física, sense pistes,
+// disc sol ('disc', ACT-537). Una escolta física, sense pistes,
 // es corregeix a la mateixa Escolta. Després de recalcular, els id de les escoltes canvien: la pantalla torna a llegir.
 export const corregeixEscolta = (escoltaId, context, atencioBoto = null) => db => {
   const ids = files(db, 'SELECT id FROM scrobble WHERE escolta_id = ?', [escoltaId]).map(r => r.id);
   if (ids.length) return contesta(ids, context, atencioBoto, 'disc')(db);
   let ctx = context, at = atencioBoto ? (ATENCIONS.find(([b]) => b === atencioBoto)?.[1] || atencioBoto) : atencioDe(context);
-  if (ctx === 'A casa' && at === 'Dormir') ctx = 'Dormir';
+  if (ctx === 'Casa' && at === 'Dormir') ctx = 'Llit';
   db.run('UPDATE escolta SET context = ?, atencio = ? WHERE id = ?', [ctx, at, escoltaId]);
   return { ctx, at };
 };
@@ -827,14 +826,17 @@ export function preguntes2(db) {
 // ═════════ Pas dos: la safata viva (bloc 3.4) ═════════
 
 // Els contextos del §4.5, i els que refreden fort (columna Refredament), per a la pregunta 8.
-export const CONTEXTOS = ['A casa', 'Escolta activa', 'Conduint (sol)', 'Conduint (acompanyat)', 'Llegir', 'Llegir acompanyat',
-  'Dinar / sopar familiar', 'Treballant', 'Al gimnàs', 'Caminant / pel carrer', 'Netejar / Cuinar', 'Dutxa', 'Amor', 'Platja',
-  'Avió / Tren / Bus', 'Malalt al llit', 'Dormir', 'Estudi cant'];
+// Obra XXII (ACT-1080): tots són substantius. «Llit» és l'escena d'anar-se'n al llit (posar un disc, llegir una estona i
+// adormir-se, i també estar malalt): hereta les regles de Dormir i substitueix Dormir i Malalt al llit. «Dormir» queda
+// només com a mode d'atenció (Escolta.atencio). Els noms vells desats els canvia l'estructura 19.
+export const CONTEXTOS = ['Casa', 'Escolta activa', 'Cotxe (sol)', 'Cotxe (acompanyat)', 'Lectura', 'Lectura acompanyada',
+  'Dinar / sopar familiar', 'Feina', 'Gimnàs', 'Passeig', 'Neteja / Cuina', 'Dutxa', 'Amor', 'Platja',
+  'Avió / Tren / Bus', 'Llit', 'Estudi cant'];
 // Obra X (ACT-972): «Estudi cant» és un context només de la safata (contestar què va passar): no té fila al §4.5 i no es
 // demana mai (§4.3). Les Piles i, quan torni, La Gramola fan servir aquesta llista, la de petició, sense ell.
 export const CONTEXTOS_PETICIO = CONTEXTOS.filter(c => c !== 'Estudi cant');
-const FORT = new Set(['Escolta activa', 'Conduint (sol)', 'Al gimnàs', 'Caminant / pel carrer', 'Netejar / Cuinar', 'Avió / Tren / Bus']);
-const HABITUALS_INICI = ['Treballant', 'A casa', 'Caminant / pel carrer', 'Avió / Tren / Bus', 'Dormir', 'Escolta activa'];  // maqueta v13
+const FORT = new Set(['Escolta activa', 'Cotxe (sol)', 'Gimnàs', 'Passeig', 'Neteja / Cuina', 'Avió / Tren / Bus']);
+const HABITUALS_INICI = ['Feina', 'Casa', 'Passeig', 'Avió / Tren / Bus', 'Llit', 'Escolta activa'];  // maqueta v13
 // Els sis que més fa servir (v1.34): el recompte d'Escolta.Context. Mentre no n'hi ha prou, els de la maqueta.
 // Obra X (ACT-971): només els últims 14 dies (FINESTRA_HABITUALS), perquè s'adapti a l'ús d'ara: el viatge a St. Louis
 // deixava fora el gimnàs. SÍMPTOMA: un context que fa servir cada setmana surt dels sis. Camps: Escolta.context, data_hora.
@@ -861,10 +863,10 @@ export function ordreContextos(db, llista = CONTEXTOS, ara = Date.now()) {
 }
 // Els botons d'atenció i els seus valors no es diuen igual, i és expressament (pregunta 4).
 export const ATENCIONS = [['Despert', 'Efectes plens'], ['Dormint', 'Dormir'], ['Estudi cant', 'Estudi cant']];
-// L'atenció es deriva del context (pregunta 1). Obra X (ACT-972): ja no es pregunta mai. «A casa» és «a casa, despert»;
-// Dormir i Estudi cant són contextos propis; «No ho sé» és Efectes plens. Abans, «A casa» i «No ho sé» la preguntaven.
+// L'atenció es deriva del context (pregunta 1). Obra X (ACT-972): ja no es pregunta mai. «Casa» és «a casa, despert»;
+// Llit (que dona el mode Dormir) i Estudi cant són contextos propis; «No ho sé» és Efectes plens. Abans, «A casa» i «No ho sé» la preguntaven.
 export const preguntaAtencio = () => false;
-export const atencioDe = ctx => ctx === 'Dormir' ? 'Dormir' : ctx === 'Estudi cant' ? 'Estudi cant' : 'Efectes plens';
+export const atencioDe = ctx => ctx === 'Llit' ? 'Dormir' : ctx === 'Estudi cant' ? 'Estudi cant' : 'Efectes plens';
 
 // ───────── les targetes (§8.7, ACT-455 i ACT-456) ─────────
 // Una targeta acaba quan passen més de 30 minuts de silenci entre el final d'una pista (listened_at + duration_ms) i
@@ -1057,11 +1059,11 @@ export function veredicte(db, ara = Date.now()) {
 }
 
 // Contestar una targeta (o un disc d'una targeta separada): la resposta va a cada pista, i l'escolta es torna a calcular.
-// «A casa» + «Dormint» es reescriu a Dormir (pregunta 4, v1.10).
+// «Casa» + «Dormint» es reescriu a Llit (pregunta 4, v1.10; noms de l'obra XXII).
 // de: 'targeta' si es contesta la targeta sencera, 'disc' si es contesta un disc sol (ACT-528, ACT-537).
 export const contesta = (ids, context, atencioBoto = null, de = 'targeta') => db => {
   let ctx = context, at = atencioBoto ? (ATENCIONS.find(([b]) => b === atencioBoto)?.[1] || atencioBoto) : atencioDe(context);
-  if (ctx === 'A casa' && at === 'Dormir') ctx = 'Dormir';
+  if (ctx === 'Casa' && at === 'Dormir') ctx = 'Llit';
   const desDe = desDePistes(db, ids);   // ACT-738
   const st = db.prepare("UPDATE scrobble SET context = ?, atencio = ?, resposta_de = ?, estat = 'resolt' WHERE id = ? AND estat != 'ignorat'");
   for (const id of ids) st.run([ctx, at, de, id]);

@@ -382,6 +382,8 @@ body[data-estil="ricard"] .hmeta{color:rgba(255,255,255,.82); font-size:12.5px}
 body[data-estil="ricard"] .hmeta u{color:#fff; font-weight:600}
 body[data-estil="ricard"] .hrot{border:0; background:rgba(255,255,255,.93); color:#111; font-weight:700; font-size:11.5px; padding:5px 10px; border-radius:14px}
 body[data-estil="ricard"] .hja{color:#fff; font-size:11.5px; padding:0}
+/* Obra XXII (ACT-1082): «2 de 3» sobre «en rotació» a la fila d'un grup, a l'amplada de les altres files. */
+.hja-grup{text-align:right; line-height:1.2; margin-top:-2px}
 /* preferents */
 body[data-estil="ricard"] .files{border-top:0}
 body[data-estil="ricard"] .foto{width:54px; height:54px; flex-basis:54px}
