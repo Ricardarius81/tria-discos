@@ -39,6 +39,7 @@ import { OBRA_XIX } from './obraXIX.mjs';
 import { OBRA_XX } from './obraXX.mjs';
 import { OBRA_XXI } from './obraXXI.mjs';
 import { OBRA_XXII } from './obraXXII.mjs';
+import { OBRA_XXIII } from './obraXXIII.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2615,6 +2616,7 @@ export const COMPROVACIONS = [
   ...OBRA_XX,     // l'obra XX: la marca dins la portada i l'ordre dels contextos (ACT-1073)
   ...OBRA_XXI,    // l'obra XXI: la fulla de sortida, primer els tags i la nota al final (ACT-1077)
   ...OBRA_XXII,   // l'obra XXII: contextos en substantius, Llit, un sol llindar i la rotació d'un grup a l'Historial (ACT-1080 a ACT-1084)
+  ...OBRA_XXIII,  // l'obra XXIII: la pregunta 15, els tags que un context exigeix, a la safata (ACT-1090)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

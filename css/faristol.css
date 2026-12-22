@@ -1201,6 +1201,8 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .fr-bt button{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;
   background:transparent; color:var(--os); border:1px solid var(--vora-2)}
 .fr-bt button.principal{background:var(--accent); border-color:var(--accent); color:var(--fons); font-weight:600}
+/* Obra XXIII (ACT-1090): la mateixa franja, a la safata, que no té la barra de sota */
+.franja-tags{bottom:env(safe-area-inset-bottom,0px); margin:16px 0 0}
 /* a baix a la dreta de la portada (el marge en % es compta sobre l'amplada, i la portada és quadrada): a dalt a l'esquerra
    hi ha la icona de les Piles, a dalt a la dreta el ▶ i a baix a l'esquerra la durada.
    Obra XX (ACT-1073): sencera dins de la portada, a 6 px del racó, com la durada (abans en sortia 6 px per cada banda) */
