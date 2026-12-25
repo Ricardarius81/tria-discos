@@ -16,3 +16,24 @@ export const ajusta793 = db => {
   db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_793, JSON.stringify({ data: ara, discos: n })]);
   return n;
 };
+
+// ACT-1092 (decisió de Ricard, 25-12): en corregir l'artista de Pop Ambient 2027, l'app va rebatejar Kenneth James Gibson com a
+// Various Artists i va desar el seu nom com a variant: qualsevol disc seu hauria entrat com a Various Artists. Es treu la
+// variant i torna a tenir fitxa. Només mira si la variant hi és, i un sol cop (marca a meta): sense res a canviar no escriu.
+export const AJUST_GIBSON = 'ajust-gibson-1092';
+const GIBSON = 'Kenneth James Gibson';
+const varisAmbGibson = db => {
+  const st = db.prepare("SELECT id, variants FROM artista WHERE nom_canonic = 'Various Artists' AND variants LIKE ?"); st.bind(['%"' + GIBSON + '"%']);
+  const r = st.step() ? st.getAsObject() : null; st.free(); return r;
+};
+export const calGibson = db => {
+  const st = db.prepare('SELECT 1 FROM meta WHERE clau = ?'); st.bind([AJUST_GIBSON]); const fet = st.step(); st.free();
+  return !fet && !!varisAmbGibson(db);
+};
+export const ajustaGibson = db => {
+  const v = varisAmbGibson(db); if (!v) return;
+  const q = JSON.parse(v.variants).filter(x => x !== GIBSON);
+  db.run('UPDATE artista SET variants = ? WHERE id = ?', [q.length ? JSON.stringify(q) : null, v.id]);
+  db.run('INSERT INTO artista (nom_canonic) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM artista WHERE nom_canonic = ?)', [GIBSON, GIBSON]);
+  db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_GIBSON, JSON.stringify({ data: new Date().toISOString() })]);
+};

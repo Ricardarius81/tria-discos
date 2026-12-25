@@ -47,6 +47,7 @@ import * as CR from './carab.js?v=2';   // obra XIV: la Cara B (ACT-1049)
 import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
 import * as DS from './desplegables.js?v=1';   // obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app
 import * as SU from './suggereix.js?v=1';   // obra XXIII: la pregunta 15, els tags (ACT-1090)
+import * as AA from './altreartista.js?v=1';   // obra XXIV: d'un altre artista (ACT-1092)
 import * as FR from './franja.js?v=1';   // obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
@@ -1033,11 +1034,13 @@ function blocActesMa(x) {
     ${n >= 2 ? `<p class="sf-pre">La durada del disc serà la suma dels actes.</p>` : ''}`;
 }
 function blocNou(x) {
-  const a = D.trobaArtista(db(), x.artista);
+  const q = AA.deQui(db(), x, estat.nouArtDe?.[x.clau]);   // ACT-1092: de qui és, amb totes les pistes i no amb la primera
+  const a = D.trobaArtista(db(), q.nom);
   const canal = estat.nouCanalDe?.[x.clau] || D.canalPerDefecte(db(), a?.id);
-  const pref = estat.nouPrefDe?.[x.clau], pr = PR.properDelDisc(db(), x.artista, x.album || x.pista);
+  const pref = estat.nouPrefDe?.[x.clau], pr = PR.properDelDisc(db(), q.nom, x.album || x.pista);
   return `<div data-nou="${esc(x.clau)}"><p class="sf-q">Disc nou: la durada i el canal</p>
     ${pr ? `<p class="sf-pre es-proper"><b>És el proper de ${esc(pr.nom)}.</b> Posa'l en rotació i la nota s'esborra.</p>` : ''}
+    ${AA.blocDeQui(x, q, !!estat.nouArtObert?.[x.clau], estat.nouArtDe?.[x.clau], esc)}
     <label class="camp"><span>Durada en minuts <small class="gris">· ${x.proposta.font}</small></span>
       <input data-sfdur="${esc(x.clau)}" type="number" inputmode="numeric" min="1" value="${esc(estat.nouMinDe?.[x.clau] ?? x.proposta.minuts)}"></label>
     ${x.proposta.font === 'el que ha sonat' ? `<p class="sf-pre">Només és la del disc si l'has sentit sencer.</p>` : ''}
@@ -1053,7 +1056,7 @@ function blocNou(x) {
     <div class="sf-chips" style="margin-top:12px">
       <button class="${pr ? '' : 'principal'}" data-sfnou="${esc(x.clau)}|arxiu">Desa'l</button>
       <button class="${pr ? 'principal' : ''}" data-sfnou="${esc(x.clau)}|rotacio">Desa'l i posa'l en rotació</button>
-      ${a && D.preferents(db()).some(p => p.artista_id === a.id) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
+      ${q.nom === AA.VARIOUS || (a && D.preferents(db()).some(p => p.artista_id === a.id)) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
       <button class="mes" data-sfnouignora="${esc(x.clau)}">Ignora</button>
     </div></div>`;
 }
@@ -1084,11 +1087,11 @@ function ctxPerDisc(c) {
 function pintaSafata() {
   // La safata es torna a pintar sola (una lectura de ListenBrainz, un desat): el nom de la llista que s'està escrivint
   // es conserva, i el cursor també.
-  const escrivint = document.activeElement?.id === 'inLlista';
+  const escrivint = document.activeElement?.id === 'inLlista', escArt = document.activeElement?.dataset?.sfartescrit;
   // ACT-768 (a): la durada escrita d'un disc nou es queda encara que es torni a pintar (triar el canal, una lectura).
   // Només la que ha tocat ell (value ≠ defaultValue): la proposta pot canviar sola (una part per acte, ACT-777) i ha de seguir.
   for (const i of document.querySelectorAll('[data-sfdur]')) if (i.value !== i.defaultValue) (estat.nouMinDe ||= {})[i.dataset.sfdur] = i.value;
-  try { pintaSafata_(); } finally { if (escrivint) { const i = $('#inLlista'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }
+  try { pintaSafata_(); } finally { if (escArt) { const i = document.querySelector(`[data-sfartescrit="${CSS.escape(escArt)}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } if (escrivint) { const i = $('#inLlista'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }
 }
 function pintaSafata_() {
   sincroCanals();
@@ -2116,11 +2119,27 @@ function fullAfegeixDisc(pre = null, arxiu = false) {
 
 // Canviar els noms (ACT-813): el títol de l'àlbum, el de l'edició i el de l'artista. Sense «suprimir».
 function fullNoms(d) {
-  obreFull(`<h3>Canvia els noms</h3><p>El títol és de l'àlbum (totes les edicions). El de l'artista canvia a tots els seus discos, i el vell es guarda per reconèixer les escoltes que arribin amb aquell nom.</p>
+  obreFull(`<h3>Canvia els noms</h3><p>El títol és de l'àlbum (totes les edicions).</p>
     <label class="camp"><span>Títol</span><input id="inNomTit" type="text" autocomplete="off" value="${esc(d.titol)}"></label>
     <label class="camp"><span>Nom de l'edició</span><input id="inNomEd" type="text" autocomplete="off" value="${esc(d.nom_edicio || '')}" placeholder="sense nom"></label>
-    <label class="camp"><span>Artista</span><input id="inNomArt" type="text" autocomplete="off" value="${esc(d.art)}"></label>
+    <label class="camp"><span>Nom de l'artista</span><input id="inNomArt" type="text" autocomplete="off" value="${esc(d.art)}"><span class="ajuda">Canvia a tots els seus discos, i el vell es guarda per reconèixer les escoltes que arribin amb aquell nom.</span></label>
+    <div class="canals" style="margin:0 0 12px"><button data-altreartista="${d.id}">Aquest disc és d'un altre artista <small>només aquest disc</small></button></div>
     <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desanoms="${d.id}">Desa</button></div>`, true);
+}
+// ACT-1092: de qui és el disc (Àlbum.artista_id), que no és el nom de l'artista (Artista.nom_canonic).
+function fullAltreArtista(id) {
+  obreFull(AA.fulla(db(), id, esc), true); tornaA(id);
+  const i = $('#inAltreArt'); if (!i) return;
+  i.oninput = () => { const c = $('#aaResultats'); if (c) c.innerHTML = AA.resultats(db(), id, i.value, esc); };
+  setTimeout(() => $('#inAltreArt')?.focus(), 50);
+}
+function posaAltreArtista(id, nom) {
+  const m = AA.mira(db(), id, nom); if (!m) return;
+  if (m.xoc) { const p = F.noEsPotJuntar(db(), id, m.xoc);   // ja en té un amb aquest títol: juntar, no duplicar
+    if (p) { avisa(`${m.artista.nom} ja té «${m.disc.titol}», i no es poden juntar: ${p === 'parts' || p === 'caixa' ? 'és una caixa amb parts' : p}.`); return; }
+    fullConfirmaJunta(id, m.xoc, F.duraMoltMes(db(), id, m.xoc)); return; }
+  fes(AA.canviaArtista(id, nom), r => r.canvi ? `«${m.disc.titol}» ara és de ${r.artista}.` : 'Ja era seu.');
+  const x = D.fitxa(db(), id); if (x) fullFitxa(x);
 }
 function fullProper(id) {   // «Escriu-lo tu» (ACT-912): id és Artista.id
   const p = RA.artista(db(), id); if (!p) return;
@@ -2860,6 +2879,9 @@ document.addEventListener('click', e => {
     if (base) { fes(D.canviaCanal(+v, base), `Canal: ${CANALS[base].nom}. Queda recordat.`); }
     else fes(y => { D.canviaCanal(+v, D.afegeixCanalPropi(nom)(y))(y); }, `Canal: ${nom}. Queda a la llista i recordat.`);
     if (estat.canalDes === 'safata') tancaFull(); else { const x = rot(v); if (x) fullFitxa(x); } return; }
+  if (d.sfart) { const i = d.sfart.indexOf('|'), k = d.sfart.slice(0, i); (estat.nouArtDe ||= {})[k] = d.sfart.slice(i + 1); if (estat.nouArtObert) delete estat.nouArtObert[k]; pintaSafata(); return; }
+  if (d.sfartobre) { const k = d.sfartobre; (estat.nouArtObert ||= {})[k] = true; if (estat.nouArtDe) delete estat.nouArtDe[k]; pintaSafata();
+    document.querySelector(`[data-sfartescrit="${CSS.escape(k)}"]`)?.focus(); return; }
   if (d.sfnoupref) { (estat.nouPrefDe ||= {})[d.sfnoupref] = !estat.nouPrefDe?.[d.sfnoupref]; pintaSafata(); return; }
   if (d.sfnouignora) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignora); if (!x) return;
     fes(E.ignora(x.scr), (x.album || x.pista) + ': ignorat'); return; }
@@ -2875,8 +2897,9 @@ document.addEventListener('click', e => {
     if (typeof ma === 'string') { avisa(ma); return; }
     const min = ma ? ma.reduce((s, p) => s + p.durada, 0) : parseInt(document.querySelector(`[data-sfdur="${CSS.escape(k)}"]`)?.value, 10);
     if (!min || min < 1) { avisa('Cap disc entra sense durada.'); return; }
-    const a = D.trobaArtista(db(), x.artista), canal = estat.nouCanalDe?.[k] || D.canalPerDefecte(db(), a?.id), pref = estat.nouPrefDe?.[k];
-    fes(y => { const r = E.creaDiscNou({ album: x.album || x.pista, artista: x.artista, recording_msid: x.recording_msid, minuts: min, canal, rotacio: on === 'rotacio', parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts, ...(ma ? { parts: ma } : {}) })(y);   // ACT-787 (c); (b), els actes a mà manen
+    const art = AA.deQui(db(), x, estat.nouArtDe?.[k]).nom;   // ACT-1092
+    const a = D.trobaArtista(db(), art), canal = estat.nouCanalDe?.[k] || D.canalPerDefecte(db(), a?.id), pref = estat.nouPrefDe?.[k];
+    fes(y => { const r = E.creaDiscNou({ album: x.album || x.pista, artista: art, recording_msid: x.recording_msid, minuts: min, canal, rotacio: on === 'rotacio', parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts, ...(ma ? { parts: ma } : {}) })(y);   // ACT-787 (c); (b), els actes a mà manen
                if (pref) D.afegeixPreferentId(r.artista_id)(y); return r; },
       `${x.album || x.pista} entra a l'arxiu${on === 'rotacio' ? ' i a la rotació' : ''}${pref ? ', i l\'artista a preferents' : ''}`); return; }
   // Obra XIX (ACT-1070): la marca d'una rajola porta la seva pregunta a la franja; les fletxes passen d'una a l'altra.
@@ -3042,7 +3065,18 @@ document.addEventListener('click', e => {
   if (d.infotria !== undefined) { infoTria(+d.infotria); return; }
   if (d.infocap) { infoCap(+d.infocap); return; }
   if (d.canvianoms) { const x = D.fitxa(db(), +d.canvianoms); if (x) { fullNoms(x); tornaA(x.id); } return; }
+  if (d.altreartista) { fullAltreArtista(+d.altreartista); return; }
+  if (d.altreart) { posaAltreArtista(+d.altreart, d.altrenom); return; }
+  if (d.nombo) { const id = +d.nombo, x = D.fitxa(db(), id); if (!x) return;
+    fes(PR.canviaNoms(id, { titol: x.titol, nomEdicio: x.nom_edicio, artista: d.nomnou }), r => r.error || `${x.art} ara es diu ${d.nomnou}.`);
+    const z = D.fitxa(db(), id); if (z) fullFitxa(z); return; }
   if (d.desanoms) { const id = +d.desanoms, v = { titol: $('#inNomTit').value, nomEdicio: $('#inNomEd').value, artista: $('#inNomArt').value };
+    // ACT-1092: un nom que no és el mateix escrit d'una altra manera pot voler dir dues coses. Es pregunta, i el títol i
+    // l'edició es desen ja.
+    const ara = D.fitxa(db(), id), nomNou = v.artista.trim();
+    if (ara && nomNou && norm(nomNou) && norm(nomNou) !== norm(ara.art)) {
+      if (v.titol.trim() !== ara.titol || v.nomEdicio.trim() !== (ara.nom_edicio || '')) fes(PR.canviaNoms(id, { titol: v.titol, nomEdicio: v.nomEdicio }), null);
+      obreFull(AA.fullaQuiEs(db(), id, nomNou, esc), true); tornaA(id); return; }
     let r; fes(y => (r = PR.canviaNoms(id, v)(y)), x => x.error || (x.canvis.length ? 'Canviat: ' + x.canvis.join(', ') + '.' : 'Res a canviar.'));
     if (!r?.error) { const x = D.fitxa(db(), id); if (x) fullFitxa(x); } return; }
   if (d.desaproper) { const t2 = $('#inProper').value.trim(); if (!t2) { avisa('Cal un títol.'); return; }
@@ -3214,6 +3248,7 @@ async function connecta(ambGest) {
 // Després de connectar: l'ajust únic del «car pendent» i, en segon pla, la sonda d'imatges.
 async function despresDeConnectar() {
   // ACT-793 a: un sol cop a la vida de l'arxiu, en silenci (només són dates; marca a meta, no es repeteix en cap mòbil).
+  if (J.calGibson(db())) await fes(J.ajustaGibson, 'Kenneth James Gibson torna a tenir fitxa pròpia.', { desfes: false, auto: true });   // ACT-1092
   if (!J.ajust793Fet(db())) await fes(J.ajusta793, null, { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }
@@ -3305,7 +3340,8 @@ $('#ordreSeg').innerHTML = O4.ORDRES.map(([k, n]) => `<option value="${k}">${n}<
 $('#ordreSeg').value = O4.ordreSeg();
 $('#ordreSeg').addEventListener('change', e => { O4.posaOrdreSeg(e.target.value); pintaSegells(); });
 DS.arrenca();   // obra XVII (ACT-1063): vesteix els desplegables d'ara i els que vinguin
-document.addEventListener('input', e => { if (e.target.id === 'inLlista') { estat.nomLlistaTxt = e.target.value; pintaSugLlista(); }
+document.addEventListener('input', e => { const ka = e.target.dataset?.sfartescrit; if (ka) (estat.nouArtDe ||= {})[ka] = e.target.value;
+  if (e.target.id === 'inLlista') { estat.nomLlistaTxt = e.target.value; pintaSugLlista(); }
   const am = e.target.dataset?.sfactemin; if (am) { const [k, i] = am.split('|'); const a = estat.actesMaDe?.[k]; if (a) a.min[i] = e.target.value; } });
 // ACT-787 (b): en canviar quants actes, es repinten les caselles (al «change», per no perdre el focus a cada tecla)
 document.addEventListener('change', e => { const k = e.target.dataset?.sfnactes; if (!k || !estat.actesMaDe?.[k]) return;
