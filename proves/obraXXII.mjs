@@ -151,4 +151,13 @@ export const OBRA_XXII = [
     for (const x of [...tots.mides, ...dos.mides]) cal(!x.surt && (x.altra === null || x.alt <= x.altra + 2), 'la fila es descompassa: ' + JSON.stringify({ tots: tots.mides, dos: dos.mides, cap: cap.mides }));
     await mira([1, 1, 0]);   // per a la captura
   } },
+  { nom: 'Historial (ACT-1093): a 360 px, la fila d\'un grup sonat ahir (la data més llarga, amb l\'hora) té «1 escolta» a la mateixa línia, sigui quina sigui l\'hora del banc', sintetic: true, async fes({ pagina, esperaDesat }) {
+    const ahir = new Date(); ahir.setDate(ahir.getDate() - 1); ahir.setHours(12, 0, 0, 0);
+    await pagina.evaluate(async t => { const A = await import('./js/arxiu.js?v=21'); await A.canvia(db => { db.run('UPDATE escolta SET data_hora = ? WHERE edicio_id IN (1291, 1292, 1293)', [t]); db.run('UPDATE edicio SET rotacio_actual = 1 WHERE id IN (1291, 1292, 1293)'); }); }, ahir.toISOString());
+    await esperaDesat(); await reobre(pagina);
+    const f = pagina.locator('#hist .hfila', { has: pagina.locator('[data-hgrup="Banc Trio XXII"]') }); await f.waitFor({ timeout: 5000 });
+    await pagina.setViewportSize({ width: 360, height: 844 }); await pagina.waitForTimeout(150);
+    const r = await f.locator('.hmeta').evaluate(m => ({ t: m.textContent, linies: Math.round(m.getBoundingClientRect().height / parseFloat(getComputedStyle(m).fontSize) / 1.2) })); await pagina.setViewportSize({ width: 390, height: 844 });
+    cal(/^ahir · 12:00/.test(r.t), 'la fila no diu ahir amb l\'hora: ' + r.t); igual(r.linies, 1, 'les línies de «' + r.t + '»');
+  } },
 ];

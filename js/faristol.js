@@ -3248,7 +3248,10 @@ async function connecta(ambGest) {
 // Després de connectar: l'ajust únic del «car pendent» i, en segon pla, la sonda d'imatges.
 async function despresDeConnectar() {
   // ACT-793 a: un sol cop a la vida de l'arxiu, en silenci (només són dates; marca a meta, no es repeteix en cap mòbil).
-  if (J.calGibson(db())) await fes(J.ajustaGibson, 'Kenneth James Gibson torna a tenir fitxa pròpia.', { desfes: false, auto: true });   // ACT-1092
+  // ACT-1092 i ACT-1093: noms que havien quedat com a variant d'un altre artista. Un sol canvi i un sol avís.
+  const gib = J.calGibson(db()), duets = J.calDuets(db());
+  if (gib || duets) await fes(d => { if (gib) J.ajustaGibson(d); if (duets) J.ajustaDuets(d); },
+    [gib && 'Kenneth James Gibson', duets && 'Wil Bolton i Michael Grigoni'].filter(Boolean).join(', ') + ': ja tenen fitxa pròpia.', { desfes: false, auto: true });
   if (!J.ajust793Fet(db())) await fes(J.ajusta793, null, { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }

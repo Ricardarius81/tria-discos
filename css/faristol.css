@@ -1209,3 +1209,5 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .marca-preg{position:absolute; top:0; right:6px; margin-top:calc(100% - 30px); z-index:3; width:24px; height:24px; border-radius:50%;
   border:2px solid var(--fons); background:var(--accent); color:var(--fons); font-weight:700; font-size:13px;
   line-height:1; padding:0; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.5)}
+/* ACT-1093: als mòbils de 360 px, «ahir · 12:00 · 1 escolta» no cabia en una fila de l'Historial amb «en rotació» (134 px en 115) */
+@media (max-width:375px){ #hist .hfila{gap:6px; padding-right:6px} #hist .hcap{gap:8px} #hist .hmeta{font-size:12px} #hist .hja{font-size:11px} }

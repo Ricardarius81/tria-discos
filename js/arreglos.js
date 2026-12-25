@@ -37,3 +37,21 @@ export const ajustaGibson = db => {
   db.run('INSERT INTO artista (nom_canonic) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM artista WHERE nom_canonic = ?)', [GIBSON, GIBSON]);
   db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_GIBSON, JSON.stringify({ data: new Date().toISOString() })]);
 };
+
+// ACT-1093 (decisió de Ricard, 25-12, «dales ficha propia»): el mateix cas en dos duets. El disc va entrar amb el primer nom, es
+// va corregir a duet i el primer nom va quedar com a variant. Es treu la variant, el primer torna a tenir fitxa i és membre del
+// duet (Artista.membres, ACT-959), on només hi havia el segon. Un sol cop (marca a meta), i sense res a canviar no escriu.
+export const AJUST_DUETS = 'ajust-duets-1093';
+const DUETS = [['Wil Bolton & David Cordero', 'Wil Bolton'], ['Michael Grigoni & Pan American', 'Michael Grigoni']];
+const fila = (db, sql, p) => { const st = db.prepare(sql); st.bind(p); const r = st.step() ? st.getAsObject() : null; st.free(); return r; };
+const duetsPerFer = db => DUETS.map(([duet, sol]) => ({ sol, d: fila(db, 'SELECT id, variants, membres FROM artista WHERE nom_canonic = ? AND variants LIKE ?', [duet, '%"' + sol + '"%']) })).filter(x => x.d);
+export const calDuets = db => !fila(db, 'SELECT 1 AS x FROM meta WHERE clau = ?', [AJUST_DUETS]) && duetsPerFer(db).length > 0;
+export const ajustaDuets = db => {
+  for (const { sol, d } of duetsPerFer(db)) {
+    const q = JSON.parse(d.variants).filter(x => x !== sol), troba = () => fila(db, 'SELECT id FROM artista WHERE nom_canonic = ?', [sol])?.id;
+    if (!troba()) db.run('INSERT INTO artista (nom_canonic) VALUES (?)', [sol]);
+    const id = troba(), m = d.membres ? JSON.parse(d.membres).map(Number) : [];
+    db.run('UPDATE artista SET variants = ?, membres = ? WHERE id = ?', [q.length ? JSON.stringify(q) : null, JSON.stringify([id, ...m.filter(x => x !== id)]), d.id]);
+  }
+  db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_DUETS, JSON.stringify({ data: new Date().toISOString() })]);
+};

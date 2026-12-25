@@ -99,4 +99,15 @@ export const OBRA_XXIV = [
       const out = { net, cal, despres: J.calGibson(d), va: d.exec('SELECT variants FROM artista WHERE id = 1699')[0].values[0][0], kjg: d.exec("SELECT COUNT(*), MAX(variants) FROM artista WHERE nom_canonic = 'Kenneth James Gibson'")[0].values[0] }; d.close(); return out; });
     igual(r, { net: false, cal: true, despres: false, va: '["VA"]', kjg: [1, null] }, 'l\'ajust');
   } },
+  { nom: 'ajust únic (ACT-1093): Wil Bolton i Michael Grigoni deixen de ser una variant del seu duet, tenen fitxa i en són membres; els discos i l\'altre membre no es toquen', sintetic: true, async fes({ pagina }) {
+    const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), J = await import('./js/arreglos.js?v=1'); if (!J.calDuets) return null;
+      const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f }), d = new SQL.Database(A.estat.db.export()), net = J.calDuets(d), v = q => d.exec(q)[0]?.values;
+      d.run("INSERT INTO artista (id, nom_canonic, variants, membres) VALUES (1690, 'Wil Bolton & David Cordero', '[\"Wil Bolton\"]', '[1692]'), (1691, 'Michael Grigoni & Pan American', '[\"Michael Grigoni\",\"MG\"]', NULL), (1692, 'David Cordero', NULL, NULL)");
+      d.run("INSERT INTO album (id, titol, artista_id) VALUES (1690, 'Downtime', 1690)");
+      const cal = J.calDuets(d); J.ajustaDuets(d);
+      const id = n => v(`SELECT id FROM artista WHERE nom_canonic = '${n}'`)?.map(x => x[0]) || [];
+      const b = id('Wil Bolton'), g = id('Michael Grigoni'), out = { net, cal, despres: J.calDuets(d), un: [b.length, g.length], variants: v('SELECT variants FROM artista WHERE id IN (1690, 1691) ORDER BY id').map(x => x[0]),
+        membres: v('SELECT membres FROM artista WHERE id IN (1690, 1691) ORDER BY id').map(x => x[0]) , esperats: [JSON.stringify([b[0], 1692]), JSON.stringify([g[0]])], disc: v('SELECT artista_id FROM album WHERE id = 1690')[0][0] }; d.close(); return out; });
+    cal(r, 'no hi ha l\'ajust'); igual(r.membres, r.esperats, 'els membres'); igual({ net: r.net, cal: r.cal, despres: r.despres, un: r.un, variants: r.variants, disc: r.disc }, { net: false, cal: true, despres: false, un: [1, 1], variants: [null, '["MG"]'], disc: 1690 }, 'l\'ajust');
+  } },
 ];
