@@ -5,7 +5,7 @@ const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg
 // Una còpia de l'arxiu amb els discos i les escoltes que es diguin; torna les preguntes dels discos de la prova (àlbums 1400 i amunt).
 // eds: [edició, àlbum, tags d'edició, tags d'àlbum, descartats d'edició, descartats d'àlbum]; esc: [edició, context, completitud, unió]
 const mira = (pagina, eds, escoltes) => pagina.evaluate(async ({ eds, escoltes }) => {
-  const A = await import('./js/arxiu.js?v=21'), S = await import('./js/suggereix.js?v=1').catch(() => null); if (!S) return { falta: true };
+  const A = await import('./js/arxiu.js?v=21'), S = await import('./js/suggereix.js?v=2').catch(() => null); if (!S) return { falta: true };
   const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f }), d = new SQL.Database(A.estat.db.export()), j = v => v ? JSON.stringify(v) : null;
   d.run("INSERT INTO artista (id, nom_canonic) VALUES (1400, 'Banc XXIII')");
   for (const [e, a, te, ta, de, da] of eds) {
@@ -22,6 +22,8 @@ export const OBRA_XXIII = [
     const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21');
       return A.canvia(db => { db.run("INSERT INTO artista (id, nom_canonic) VALUES (1380, 'Banc Tags XXIII')");
         [[1381, 'Banc Coixí'], [1382, 'Banc Manuella']].forEach(([a, t]) => { db.run('INSERT INTO album (id, titol, artista_id, tags) VALUES (?, ?, 1380, ?)', [a, t, '["Absorbeix"]']); db.run('INSERT INTO edicio (id, album_id, durada_total) VALUES (?, ?, 40)', [a + 10, a]); });
+        // Obra XXVI (ACT-1101): les escoltes al Gimnàs d'un disc sense nota ara també fan sortir la pregunta 12. Aquí es mira la 15: la nota ja s'ha preguntat.
+        db.run('UPDATE edicio SET data_darrera_pregunta_puntuacio = ? WHERE id IN (1391, 1392)', [new Date().toISOString()]);
         [1, 2, 3].forEach(i => { db.run("INSERT INTO escolta (edicio_id, data_hora, context, atencio, completitud, origen) VALUES (1391, ?, 'Llit', 'Dormir', 1, 'a mà')", [new Date(Date.now() - i * 864e5).toISOString()]);
                                  db.run("INSERT INTO escolta (edicio_id, data_hora, context, atencio, completitud, origen) VALUES (1392, ?, 'Gimnàs', 'Efectes plens', 1, 'a mà')", [new Date(Date.now() - (i + 5) * 864e5).toISOString()]); }); }); });
     if (!r.desat) throw new Error('no s\'ha desat: ' + r.motiu);

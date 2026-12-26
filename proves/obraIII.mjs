@@ -10,7 +10,7 @@ async function delFitxer(drive, S, any) {
 }
 // Unes pistes velles: còpies de les d'una escolta del banc, 400 dies enrere (i 800, per a un any tancat), i una pendent.
 const posaVelles = pagina => pagina.evaluate(async () => {
-  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
   let r; await A.canvia(db => {
     const esc = db.exec('SELECT escolta_id FROM scrobble WHERE escolta_id IS NOT NULL GROUP BY escolta_id ORDER BY COUNT(*) DESC LIMIT 1')[0].values[0][0];
     const cols = 'compte, artista, pista, album, duration_ms, recording_msid, release_mbid, caa_release_mbid, context, atencio';
@@ -53,7 +53,7 @@ export const OBRA_III = [
     igual(r2.fet, false, 'el mateix mes no torna a moure');
   } },
   { nom: 'recàlcul amb els anys (ACT-841 1): un recàlcul sencer marca els anys; sense connexió espera; amb connexió els obre, es torna a calcular i el fitxer d\'any queda lligat a escoltes que existeixen, sense duplicats', sintetic: true, async fes({ pagina, consulta, drive, S, esperaDesat }) {
-    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); await A.canvia(db => E.recalcula(db)); });
+    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); await A.canvia(db => E.recalcula(db)); });
     await esperaDesat();
     const escAbans = consulta('SELECT COUNT(*) AS n FROM escolta')[0].n;
     cal(await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), N = await import('./js/anys.js?v=1'); return N.calObrir(A.estat.db); }), 'un recàlcul sencer havia de marcar els anys per obrir');

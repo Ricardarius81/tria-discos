@@ -15,7 +15,7 @@
 //    surt la primera: és la conseqüència de l'opció que Ricard va triar; (3) es miren com a molt 3 pàgines de 100
 //    edicions per font; (4) la pàgina de segell de Bandcamp llegida de nit (7.6, tercera font) queda per a una obra
 //    següent: la tasca encara no la llegeix.
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p); const r = [];

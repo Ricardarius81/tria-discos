@@ -1198,6 +1198,9 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .fr-txt i{font-size:12px; color:var(--os-2); font-style:normal}
 .fr-nav{display:flex; align-items:center; gap:2px; font-size:12px; color:var(--os-2); white-space:nowrap}
 .fr-nav button{background:none; border:0; color:var(--os); font-size:20px; padding:2px 7px; cursor:pointer}
+/* Obra XXVI (ACT-1101): els tags plegats al full de la pregunta 12 */
+.tags-plegats{margin:4px 0 16px}
+.tags-plegats summary{cursor:pointer; font-size:14px; color:var(--accent); padding:8px 0}
 .fr-q{margin:8px 0 8px; font-family:var(--serif); font-size:16px}
 .fr-bt{display:flex; gap:6px; flex-wrap:wrap}
 .fr-bt button{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;

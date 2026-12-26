@@ -1,7 +1,7 @@
 // La bústia de Bandcamp, obra 1 (ACT-766, ACT-767): «Enganxa l'enllaç» i la sortida per al que no es troba.
 // Viu aquí perquè els fitxers grans no creixin (ACT-756). Cap estructura nova: Edició.Enllaç de Bandcamp ja hi era
 // (esquema v1) i les dates dels pendents van a la taula meta, com els canals propis.
-import { pendentsBandcamp } from './escoltes.js?v=15';
+import { pendentsBandcamp } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);

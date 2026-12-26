@@ -8,7 +8,7 @@
 //  · Canviar el títol, el nom de l'edició i el de l'artista (ACT-813, ACT-814 2.2 bis): el nom vell de l'artista passa a
 //    Artista.variants, perquè les escoltes amb el nom vell es continuïn reconeixent. Camps: album.titol, edicio.nom_edicio,
 //    artista.nom_canonic, artista.variants.
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 import { colaboracionsDe } from './partspistes.js?v=1';   // obra IX b (ACT-959)
 import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 

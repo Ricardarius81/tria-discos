@@ -14,7 +14,7 @@
 //    calcular, el fitxer d'any es puja amb les escoltes noves i només llavors surten del principal.
 // Camps: Scrobble.* (Scrobble.listened_at, Scrobble.estat, Scrobble.escolta_id), Escolta.unio, meta.
 import * as A from './arxiu.js?v=21';
-import * as E from './escoltes.js?v=15';
+import * as E from './escoltes.js?v=16';
 import * as R from './resums.js?v=1';
 
 export const FINESTRA_MESOS = 12;

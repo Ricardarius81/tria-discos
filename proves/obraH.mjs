@@ -33,7 +33,7 @@ export const OBRA_H = [
     const partDe = msid => consulta(`SELECT e.part_id FROM scrobble s JOIN escolta e ON e.id = s.escolta_id WHERE s.recording_msid = '${msid}'`)[0]?.part_id;
     igual(partDe('msid-banc-lo2'), 973, 'Escolta.part_id de la pista contestada (la part 3)');
     igual(partDe('msid-banc-lo1'), 972, 'Escolta.part_id de «Act 2» (no canvia)');
-    const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => { db.run("UPDATE escolta SET part_id = 971 WHERE id IN (SELECT escolta_id FROM scrobble WHERE recording_msid LIKE 'msid-banc-lo%')"); E.recalcula(db); }); });
     cal(r.desat, 'no s\'ha desat el recàlcul: ' + r.motiu);
     igual(partDe('msid-banc-lo2'), 973, 'Escolta.part_id de la pista contestada, després de tornar a calcular');

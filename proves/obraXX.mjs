@@ -13,7 +13,7 @@ async function reobre(pagina) {
 }
 // L'ordre esperat, calculat aquí des del camp (no amb la funció de l'app): els sis d'E.habituals i la resta per la regla.
 const esperat = (pagina, peticio = false) => pagina.evaluate(async peticio => {
-  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
   const ll = peticio ? E.CONTEXTOS_PETICIO : E.CONTEXTOS, des = new Date(Date.now() - 14 * 864e5).toISOString();
   const n14 = {}, tot = {};
   for (const [c, n, r] of (A.estat.db.exec(`SELECT context, COUNT(*), SUM(data_hora >= '${des}') FROM escolta WHERE context IS NOT NULL GROUP BY context`)[0]?.values || [])) { tot[c] = n; n14[c] = r || 0; }

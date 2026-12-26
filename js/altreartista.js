@@ -6,7 +6,7 @@
 //    (ACT-960, l'autor predominant); si n'hi ha tres o més i cap no hi arriba, Various Artists. Camps: Scrobble.artista i
 //    Scrobble.recording_msid, per Scrobble.album. «La meitat» i «tres» són xifres de Claude, SENSE CALIBRAR; símptoma que no
 //    van: discos d'un sol artista que surten com a Various Artists, o recopilatoris que segueixen sortint amb un cantant.
-import { norm, esborraProperSiEsAquest } from './escoltes.js?v=15';
+import { norm, esborraProperSiEsAquest } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p); const r = [];

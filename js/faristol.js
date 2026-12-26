@@ -10,7 +10,7 @@
 
 import * as A from './arxiu.js?v=21';
 import * as D from './dades.js?v=25';
-import * as E from './escoltes.js?v=15';
+import * as E from './escoltes.js?v=16';
 import { partsPerActe } from './actes.js?v=1';
 import * as AP from './actespregunta.js?v=1';
 import * as SG from './segells.js?v=1';
@@ -46,7 +46,8 @@ import * as XB from './obraXb.js?v=1';
 import * as CR from './carab.js?v=2';   // obra XIV: la Cara B (ACT-1049)
 import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
 import * as DS from './desplegables.js?v=1';   // obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app
-import * as SU from './suggereix.js?v=1';   // obra XXIII: la pregunta 15, els tags (ACT-1090)
+import * as O from './oferta.js?v=1';   // obra XXVI: la pregunta 12, l'oferta de posar nota (ACT-1101)
+import * as SU from './suggereix.js?v=2';   // obra XXIII: la pregunta 15, els tags (ACT-1090)
 import * as AA from './altreartista.js?v=1';   // obra XXIV: d'un altre artista (ACT-1092)
 import * as FR from './franja.js?v=1';   // obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
@@ -965,7 +966,8 @@ function targetesSafata(q2, nous) {
 function cuaSafata() {
   if (!A.estat.db) return { q2: [], nous: [], soltes: [], rot: [], tags: [], tg: [] };
   const { nous, soltes } = E.discosNous(db(), mbCache), q2 = E.preguntes2(db());
-  return { q2, nous, soltes, rot: FR.nomesSafata(E.preguntesRotacio(db())), tags: SU.preguntes(db()), tg: targetesSafata(q2, nous) };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
+  const rot = FR.nomesSafata(E.preguntesRotacio(db()));
+  return { q2, nous, soltes, rot, tags: preguntesDisc(rot), tg: targetesSafata(q2, nous) };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
 }
 function xipsContext(clau, c, cap) {
   const tmp = estat.ctxTmp?.[clau];
@@ -1093,6 +1095,9 @@ function pintaSafata() {
   for (const i of document.querySelectorAll('[data-sfdur]')) if (i.value !== i.defaultValue) (estat.nouMinDe ||= {})[i.dataset.sfdur] = i.value;
   try { pintaSafata_(); } finally { if (escArt) { const i = document.querySelector(`[data-sfartescrit="${CSS.escape(escArt)}"]`); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } if (escrivint) { const i = $('#inLlista'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } }
 }
+// Les preguntes d'un disc que van a la franja de la safata: la 12 (la nota) i la 15 (els tags), la de l'escolta més recent primer.
+const preguntesDisc = (rot = FR.nomesSafata(E.preguntesRotacio(db()))) =>
+  [...O.preguntes(db(), rot.filter(q => q.q === 7).map(q => q.id)), ...SU.preguntes(db())].sort((a, b) => a.hora < b.hora ? 1 : a.hora > b.hora ? -1 : 0);
 function pintaSafata_() {
   sincroCanals();
   const cua = cuaSafata();
@@ -2908,9 +2913,16 @@ document.addEventListener('click', e => {
     FR.tria(ids[(i + 1) % ids.length]); pintaFranja(); return; }
   if (d.franjamou) { FR.mou(+d.franjamou, preguntesFranja); pintaFranja(); return; }
   // Obra XXIII (ACT-1090): la pregunta 15. «Sí» posa el tag; «No» no torna a preguntar mai per a aquest disc.
-  if (d.q15mou) { SU.mou(+d.q15mou, SU.preguntes(db())); pintaSafata(); return; }
+  if (d.q15mou) { SU.mou(+d.q15mou, preguntesDisc()); pintaSafata(); return; }
   if (d.sfq15) { const k = d.sfq15.lastIndexOf('|'), clau = d.sfq15.slice(0, k), si = d.sfq15.slice(k + 1) === 'si', x = SU.preguntes(db()).find(y => y.clau === clau); if (!x) return;
     fes(SU.respon(clau, si), si ? `${x.titol}: «${x.tag}»` : `D'acord: no t'ho tornaré a preguntar de ${x.titol}`); return; }
+  // Obra XXVI (ACT-1101): la pregunta 12. «Posa-li nota» obre l'escala; «Encara no» calla fins a la pròxima escolta que ho compleixi.
+  if (d.sfq12) { const [id, r] = d.sfq12.split('|'), x = D.fitxa(db(), +id); if (!x) return;
+    if (r === 'nota') { obreFull(O.full(x, nEscoltes(x.id), D.ESCALA, blocTags(x))); return; }
+    if ($('#full').classList.contains('obert')) tancaFull();
+    if (r === 'no') fes(D.encaraNo(x.id), `${x.titol}, sense nota de moment. Tornarà quan el tornis a escoltar.`);
+    else fes(D.puntua(x.id, +r), `${x.titol}: ${nomNota(+r)}`);
+    return; }
   // les preguntes 7, 8 i 9
   if (d.sfq7) { const [id, r] = d.sfq7.split('|'); fes(E.respon7(+id, r === 'si'), r === 'si' ? 'Entra a la rotació' : 'D\'acord: no tornaré a preguntar fins d\'aquí a cinc escoltes'); return; }
   if (d.sfq8) { const [id, r] = d.sfq8.split('|'), x = D.fitxa(db(), +id); if (!x) return;

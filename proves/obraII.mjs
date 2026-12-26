@@ -35,7 +35,7 @@ export const OBRA_II = [
     cal(Math.abs(ms(e[0].data_hora) - llegit) < 60000, 'Escolta.data_hora és l\'inici de la fulla: ' + e[0].data_hora);
     await reobre(pagina);
     igual(await pagina.locator('#reixa .disc').first().locator(`[data-fitxa="${id}"]`).count() > 0, true, 'el disc puja a dalt de Discos en Rotació');
-    const r = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); const x = E.escoltesDeLEdicio(A.estat.db, id); return { c: x.compten, f: x.escoltes[0]?.fisica }; }, id);
+    const r = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); const x = E.escoltesDeLEdicio(A.estat.db, id); return { c: x.compten, f: x.escoltes[0]?.fisica }; }, id);
     igual(JSON.stringify(r), JSON.stringify({ c: 1, f: true }), 'compta com una escolta, i és física (CD)');
   } },
   // ACT-1080 (obra XXII): els noms nous dels contextos.
@@ -54,7 +54,7 @@ export const OBRA_II = [
     igual(JSON.stringify([e.canal, e.origen, e.atencio]), JSON.stringify(['youtube', 'a mà', 'Dormir']), 'Escolta.canal, origen i atencio');
     igual(ms(e.data_hora), new Date('2026-11-15T21:30').getTime(), 'Escolta.data_hora canviada a mà');
     igual(consulta(`SELECT app_escolta FROM edicio WHERE id = ${id}`)[0].app_escolta, 'amazon', 'triar el canal de l\'escolta no canvia el del disc');
-    const f = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); return E.escoltesDeLEdicio(A.estat.db, id).escoltes[0]?.fisica; }, id);
+    const f = await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); return E.escoltesDeLEdicio(A.estat.db, id).escoltes[0]?.fisica; }, id);
     igual(f, false, 'una escolta d\'streaming a mà no és física');
   } },
   // ACT-1080 (obra XXII): els noms nous dels contextos.
@@ -78,7 +78,7 @@ export const OBRA_II = [
   } },
   { nom: 'canviar l\'edició (ACT-837): les escoltes apuntades a mà (Escolta.origen) es mouen a l\'altra edició, també les d\'streaming; les de ListenBrainz es tornen a calcular', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const de = consulta("SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Disc Ma2'")[0].id;
-    const a = await pagina.evaluate(async de => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const a = await pagina.evaluate(async de => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       let nova; await A.canvia(db => { const al = db.exec('SELECT album_id FROM edicio WHERE id = ' + de)[0].values[0][0];
         db.run("INSERT INTO edicio (album_id, durada_total, rotacio_actual, nom_edicio) VALUES (?, 30, 0, 'Banc Altra Edició')", [al]);
         nova = db.exec('SELECT last_insert_rowid()')[0].values[0][0]; E.canviaEdicio({ de, a: nova, correccio: true })(db); }); return nova; }, de);

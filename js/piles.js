@@ -15,7 +15,7 @@
 //  · «Torna a la Pila» (ACT-744): buida data_sortida i posa data_alta a avui (si no, l'escolta que la va treure la tornaria
 //    a treure). «Treu de la Pila»: esborra la fila, no va a «Ja escoltats» i no es desfà.
 
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);

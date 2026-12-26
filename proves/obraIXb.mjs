@@ -17,7 +17,7 @@ const obreDesDeTots = async (pagina, id) => {
 };
 // Un canvi a l'arxiu des de la pàgina, amb els mòduls de la màquina.
 const fes = (pagina, codi, arg) => pagina.evaluate(async ([codi, arg]) => {
-  const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'), E = await import('./js/escoltes.js?v=15'), PP = await import('./js/partspistes.js?v=1'), RA = await import('./js/artista.js?v=1');
+  const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'), E = await import('./js/escoltes.js?v=16'), PP = await import('./js/partspistes.js?v=1'), RA = await import('./js/artista.js?v=1');
   let r; await A.canvia(db => { r = new Function('D', 'E', 'PP', 'RA', 'db', 'arg', codi)(D, E, PP, RA, db, arg); }); return r; }, [codi, arg]);
 const fa = dies => new Date(Date.now() - dies * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
 

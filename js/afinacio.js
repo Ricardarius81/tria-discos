@@ -13,7 +13,7 @@
 //  · «Un que ja tinc amb un altre nom» (ACT-658 a ACT-664, ACT-670, ACT-680): juntar dues fitxes en una.
 //  · «És part d'un que ja tinc» (ACT-665 a ACT-669, ACT-685): una fitxa passa a ser una Part d'una altra.
 
-import { SQL_COMPTA, SQL_A_MA, norm, recalcula, canviaEdicio, duradesSospitoses } from './escoltes.js?v=15';
+import { SQL_COMPTA, SQL_A_MA, norm, recalcula, canviaEdicio, duradesSospitoses } from './escoltes.js?v=16';
 import { treuDelGrup } from './dades.js?v=25';
 
 const files = (db, sql, p = []) => {

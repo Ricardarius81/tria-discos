@@ -3,7 +3,7 @@
 //    sense entrar en rotació: Edició.rotacio_actual = 0. Cap disc entra sense durada (regla de l'11-10): Edició.durada_total.
 //    Si el disc ja és a l'arxiu (mateix artista i títol normalitzats, Àlbum.Títol i Artista.Nom canònic), no se'n fa cap de nou.
 //  · ACT-896 (b): la fitxa d'una Pila, on es canvia el nom (Pila.nom) o es treu.
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);

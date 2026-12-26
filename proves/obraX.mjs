@@ -10,10 +10,10 @@ const reobre = async pagina => {
 };
 // Un canvi a l'arxiu des de la pàgina, amb els mòduls de la màquina.
 const fes = (pagina, codi, arg) => pagina.evaluate(async ([codi, arg]) => {
-  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'), INF = await import('./js/info.js?v=2');
+  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'), INF = await import('./js/info.js?v=2');
   let r; await A.canvia(db => { r = new Function('E', 'INF', 'db', 'arg', codi)(E, INF, db, arg); }); return r; }, [codi, arg]);
 const llegeix = (pagina, codi, arg) => pagina.evaluate(async ([codi, arg]) => {
-  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'), INF = await import('./js/info.js?v=2');
+  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'), INF = await import('./js/info.js?v=2');
   return new Function('E', 'INF', 'db', 'arg', codi)(E, INF, A.estat.db, arg); }, [codi, arg]);
 const fa = dies => new Date(Date.now() - dies * 864e5).toISOString();
 // Tornar a primer pla (com el test «primer pla»): si el Drive ha canviat, la màquina torna a obrir l'arxiu.
@@ -99,7 +99,7 @@ export const OBRA_X = [
   } },
   { nom: 'guarda (ACT-970): un arxiu amb un CALCUL més nou que el del codi tampoc s\'obre (meta calcul-escoltes)', sintetic: true, async fes({ pagina, drive, arxiuDrive, consulta, esperaDesat }) {
     const abans = consulta("SELECT valor FROM meta WHERE clau = 'calcul-escoltes'")[0]?.valor;
-    const codi = await pagina.evaluate(async () => (await import('./js/escoltes.js?v=15')).CALCUL);
+    const codi = await pagina.evaluate(async () => (await import('./js/escoltes.js?v=16')).CALCUL);
     const f = tocaDrive(drive, arxiuDrive, `INSERT OR REPLACE INTO meta (clau, valor) VALUES ('calcul-escoltes', '${codi + 1}')`), mt = f.modifiedTime;
     await primerPla(pagina); await versioNova(pagina); await pagina.waitForTimeout(800);
     igual(f.modifiedTime, mt, 'l\'arxiu del Drive no ha canviat');

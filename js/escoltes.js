@@ -837,7 +837,7 @@ export const CONTEXT_FEINA = CONTEXTOS.find(c => c === 'Feina');
 // Obra X (ACT-972): «Estudi cant» és un context només de la safata (contestar què va passar): no té fila al §4.5 i no es
 // demana mai (§4.3). Les Piles i, quan torni, La Gramola fan servir aquesta llista, la de petició, sense ell.
 export const CONTEXTOS_PETICIO = CONTEXTOS.filter(c => c !== 'Estudi cant');
-const FORT = new Set(['Escolta activa', 'Cotxe (sol)', 'Gimnàs', 'Passeig', 'Neteja / Cuina', 'Avió / Tren / Bus']);
+export const FORT = new Set(['Escolta activa', 'Cotxe (sol)', 'Gimnàs', 'Passeig', 'Neteja / Cuina', 'Avió / Tren / Bus']);
 const HABITUALS_INICI = ['Feina', 'Casa', 'Passeig', 'Avió / Tren / Bus', 'Llit', 'Escolta activa'];  // maqueta v13
 // Els sis que més fa servir (v1.34): el recompte d'Escolta.Context. Mentre no n'hi ha prou, els de la maqueta.
 // Obra X (ACT-971): només els últims 14 dies (FINESTRA_HABITUALS), perquè s'adapti a l'ús d'ara: el viatge a St. Louis

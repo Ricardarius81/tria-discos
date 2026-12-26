@@ -100,7 +100,7 @@ export const RETOCS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'tornar a començar (ACT-898, In Moll del 27-11): sencer al gimnàs després d\'un matí a mitges és una escolta nova i entera, no la continuació', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
+      const E = await import('./js/escoltes.js?v=16'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
       const d = new SQL.Database(); MIGRACIONS.forEach((m, i) => { d.exec(m); d.exec(`PRAGMA user_version = ${i + 1}`); });
       d.run("INSERT INTO artista (id, nom_canonic) VALUES (1, 'Markus Guentner')");

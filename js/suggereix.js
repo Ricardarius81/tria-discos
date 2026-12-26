@@ -3,7 +3,7 @@
 // ha dit que no. Viu a la safata, amb l'aspecte de la franja de Discos en Rotació (franja.js), i una pregunta cada vegada.
 // Camps: Escolta.context, Escolta.completitud i Escolta.unio (el disparador); Àlbum.Tags o Edició.Tags («Sí»);
 // Suggeriments descartats, de l'àlbum o de l'edició («No», per sempre: el tag es pot posar sempre a mà a la fitxa).
-import * as E from './escoltes.js?v=15';
+import * as E from './escoltes.js?v=16';
 import * as T from './tags.js?v=1';
 
 export const QUANTES = 3;
@@ -63,12 +63,13 @@ export const respon = (clau, si) => db => {
 
 let actual = null;   // la pregunta que es veu
 export function mou(n, l) { if (l.length) actual = l[(Math.max(0, l.findIndex(x => x.clau === actual)) + n + l.length) % l.length].clau; }
+// Una pregunta d'un altre mòdul (la 12, oferta.js) porta ja fetes la línia de dalt, la pregunta i els botons.
 export function html(l, img) {
   if (!l.length) { actual = null; return ''; }
   const x = l.find(y => y.clau === actual) || l[0], i = l.indexOf(x); actual = x.clau;
   const nav = l.length > 1 ? `<span class="fr-nav"><button data-q15mou="-1" aria-label="Anterior">‹</button><span>${i + 1} de ${l.length}</span><button data-q15mou="1" aria-label="Següent">›</button></span>` : '';
-  return `<div class="franja-rot franja-tags" id="franjaTags" role="region" aria-label="Pregunta d'un tag"><div class="fr-cap"><span class="fr-cob">${x.portada ? img(x.portada) : ''}</span>
-      <span class="fr-txt"><small>${x.n} escoltes · ${esc(x.contextos.join(', '))}</small><b>${esc(x.titol)}</b><i>${esc(x.art)}</i></span>${nav}</div>
-    <p class="fr-q">${esc(x.tag)}?</p>
-    <div class="fr-bt"><button class="principal" data-sfq15="${x.clau}|si">Sí</button><button data-sfq15="${x.clau}|no">No</button></div></div>`;
+  return `<div class="franja-rot franja-tags" id="franjaTags" role="region" aria-label="Pregunta d'un disc"><div class="fr-cap"><span class="fr-cob">${x.portada ? img(x.portada) : ''}</span>
+      <span class="fr-txt"><small>${esc(x.linia || `${x.n} escoltes · ${x.contextos.join(', ')}`)}</small><b>${esc(x.titol)}</b><i>${esc(x.art)}</i></span>${nav}</div>
+    <p class="fr-q">${esc(x.pregunta || x.tag + '?')}</p>
+    <div class="fr-bt">${x.botons || `<button class="principal" data-sfq15="${x.clau}|si">Sí</button><button data-sfq15="${x.clau}|no">No</button>`}</div></div>`;
 }

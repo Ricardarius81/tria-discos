@@ -79,7 +79,7 @@ export const OBRA_XXII = [
     igual(r.soltes, [['solta0', ...T], ['solta1', ...L]], 'les pistes sense escolta, per la seva hora');
   } },
   { nom: 'contextos (ACT-1080): cap nom vell a la llista; Llit dona l\'atenció Dormir i Lectura no', sintetic: true, async fes({ pagina }) {
-    const r = await pagina.evaluate(async () => { const E = await import('./js/escoltes.js?v=15'), A = await import('./js/arxiu.js?v=21');
+    const r = await pagina.evaluate(async () => { const E = await import('./js/escoltes.js?v=16'), A = await import('./js/arxiu.js?v=21');
       return { ll: E.CONTEXTOS, hab: E.habituals(A.estat.db), at: ['Llit', 'Lectura', 'Casa', 'Estudi cant'].map(E.atencioDe) }; });
     igual([...r.ll].sort(), ['Amor', 'Avió / Tren / Bus', 'Casa', 'Cotxe (acompanyat)', 'Cotxe (sol)', 'Dinar / sopar familiar', 'Dutxa', 'Escolta activa', 'Estudi cant', 'Feina', 'Gimnàs', 'Lectura', 'Lectura acompanyada', 'Llit', 'Neteja / Cuina', 'Passeig', 'Platja'].sort(), 'CONTEXTOS');
     cal(r.hab.every(c => r.ll.includes(c)), 'un dels sis habituals no és a la llista: ' + r.hab.join(', '));
@@ -92,7 +92,7 @@ export const OBRA_XXII = [
     const card = pagina.locator('#safataCos .sf-card', { hasText: 'compte de feina' }).first(); await card.waitFor({ timeout: 5000 });
     const xips = () => card.locator('[data-sfctx]').evaluateAll(b => b.map(x => [x.dataset.sfctx.split('|').slice(1).join('|'), x.classList.contains('principal')]));
     const mira = async quina => {
-      const l = await xips(), ll = await pagina.evaluate(async () => (await import('./js/escoltes.js?v=15')).CONTEXTOS);
+      const l = await xips(), ll = await pagina.evaluate(async () => (await import('./js/escoltes.js?v=16')).CONTEXTOS);
       igual(l.filter(x => x[1]).map(x => x[0]), ['Feina'], quina + ': el context ressaltat'); igual(l.filter(x => x[0] === 'Feina').length, 1, quina + ': quants cops surt Feina');
       igual(l.map(x => x[0]).filter(c => c !== 'No ho sé' && !ll.includes(c)), [], quina + ': botons amb un nom que no és a CONTEXTOS');
     };
@@ -117,7 +117,7 @@ export const OBRA_XXII = [
     igual(r, [[['Feina', 'Efectes plens'], ['Lectura', 'Efectes plens']], [['Feina', 'Efectes plens']]], 'després de migrar');
   } },
   { nom: 'llindar (ACT-1081): en mode Dormir, el 60 % no compta i el 75 % sí; en unió, cada tros pesa el que ha sonat; CALCUL puja', sintetic: true, async fes({ pagina }) {
-    const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f }), d = new SQL.Database(A.estat.db.export());
       d.run("INSERT INTO album (id, titol, artista_id) VALUES (1295, 'Banc Llindar', 1280)"); d.run('INSERT INTO edicio (id, album_id, durada_total) VALUES (1296, 1295, 100)');
       const posa = (id, c, u) => d.run("INSERT INTO escolta (id, edicio_id, data_hora, context, atencio, completitud, unio, origen) VALUES (?, 1296, ?, 'Llit', 'Dormir', ?, ?, ?)", [id, new Date(Date.UTC(2026, 10, 1 + id % 100)).toISOString(), c, u, u ? null : 'a mà']);

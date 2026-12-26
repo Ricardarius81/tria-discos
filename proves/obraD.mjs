@@ -12,7 +12,7 @@ export const OBRA_D = [
     //  · Disc Meitat: 0-3 sencer, i dues hores després la 0 i la 1 (50 %) → no és repàs: dues unions.
     //  · Disc Endemà: 0-3 sencer, i vint hores després la 0 → fora de les 15 h: dues unions.
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Repàs')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         const disc = (titol, dia, pistes) => {
@@ -36,7 +36,7 @@ export const OBRA_D = [
     igual(solts('Disc Dutxa'), 0, 'pistes del Disc Dutxa sense escolta (el repàs va a l\'escolta d\'abans)');
     igual(unions('Disc Meitat'), 2, 'unions del Disc Meitat (al 50 % ja no és repàs)');
     igual(unions('Disc Endemà'), 2, 'unions del Disc Endemà (passades les 15 hores)');
-    const h = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const h = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const db = A.estat.db, ed = t => db.exec('SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = ?', [t])[0].values[0][0];
       const f = t => E.historial(db).find(x => x.edicio_id === ed(t)) || null;
       return { dutxa: f('Disc Dutxa'), meitat: f('Disc Meitat') }; });

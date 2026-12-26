@@ -17,7 +17,7 @@ const ara = () => new Date().toISOString();
 import * as PP from './partspistes.js?v=1';   // obra IX b
 import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 import * as T from './tags.js?v=1';
-import { SQL_COMPTA, esborraProperSiEsAquest } from './escoltes.js?v=15';
+import { SQL_COMPTA, esborraProperSiEsAquest } from './escoltes.js?v=16';
 
 // ACT-738: el que es calcula sobre tot l'arxiu i es demana moltes vegades seguides (cada pintat de la safata ho feia deu
 // vegades) es recorda mentre l'arxiu no canvia. total_changes() puja amb qualsevol fila escrita en aquesta connexió, i

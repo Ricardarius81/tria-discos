@@ -7,7 +7,7 @@
 //    (MAX(Escolta.data_hora) de cada edició). Si n'hi ha menys de tres amb escoltes, s'omple amb les entrades més noves (Edició.id).
 //  · El segell (ACT-887 b): la fitxa d'un nom de segell (Edició.segell, comparat normalitzat); el preferent (segell_preferent)
 //    porta el logo i el seu proper.
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 import { ambColaboracions } from './partspistes.js?v=1';   // obra IX b (ACT-959)
 import * as AB from './abast.js?v=1';   // obra XVI (ACT-1058): un sol abast
 

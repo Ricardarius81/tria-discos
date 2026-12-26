@@ -42,6 +42,7 @@ import { OBRA_XXII } from './obraXXII.mjs';
 import { OBRA_XXIII } from './obraXXIII.mjs';
 import { OBRA_XXIV } from './obraXXIV.mjs';
 import { OBRA_XXV } from './obraXXV.mjs';
+import { OBRA_XXVI } from './obraXXVI.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -87,7 +88,7 @@ async function contestaElQueHiHa({ pagina, esperaDesat }, excepte = ['Structures
   await pagina.click('[data-tornasafata]').catch(() => {});
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   const r = await pagina.evaluate(async excepte => {
-    const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
     return A.canvia(db => {
       E.afegeixIgnoraSempre('Beck Did It Better')(db); E.treuIgnoraSempre('Beck Did It Better')(db);
       const albums = (db.exec("SELECT DISTINCT album FROM scrobble WHERE estat = 'pendent' AND album IS NOT NULL")[0]?.values || []).map(v => v[0]);
@@ -260,7 +261,7 @@ export const COMPROVACIONS = [
       track_metadata: { artist_name: 'Biosphere', track_name: 'Angel\'s Flight (bonus)', release_name: 'Angel\'s Flight', additional_info: { duration_ms: 60e3 } } });
     await pagina.click('#btSafata'); await pagina.waitForTimeout(900); await esperaDesat();
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'); const A = await import('./js/arxiu.js?v=21');
+      const E = await import('./js/escoltes.js?v=16'); const A = await import('./js/arxiu.js?v=21');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
       const c = new SQL.Database(A.estat.db.export()), despres = Date.now() + 2 * 3600e3;
       const n = E.heretaRespostes(despres)(c);
@@ -380,7 +381,7 @@ export const COMPROVACIONS = [
   } },
   { nom: 'ignora sempre: no compta al veredicte de la safata', sintetic: true, async fes({ pagina }) {
     // El veredicte és una funció pura sobre l'arxiu: es crida dins la pàgina, amb el mòdul de la màquina.
-    const v = await pagina.evaluate(async () => { const E = await import('./js/escoltes.js?v=15'); const A = await import('./js/arxiu.js?v=21'); return E.veredicte(A.estat.db); });
+    const v = await pagina.evaluate(async () => { const E = await import('./js/escoltes.js?v=16'); const A = await import('./js/arxiu.js?v=21'); return E.veredicte(A.estat.db); });
     igual(v.ignorades, 0, 'targetes ignorades al veredicte');
   } },
   { nom: 'ignora sempre: un botó de La Cabina obre la llista, i «Treu-lo» la buida', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
@@ -529,7 +530,7 @@ export const COMPROVACIONS = [
   { bloc: 'la darrera lectura (3-11, Porgy and Bess)' },
   { nom: 'lectura: un disc que sona no es dona per acabat fins que una lectura ho sap, encara que el rellotge digui que sí', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'); const A = await import('./js/arxiu.js?v=21');
+      const E = await import('./js/escoltes.js?v=16'); const A = await import('./js/arxiu.js?v=21');
       const ara = Date.now(), despres = ara + 40 * 60e3;          // Structures from Silence acaba d'aquí 22 minuts
       const d = (llegit, a = despres) => { const c = E.targetes(A.estat.db, { estat: 'totes', ara: a, llegit }).find(t => t.discos.some(x => x.titol === 'Structures from Silence'));
         return { targeta: c.estat, llest: c.discos.find(x => x.titol === 'Structures from Silence').llest }; };
@@ -667,7 +668,7 @@ export const COMPROVACIONS = [
     }
     // la tarda, Amor (les tres primeres); la nit, Dormir (la repetida, la quarta i la primera que torna)
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const ids = A.estat.db.exec("SELECT id FROM scrobble WHERE album = 'Das Paradies und die Peri' ORDER BY listened_at")[0].values.map(v => v[0]);
       return A.canvia(db => { E.contesta(ids.slice(0, 3), 'Amor')(db); E.contesta(ids.slice(3), 'Llit')(db); });
     });
@@ -689,7 +690,7 @@ export const COMPROVACIONS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'pista repetida (ACT-695, Chuck Berry del 7-11): tornar a començar una cançó en reprendre el disc no el parteix; repetir-ne dues quan ja és sencer no surt «a mitges»; dues senceres en 15 hores compten dues', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
+      const E = await import('./js/escoltes.js?v=16'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
       const base = dur => { const d = new SQL.Database(); MIGRACIONS.forEach((m, i) => { d.exec(m); d.exec(`PRAGMA user_version = ${i + 1}`); });
         d.run("INSERT INTO artista (id, nom_canonic) VALUES (1, 'Chuck Berry')");
@@ -732,7 +733,7 @@ export const COMPROVACIONS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'la mateixa pista (ACT-694): In Moll 1 amb un altre recording_msid i 227 ms de diferència és la mateixa; dos «I. Allegro» de durada diferent no ho són', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
+      const E = await import('./js/escoltes.js?v=16'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
       const d = new SQL.Database(); MIGRACIONS.forEach((m, i) => { d.exec(m); d.exec(`PRAGMA user_version = ${i + 1}`); });
       d.run("INSERT INTO artista (id, nom_canonic) VALUES (1, 'Markus Guentner'), (2, 'Bach')");
@@ -760,7 +761,7 @@ export const COMPROVACIONS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'durada sospitosa (ACT-696): el Chuck Berry de 69′ amb 58′ a la fitxa, d\'una tirada, avisa amb «Posa 69′»; «La durada és bona» guarda Edició.durada_confirmada i calla; canviar la durada el torna a obrir', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const E = await import('./js/escoltes.js?v=15'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
+      const E = await import('./js/escoltes.js?v=16'), { MIGRACIONS } = await import('./js/esquema.js?v=10');
       const SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
       const d = new SQL.Database(); MIGRACIONS.forEach((m, i) => { d.exec(m); d.exec(`PRAGMA user_version = ${i + 1}`); });
       d.run("INSERT INTO artista (id, nom_canonic) VALUES (1, 'Chuck Berry')");
@@ -843,7 +844,7 @@ export const COMPROVACIONS = [
     igual(consulta('SELECT durada_total FROM edicio WHERE id = 11')[0].durada_total, 52, 'Edició.Durada total de Variant Immersions');
     igual(consulta('SELECT completitud FROM escolta WHERE edicio_id = 11')[0].completitud, 0.769, 'Escolta.completitud de Variant Immersions (40′ de 52′)');
     // i es deixa com era, per a les comprovacions que vénen després
-    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       await A.canvia(db => { db.run('UPDATE edicio SET durada_total = 79 WHERE id = 11'); E.recalcula(db); }); });
   } },
   { nom: 'pregunta 2 (A): un disc en rotació amb un títol diferent (Bartók) es pregunta per l\'artista, no surt com a disc nou', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
@@ -912,7 +913,7 @@ export const COMPROVACIONS = [
     igual(partDe('msid-banc-ic2'), 932, 'Escolta.part_id de la pista sense número (la part viva)');
     // el cas d'abans de l'ACT-625: l'escolta del vol. 1 havia quedat a la part 2; en tornar a calcular hi torna sola
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("UPDATE escolta SET part_id = 932 WHERE id = (SELECT escolta_id FROM scrobble WHERE recording_msid = 'msid-banc-ic1')");
         E.recalcula(db);
@@ -925,7 +926,7 @@ export const COMPROVACIONS = [
   } },
   { nom: 'safata: la targeta d\'una caixa diu la part que ha sonat i la seva durada, no la de la caixa', sintetic: true, async fes({ pagina, obreSafata }) {
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return E.targetes(A.estat.db, { estat: 'totes' }).flatMap(c => c.discos).filter(d => d.edicio_id === 922)
         .map(d => ({ nom: d.partNom, min: d.min, total: d.durada_total }));
     });
@@ -1098,7 +1099,7 @@ export const COMPROVACIONS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'llistes (opció C, 7-11): dues cançons del mateix àlbum no fan néixer un disc si una és d\'una llista (llista_canco.recording_msid)', sintetic: true, async fes({ pagina }) {
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), L = await import('./js/llistes.js?v=1'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), L = await import('./js/llistes.js?v=1'), E = await import('./js/escoltes.js?v=16');
       const t = d => new Date(Date.now() - 9 * 864e5 - 60 * 60e3 + d * 60e3).toISOString();
       const posa = (db, k, d) => { db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context) VALUES ('crimsonnnn', ?, 'Händel', ?, 'Messiah (Chorus)', 180000, ?, 'resolt', 'Feina')`,
         [t(d), 'Cor ' + k, 'msid-banc-' + k]); return db.exec('SELECT last_insert_rowid()')[0].values[0][0]; };
@@ -1515,7 +1516,7 @@ export const COMPROVACIONS = [
   { nom: 'durada sospitosa (ACT-696): surt a L\'Afinació amb el motiu «durada?» i a la fitxa; «Posa 9′» escriu Edició.durada_total i l\'avís s\'apaga', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     // un disc de 6′ a la fitxa que en va sonar 9, fa 30 dies (lluny de tota la resta), contestat
     const r0 = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Durada')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         db.run("INSERT INTO album (titol, artista_id) VALUES ('Disc Curt', ?)", [ar]); const al = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
@@ -1573,7 +1574,7 @@ export const COMPROVACIONS = [
   { nom: 'completar (ACT-701): una escolta a mitges es completa amb la següent del disc dins de 7 dies, amb la data de la segona meitat; a 8 dies, dues a mitges', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     // dos discos de 12′ (quatre pistes de 3′): un en dues meitats a 3 dies de distància, l'altre a 8 dies; lluny de tota la resta
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Meitats')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         const disc = (titol, dies0, dies1) => {
@@ -1598,7 +1599,7 @@ export const COMPROVACIONS = [
     const d = unions('Disc Separat');
     igual(new Set(d.map(x => x.unio)).size, 2, 'unions del Disc Separat (8 dies: no es completa)');
     const res = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const db = A.estat.db, ed = t => db.exec('SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = ?', [t])[0].values[0][0];
       const h = E.historial(db), q = E.escoltesQueCompten(db);
       const f = t => h.find(x => x.edicio_id === ed(t)) || null;
@@ -1617,7 +1618,7 @@ export const COMPROVACIONS = [
     //  · Disc Tres Trams: la 0 el dia 34 (no compta), la 1 i la 2 el dia 32 (compta) i la 3 el dia 30 → una unió, data del 32.
     //  · Disc Repetit: pistes 0-2 el dia 24 (compta) i la 0 de nou el dia 21 → dues unions; la segona, a mitges.
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Cobham')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         const disc = (titol, pistes) => {
@@ -1649,7 +1650,7 @@ export const COMPROVACIONS = [
     igual(us.length, 2, 'unions del Disc Repetit (la pista que ja va sonar obre escolta nova)');
     igual(cob(p, us[1]), 0.25, 'cobertura de la segona escolta del Disc Repetit');
     const res = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const db = A.estat.db, ed = t => db.exec('SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = ?', [t])[0].values[0][0];
       const h = E.historial(db), q = E.escoltesQueCompten(db);
       const f = t => h.find(x => x.edicio_id === ed(t)) || null, n = t => q.filter(x => x.edicio_id === ed(t));
@@ -1767,7 +1768,7 @@ export const COMPROVACIONS = [
     //  · Disc Una Peça: una pista de 9′ en un disc de 10′ el dia 15, repetida el dia 14 → dues escoltes (pesa el 90 %).
     //  · Disc Fiat Vuit: el mateix que el Disc Fiat, però la represa arriba 8,5 dies després → dues escoltes.
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Fiat')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         const disc = (titol, min, pistes) => {
@@ -1792,7 +1793,7 @@ export const COMPROVACIONS = [
     igual(unions('Disc Una Peça').length, 2, 'escoltes del Disc Una Peça (la pista pesa el 90 %: és escolta nova)');
     igual(unions('Disc Fiat Vuit').length, 2, 'escoltes del Disc Fiat Vuit (la represa arriba passats els 7 dies)');
     const res = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const db = A.estat.db, ed = t => db.exec('SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = ?', [t])[0].values[0][0];
       return { h: E.historial(db).find(x => x.edicio_id === ed('Disc Fiat')) || null, calcul: E.CALCUL };
     });
@@ -1878,7 +1879,7 @@ export const COMPROVACIONS = [
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'escoltes a la fitxa (ACT-736): totals i llista; corregir el context escriu als scrobbles del tros i es torna a calcular (passar a Llit no fa comptar el 60 %)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); let id;
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); let id;
       await A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Dorm')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         db.run("INSERT INTO album (titol, artista_id) VALUES ('Disc Dorm', ?)", [ar]); const al = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
@@ -1889,7 +1890,7 @@ export const COMPROVACIONS = [
         E.recalcula(db);
       }); return id; });
     await esperaDesat();
-    const compten = () => pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    const compten = () => pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       const x = E.escoltesDeLEdicio(A.estat.db, id); return x.compten + '/' + x.mitges; }, r);
     igual(await compten(), '0/1', 'abans: escoltes que compten / a mitges (6′ de 10′ despert)');
     await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.click('[data-rajola="tots"]');
@@ -1932,7 +1933,7 @@ export const COMPROVACIONS = [
   { nom: 'historial amb finestra (ACT-737): es pinten els cent discos més recents i «Mostra\'n més»; el cercador busca en tot; no s\'esborra res', sintetic: true, async fes({ pagina, consulta, esperaDesat, tornaFaristol }) {
     // 130 discos d'una pista de 3′, sencers, un cada 45 minuts a partir de fa 70 dies (lluny de tota la resta).
     await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       await A.canvia(db => {
         db.run("INSERT INTO artista (nom_canonic) VALUES ('Banc Historial')"); const ar = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
         for (let i = 0; i < 130; i++) {
@@ -1946,7 +1947,7 @@ export const COMPROVACIONS = [
       });
     });
     await esperaDesat(20000); await reobre(pagina);   // 130 discos d'un cop: desar-los pot passar de 8 s amb el banc carregat
-    const total = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'); return E.historial(A.estat.db).length; });
+    const total = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); return E.historial(A.estat.db).length; });
     cal(total > 100, 'l\'Historial hauria de tenir més de cent files i en té ' + total);
     await tornaFaristol('hist');
     igual(await pagina.locator('#hist .hfila').count(), 100, 'files pintades');
@@ -2039,7 +2040,7 @@ export const COMPROVACIONS = [
   { nom: 'escoltes a la fitxa (ACT-742, 4 a 7): «Escoltes», la darrera (Escolta.data_hora més recent, compti o no) amb «· a mitges», «Modifica» a cada una i les fulles de la fitxa a pantalla completa', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = consulta("SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Disc Dorm'")[0].id;
     // una escolta a mitges ahir, més recent que la que ja hi ha
-    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+    await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       await A.canvia(db => { db.run(`INSERT INTO scrobble (compte, listened_at, artista, pista, album, duration_ms, recording_msid, estat, context, atencio, resposta_de)
         VALUES ('crimsonnnnfeina', ?, 'Banc Dorm', 'Dorm 0', 'Disc Dorm', 120000, 'msid-banc-dorm-ahir', 'resolt', 'Feina', 'Efectes plens', 'targeta')`, [new Date(Date.now() - 864e5).toISOString()]);
         E.recalcula(db); }); });
@@ -2130,7 +2131,7 @@ export const COMPROVACIONS = [
   { nom: 'velocitat (ACT-738): tot el que el banc ha calculat per trossos és igual que tornant-ho a calcular tot (Escolta, Scrobble.escolta_id, la portada, la part)', sintetic: true, async fes({ arxiuDrive }) {
     const db = arxiuDrive();
     try {
-      const E = await import('../js/escoltes.js?v=15');
+      const E = await import('../js/escoltes.js?v=16');
       const empremta = () => JSON.stringify([db.exec(`SELECT p.id, x.edicio_id, x.part_id, x.data_hora, x.context, x.atencio, x.completitud, x.compte,
         (SELECT MIN(y.id) FROM scrobble y WHERE y.escolta_id = x.unio) FROM scrobble p LEFT JOIN escolta x ON x.id = p.escolta_id ORDER BY p.id`)[0]?.values,
         db.exec('SELECT id, portada, portada_origen FROM edicio ORDER BY id')[0]?.values, db.exec('SELECT id, data_darrera_escolta FROM part ORDER BY id')[0]?.values]);
@@ -2621,6 +2622,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXIII,  // l'obra XXIII: la pregunta 15, els tags que un context exigeix, a la safata (ACT-1090)
   ...OBRA_XXIV,   // l'obra XXIV: d'un altre artista, a la fitxa i a la safata (ACT-1092)
   ...OBRA_XXV,    // l'obra XXV: les dues franges de preguntes, a la mateixa alçada (ACT-1098)
+  ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2657,7 +2659,7 @@ export const COMPROVACIONS = [
     igual(partDe('msid-banc-pa1'), 952, 'Escolta.part_id de «Act 2» (la part 2, no la viva)');
     igual(partDe('msid-banc-pa2'), 952, 'Escolta.part_id de «Zweiter Aufzug» (la part 2)');
     const r = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
       return A.canvia(db => { db.run("UPDATE escolta SET part_id = 951 WHERE id IN (SELECT escolta_id FROM scrobble WHERE recording_msid LIKE 'msid-banc-pa%')"); E.recalcula(db); });
     });
     cal(r.desat, 'no s\'ha desat el recàlcul: ' + r.motiu);

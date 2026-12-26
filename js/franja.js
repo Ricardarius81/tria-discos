@@ -3,7 +3,7 @@
 // Fitxer nou (ACT-756). Cap camp nou: el disparador és E.preguntesRotacio (Edició.rotacio_actual, Edició.data_referencia_rotacio,
 // l'última Escolta), i les respostes són les de sempre (els data-sfq8 / data-sfq9 que ja escolta faristol.js).
 // Una pregunta cada vegada, «1 de N» si n'hi ha més, sense ✕: només marxa contestant. La 7 es queda a la safata.
-import * as E from './escoltes.js?v=15';
+import * as E from './escoltes.js?v=16';
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 let actual = null;   // l'id del disc de la pregunta que es veu (es recorda mentre la pàgina és oberta)

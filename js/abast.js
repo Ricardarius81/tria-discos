@@ -4,7 +4,7 @@
 // l'«Ara estudies» de la fila del preferent). Ara totes passen per aquí: la fitxa, les fitxes amb la mateixa Persona
 // (COALESCE(persona, nom_canonic), normalitzat) i les col·laboracions on alguna d'elles és membre (ACT-959).
 // Camps: Artista.persona, Artista.nom_canonic, Artista.membres, Artista.proper_titol, Preferent.artista_id. Cap de nou.
-import { norm } from './escoltes.js?v=15';
+import { norm } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p); const out = [];

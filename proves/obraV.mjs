@@ -12,7 +12,7 @@ async function reobre(pagina) {
 const ordre = pagina => pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25');
   return D.rotacio(A.estat.db).map(e => e.titol); });
 const fes = (pagina, codi, arg) => pagina.evaluate(async ([codi, arg]) => {
-  const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'), E = await import('./js/escoltes.js?v=15');
+  const A = await import('./js/arxiu.js?v=21'), D = await import('./js/dades.js?v=25'), E = await import('./js/escoltes.js?v=16');
   let r; await A.canvia(db => { r = new Function('D', 'E', 'db', 'arg', codi)(D, E, db, arg); }); return r; }, [codi, arg]);
 
 export const OBRA_V = [

@@ -8,7 +8,7 @@
 //    versió vella no torna a posar el codi vell: mana sempre l'últim codi de cada disc.
 //  · El repte de la pàgina (3.3): si la tasca deixa «repte» com a codi, la fitxa ho diu i ensenya el marcador.
 //  · El marcador (ACT-817, ACT-818): llegeix el codi dins la pàgina de Bandcamp i obre la Discoteca amb ?bc=codi&enllac=…
-import { aplicaCodis } from './escoltes.js?v=15';
+import { aplicaCodis } from './escoltes.js?v=16';
 import { llegeixEnllac } from './bandcamp.js?v=1';
 
 const files = (db, sql, p = []) => {

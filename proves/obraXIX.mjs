@@ -12,7 +12,7 @@ async function reobre(pagina) {
 }
 // Les preguntes 8 i 9 tal com les calcula la màquina, per id.
 const preguntes = pagina => pagina.evaluate(async () => {
-  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15');
+  const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16');
   return E.preguntesRotacio(A.estat.db).filter(x => x.q === 8 || x.q === 9).map(x => ({ id: x.id, q: x.q, titol: x.titol }));
 });
 

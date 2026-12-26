@@ -27,7 +27,7 @@ export const OBRA1 = [
   { bloc: 'obra 1: arreglos i Bandcamp (ACT-763 a ACT-768)' },
   { nom: 'rotació (ACT-763, ACT-764): l\'oferta d\'entrar demana cinc escoltes; entrar per l\'oferta i treure a mà reescriuen Edició.data_referencia_rotacio', sintetic: true, async fes({ pagina }) {
     const o = await pagina.evaluate(async () => {
-      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=15'), D = await import('./js/dades.js?v=25');
+      const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'), D = await import('./js/dades.js?v=25');
       const dia = n => new Date(Date.now() - n * 864e5).toISOString(), out = {}; let id;
       const q = db => E.preguntesRotacio(db).filter(x => x.id === id).map(x => x.q);
       const ref = db => db.exec('SELECT data_referencia_rotacio FROM edicio WHERE id = ?', [id])[0].values[0][0];

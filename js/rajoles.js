@@ -9,7 +9,7 @@
 //   mòbil (localStorage), fora de l'arxiu; només Manual es pot arrossegar.
 import { totsElsDiscos } from './dades.js?v=25';
 import { escoltesPerEdicio } from './afinacio.js?v=4';
-import { SQL_COMPTA } from './escoltes.js?v=15';
+import { SQL_COMPTA } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
   const st = db.prepare(sql); st.bind(p);
