@@ -43,6 +43,7 @@ import { OBRA_XXIII } from './obraXXIII.mjs';
 import { OBRA_XXIV } from './obraXXIV.mjs';
 import { OBRA_XXV } from './obraXXV.mjs';
 import { OBRA_XXVI } from './obraXXVI.mjs';
+import { AJUSTOS } from './ajustos.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -2623,6 +2624,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXIV,   // l'obra XXIV: d'un altre artista, a la fitxa i a la safata (ACT-1092)
   ...OBRA_XXV,    // l'obra XXV: les dues franges de preguntes, a la mateixa alçada (ACT-1098)
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
+  ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

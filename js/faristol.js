@@ -3265,6 +3265,8 @@ async function despresDeConnectar() {
   if (gib || duets) await fes(d => { if (gib) J.ajustaGibson(d); if (duets) J.ajustaDuets(d); },
     [gib && 'Kenneth James Gibson', duets && 'Wil Bolton i Michael Grigoni'].filter(Boolean).join(', ') + ': ja tenen fitxa pròpia.', { desfes: false, auto: true });
   if (!J.ajust793Fet(db())) await fes(J.ajusta793, null, { desfes: false, auto: true });
+  // ACT-1103: els nou singles de Long Trax 2,5, un sol cop.
+  if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }
     catch (e) { avisa('No he pogut fer la còpia de seguretat (' + e.message + '): l\'ajust del car pendent espera a la propera connexió.'); return; }
