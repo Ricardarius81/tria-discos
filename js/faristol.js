@@ -46,6 +46,7 @@ import * as XB from './obraXb.js?v=1';
 import * as CR from './carab.js?v=2';   // obra XIV: la Cara B (ACT-1049)
 import * as AB from './abast.js?v=1';   // obra XVI: un sol abast del preferent (ACT-1058)
 import * as DS from './desplegables.js?v=1';   // obra XVII (ACT-1063): els desplegables amb l'aspecte de l'app
+import * as SD from './sondisc.js?v=1';   // obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
 import * as O from './oferta.js?v=1';   // obra XXVI: la pregunta 12, l'oferta de posar nota (ACT-1101)
 import * as SU from './suggereix.js?v=2';   // obra XXIII: la pregunta 15, els tags (ACT-1090)
 import * as AA from './altreartista.js?v=1';   // obra XXIV: d'un altre artista (ACT-1092)
@@ -911,12 +912,28 @@ const targetaDe = clau => tgDe(clau).find(x => x.clau === +clau);
 const restaDe = c => L.deLaSessio(db(), pistesSoltes(c, solteSet())).resta.map(x => x.id);
 // Després de tocar una llista: la safata es torna a pintar sola (fes → pinta); el «Canvia» d'una resolta, es torna a obrir.
 function refrescaLlista() { if (estat.resoltaOberta && $('#full').classList.contains('obert')) obreResolta(estat.resoltaOberta); else pintaSafata(); }
-const solteSet = () => new Set(E.discosNous(db(), mbCache).soltes.map(x => x.clau));
+const solteSet = () => { const cob = SD.cobertes(SD.propostes(db())); return new Set(E.discosNous(db(), mbCache).soltes.map(x => x.clau).filter(k => !cob.has(k))); };
+// Obra XXVII: els noms d'una targeta que encara no són de cap disc, i el botó que obre el full per dir de quin són.
+const senseDisc = c => c.discos.filter(d => !d.edicio_id);
+const blocSonDisc = (c, cob = new Map()) => { const n = senseDisc(c).filter(d => !cob.has(clauDisc(d))).length;
+  return n ? `<div class="sf-chips sf-llistes"><button data-sdobre="${c.clau}">${SD.etiqueta(n)}</button></div>` : ''; };
+function obreSonDisc(ds, tria = null) {
+  if (!ds.length) return;
+  const noms = ds.map(d => ({ clau: d.clau, album: d.album || null, recording_msid: d.recording_msid, titol: d.titol || d.album || d.pista || '', art: d.art || d.artista || '' }));
+  // Marcades d'entrada: les que diu el ▶ o, si no, les de l'artista que més surt.
+  const n = {}; for (const x of noms) n[norm(x.art)] = (n[norm(x.art)] || 0) + 1;
+  const mes = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+  estat.sonDisc = { noms, tria: tria || new Set(noms.filter(x => norm(x.art) === mes).map(x => x.clau)) };
+  obreFull(SD.full(estat.sonDisc, esc, llistaSonDisc()), true);
+  $('#inSonDisc').oninput = () => { $('#sdDiscos').innerHTML = llistaSonDisc($('#inSonDisc').value); I.omple($('#sdDiscos')); };
+}
+const llistaSonDisc = (f = '') => { const st = estat.sonDisc;
+  return SD.llistaDiscos(SD.discos(db(), [...new Set(st.noms.filter(x => st.tria.has(x.clau)).map(x => x.art))], f), esc, IMG, inicials); };
 
 // El «Canvia» d'una sessió resolta. Des de la v7, també hi viu la llista de les seves cançons soltes (ACT-632).
 function obreResolta(clau) {
   const c = targetaDe(clau); if (!c) { tancaFull(); return; }
-  const ll = blocLlista(c, solteSet());
+  const ll = blocSonDisc(c) + blocLlista(c, solteSet());
   obreFull(`<h3>${esc(franja(c))}</h3><p>${ctxPerDisc(c)}</p><div class="canals">
       <button data-sfreobre="${c.scr.map(x => x.id).join(',')}">On ho escoltaves${c.discos.length > 1 ? ', tota la sessió' : ''} <small>torna la targeta a la safata</small></button>
       ${c.discos.length > 1 ? c.discos.map(x => `<button data-sfreobre="${x.scr.map(s => s.id).join(',')}">On escoltaves ${esc(x.titol)} <small>ara: ${esc(ctxDisc(x))} · només aquest disc torna a la safata</small></button>`).join('') : ''}
@@ -964,10 +981,14 @@ function targetesSafata(q2, nous) {
   }
 }
 function cuaSafata() {
-  if (!A.estat.db) return { q2: [], nous: [], soltes: [], rot: [], tags: [], tg: [] };
-  const { nous, soltes } = E.discosNous(db(), mbCache), q2 = E.preguntes2(db());
+  if (!A.estat.db) return { q2: [], nous: [], soltes: [], play: [], cob: new Map(), rot: [], tags: [], tg: [] };
+  const { nous: nous_, soltes: soltes_ } = E.discosNous(db(), mbCache), q2_ = E.preguntes2(db());
+  const tg = targetesSafata(q2_, nous_);
+  // Obra XXVII: el que ja pregunta el ▶ no es pregunta dues vegades. Un sol nom que encara sona s'espera a acabar.
+  const play = SD.propostes(db()).filter(p => p.noms.length > 1 || !tg.some(c => c.estat === 'oberta' && c.discos.some(d => !d.llest && clauDisc(d) === p.noms[0].clau)));
+  const cob = SD.cobertes(play), fora = l => l.filter(x => !cob.has(x.clau)), q2 = fora(q2_), nous = fora(nous_), soltes = fora(soltes_);
   const rot = FR.nomesSafata(E.preguntesRotacio(db()));
-  return { q2, nous, soltes, rot, tags: preguntesDisc(rot), tg: targetesSafata(q2, nous) };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
+  return { q2, nous, soltes, play, cob, rot, tags: preguntesDisc(rot), tg };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
 }
 function xipsContext(clau, c, cap) {
   const tmp = estat.ctxTmp?.[clau];
@@ -1121,12 +1142,19 @@ function pintaSafata_() {
   // El número compta també cada disc llest d'una sessió que sona (ACT-530).
   const llestos = obertes.reduce((a, c) => a + c.discos.filter(d => d.llest && perFer(d)).length, 0);
   const nt = C.nota(db());
-  const n = q2Sols.length + nousSols.length + cua.rot.length + cua.tags.length + cuaTg.length + llestos + (nt ? 1 : 0);
+  const n = cua.play.length + q2Sols.length + nousSols.length + cua.rot.length + cua.tags.length + cuaTg.length + llestos + (nt ? 1 : 0);
   const p = $('#safataNum'); if (p) { p.textContent = n; p.classList.toggle('zero', !n); }
   const caixa = $('#safataCos'); if (!caixa) return;
   let h = '';
   const posats = new Set(), sosp = E.duradesSospitoses(db());
+  // Obra XXVII: les cançons que ja pregunta el ▶ surten en una sola fila, la del disc, i no una per una.
+  const plega = ds => { const out = [], fets = new Map();
+    for (const d of ds) { const p = !d.edicio_id && cua.cob.get(clauDisc(d)); if (!p) { out.push(d); continue; }
+      if (!fets.has(p.clau)) { const x = { ...p, clau: 'p' + p.clau, edicio_id: null, plegat: [], scr: [], contestat: true }; fets.set(p.clau, x); out.push(x); }
+      const x = fets.get(p.clau); x.plegat.push(d); x.scr.push(...d.scr); x.contestat = x.contestat && d.contestat; }
+    return out; };
   const fila = d => {
+    if (d.plegat) return minDisc({ ...d, durada_total: null }, ` · <i>${d.plegat.length === 1 ? 'una cançó' : d.plegat.length + ' cançons'}, per confirmar a dalt</i>`);
     const k = clauDisc(d), esSolta = !d.edicio_id && k && solta.has(k);
     let bloc = '';
     if (k && (q2.has(k) || nous.has(k))) {
@@ -1151,15 +1179,16 @@ function pintaSafata_() {
       ${perGrups(c.discos, d => !d.llest ? `<div class="sf-sonant">${minDisc(d, ' · <i>sonant</i>')}</div>`
         : d.contestat ? fila(d) + jaContestat(d)
         : `<div class="sf-separat">${fila(d)}${xipsContext('d' + c.clau + ':' + d.clau, c, 'Acabat. On l\'escoltaves?')}</div>`)}
-      ${blocLlista(c, solta)}
+      ${blocSonDisc(c, cua.cob)}${blocLlista(c, solta)}
       <p class="sf-pre">Cada disc es pot contestar quan fa 5 minuts que ha acabat o quan en comença un altre. Si esperes, quan faci 30 minuts que no sona res, la sessió sencera es contesta amb un toc.</p></div>`).join('');
+  h += cua.play.map(p => SD.targeta(p, esc, minDisc, hm)).join('');   // obra XXVII: el ▶ com a pista
   // la pregunta 2 i el disc nou que no tenen cap targeta a la cua (per exemple, d'escoltes d'abans de l'1-11)
   h += q2Sols.map(q => `<div class="sf-card"><span class="sf-tipus">És aquesta edició?</span>
       <div class="sf-cap"><b>${esc(q.album || '(sense nom d\'àlbum)')}</b><span>${esc(quan(q.darrera))}</span></div>
       <p class="sf-pre">${esc(q.artista || '')} · ${q.n === 1 ? 'una pista' : q.n + ' pistes'}${q.minuts ? ' · ' + q.minuts + '′ del que ha sonat' : ''}${q.album ? '' : ' · ' + esc(q.pista || '')}</p>
-      ${blocQ2(q).replace('<p class="sf-q">És aquesta edició?</p>', '')}</div>`).join('');
+      ${blocQ2(q).replace('<p class="sf-q">És aquesta edició?</p>', '')}<button class="sf-link" data-sdobre="k:${esc(q.clau)}">${SD.etiqueta(1)}</button></div>`).join('');
   h += nousSols.map(x => `<div class="sf-card"><span class="sf-tipus">Disc nou</span>
-      ${minDisc({ titol: x.album || x.pista, art: x.artista }, ' · ' + (x.n === 1 ? 'una pista' : x.n + ' pistes'))}${blocNou(x)}</div>`).join('');
+      ${minDisc({ titol: x.album || x.pista, art: x.artista }, ' · ' + (x.n === 1 ? 'una pista' : x.n + ' pistes'))}${blocNou(x)}<button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}</button></div>`).join('');
   // les preguntes 7, 8 i 9
   h += cua.rot.map(x => {
     const d = { titol: x.titol, art: x.art, durada_total: x.durada_total, portada: x.portada };
@@ -1179,12 +1208,13 @@ function pintaSafata_() {
     // Una sessió on algun disc ja es va contestar sol (ACT-528): aquests surten contestats i la pregunta és per a la resta.
     const parcial = c.estat === 'pendent' && c.discos.some(d => d.contestat);
     const cos = c.estat === 'resolta'
-      ? perGrups(c.discos, fila) + `<p class="sf-pre">On ho escoltaves: <b>${esc(c.contextos.join(' · ') || c.context || '')}</b>, ja contestat.</p>`
+      ? perGrups(plega(c.discos), fila) + `<p class="sf-pre">On ho escoltaves: <b>${esc(c.contextos.join(' · ') || c.context || '')}</b>, ja contestat.</p>`
       : sep
         ? perGrups(c.discos, d => d.contestat ? fila(d) + jaContestat(d) : `<div class="sf-separat">${fila(d)}${xipsContext('d' + c.clau + ':' + d.clau, c, 'On escoltaves aquest?')}</div>`)
-        : perGrups(c.discos, d => fila(d) + (parcial && d.contestat ? jaContestat(d) : '')) + xipsContext('t' + c.clau, c, parcial ? 'On escoltaves la resta?' : null)
-          + (c.discos.filter(d => !d.contestat).length > 1 ? `<button class="sf-link" data-sfsepara="${c.clau}">Separa: cada disc per la seva banda</button>` : '');
-    return `<div class="sf-card"><div class="sf-cap"><b>${esc(franja(c))}</b><span>${nomCompte(c.comptes)} · ${c.discos.length} ${c.discos.length === 1 ? 'disc' : 'discos'}</span></div>${cos}${blocLlista(c, solta)}</div>`;
+        : perGrups(plega(c.discos), d => fila(d) + (parcial && d.contestat ? jaContestat(d) : '')) + xipsContext('t' + c.clau, c, parcial ? 'On escoltaves la resta?' : null)
+          + (plega(c.discos).filter(d => !d.contestat).length > 1 ? `<button class="sf-link" data-sfsepara="${c.clau}">Separa: cada disc per la seva banda</button>` : '');
+    const nd = sep ? c.discos.length : plega(c.discos).length;
+    return `<div class="sf-card"><div class="sf-cap"><b>${esc(franja(c))}</b><span>${nomCompte(c.comptes)} · ${nd} ${nd === 1 ? 'disc' : 'discos'}</span></div>${cos}${blocSonDisc(c, cua.cob)}${blocLlista(c, solta)}</div>`;
   }).join('');
   if (!n) h += `<div class="sf-buit"><b>Res per resoldre</b>${E.arrencada(db()) ? 'La màquina llegeix les dues comptes de ListenBrainz des del ' + dia(E.arrencada(db())) + ' cada vegada que obres l\'app i quan toques la safata.' : 'Quan hi hagi connexió, la màquina començarà a llegir ListenBrainz.'}${estat.lbError ? '<br><small>' + esc(estat.lbError) + '</small>' : ''}</div>`;
   // Obra XXIII (ACT-1090): la pregunta 15, dins la franja, a sota del que s'ha de contestar i a la vista mentre es baixa.
@@ -2863,6 +2893,19 @@ document.addEventListener('click', e => {
     let a; fes(y => { a = E.creaEdicio(de, { nom, minuts: min })(y); }, null, { desfes: false }).then(() => preguntaCorreccio(de, a)); return; }
   if (d.correccio) { const [de, a, si] = d.correccio.split(':').map(Number); tancaFull();
     fes(E.canviaEdicio({ de, a, correccio: !!si }), si ? 'Corregit: les escoltes i la nota són de l\'altra edició' : 'Canviada l\'edició en rotació'); return; }
+  // Obra XXVII: el ▶ com a pista, i «Són d'un disc que ja tinc».
+  if (d.sdplay) { const [que, id, o] = d.sdplay.split('|'), p = SD.propostes(db()).find(x => x.clau === id + '|' + o); if (!p) { pintaSafata(); return; }
+    if (que === 'si') fes(SD.confirma(p.id, p.noms), `${p.titol}: ${p.noms.length === 1 ? 'queda recordat' : 'les seves cançons queden recordades'}.`);
+    else if (que === 'no') fes(SD.noHoSon(p.clau), `D'acord: no són de ${p.titol}.`);
+    else { const seus = new Set(p.noms.map(x => x.clau)); obreSonDisc(p.noms.map(x => { const s = SD.propietat(db(), x); return { ...s, album: x.album, recording_msid: x.recording_msid, clau: x.clau }; }), seus); }
+    return; }
+  if (d.sdobre) { const k = d.sdobre.startsWith('k:') ? d.sdobre.slice(2) : null;
+    if (k) { const x = E.preguntes2(db()).find(y => y.clau === k) || (l => [...l.nous, ...l.soltes].find(y => y.clau === k))(E.discosNous(db(), mbCache)); if (x) obreSonDisc([x]); return; }
+    const c = targetaDe(d.sdobre); if (c) obreSonDisc(senseDisc(c).map(x => ({ clau: clauDisc(x), album: x.scr[0].album, recording_msid: x.scr[0].recording_msid, titol: x.titol, art: x.art }))); return; }
+  if (d.sdnom) { const st = estat.sonDisc; if (!st) return; if (st.tria.has(d.sdnom)) st.tria.delete(d.sdnom); else st.tria.add(d.sdnom);
+    t.classList.toggle('triat', st.tria.has(d.sdnom)); t.setAttribute('aria-pressed', st.tria.has(d.sdnom)); return; }
+  if (d.sddisc) { const st = estat.sonDisc, ns = st?.noms.filter(x => st.tria.has(x.clau)) || []; if (!ns.length) { avisa('Marca alguna cançó.'); return; }
+    const x = D.fitxa(db(), +d.sddisc); tancaFull(); fes(SD.confirma(+d.sddisc, ns), `${x.titol}: ${ns.length === 1 ? 'una cançó hi queda recordada' : ns.length + ' cançons hi queden recordades'}.`); return; }
   if (d.sfdisc) { fes(E.declaraDisc(d.sfdisc), 'És un disc: et pregunto la durada a dalt'); return; }
   // el disc nou
   if (d.sfcanal) { const i = d.sfcanal.lastIndexOf('|'), k = d.sfcanal.slice(0, i), c = d.sfcanal.slice(i + 1);
