@@ -14,6 +14,8 @@ import { OBRA_G } from './obraG.mjs';
 import { OBRA_I } from './obraI.mjs';
 import { OBRA_II } from './obraII.mjs';
 import { OBRA_III } from './obraIII.mjs';
+import { obreSessio, obreMenu } from './cara.mjs';
+import { OBRA_XXVIII } from './obraXXVIII.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -238,8 +240,8 @@ export const COMPROVACIONS = [
   { bloc: 'ACT-528 i ACT-537 (B): cada disc d\'una sessió que sona, quan acaba', async prepara({ obreSafata }) { await obreSafata(); } },
   { nom: 'sessió que sona: Angel\'s Flight (acabat fa 10′) es pot contestar; Structures (sonant) no', sintetic: true, async fes({ pagina }) {
     const ob = pagina.locator('#safataCos .sf-oberta');
-    const angel = ob.locator('.sf-separat', { hasText: 'Angel\'s Flight' });
-    cal(await angel.locator('[data-sfctx^="d"]').count() > 0, 'Angel\'s Flight no té els botons per contestar-lo');
+    // ACT-1107 (obra XXVIII): els botons són de la targeta i la pregunta diu de quin disc parla.
+    cal(/Angel's Flight\?/.test(await ob.locator('[data-sfq]').innerText()) && await ob.locator('[data-sfctx^="t"]').count() > 0, 'Angel\'s Flight no té els botons per contestar-lo');
     const sonant = ob.locator('.sf-sonant', { hasText: 'Structures from Silence' });
     cal(await sonant.count() === 1 && !(await sonant.locator('[data-sfctx]').count()), 'Structures from Silence no surt com a «sonant» sense botons');
   } },
@@ -248,14 +250,16 @@ export const COMPROVACIONS = [
   } },
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'sessió que sona: contestar Angel\'s Flight sol escriu resposta_de «disc» i deixa Structures per contestar', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
-    const b = pagina.locator('#safataCos .sf-oberta .sf-separat', { hasText: 'Angel\'s Flight' }).locator('[data-sfctx^="d"]:not([data-sfctx$="|Casa"]):not([data-sfctx$="|No ho sé"])').first();
+    // ACT-1107 (obra XXVIII): els botons són de la targeta; la resposta continua sent només del disc que ha acabat.
+    const b = pagina.locator('#safataCos .sf-oberta [data-sfctx^="t"]:not([data-sfctx$="|Casa"]):not([data-sfctx$="|No ho sé"])').first();
     const ctx = (await b.getAttribute('data-sfctx')).split('|')[1];
     await b.click(); await esperaDesat();
     const a = consulta("SELECT estat, context, resposta_de FROM scrobble WHERE album = 'Angel''s Flight'");
     cal(a.length === 3 && a.every(x => x.estat === 'resolt' && x.context === ctx && x.resposta_de === 'disc'), 'Angel\'s Flight: ' + JSON.stringify(a));
     igual(consulta("SELECT estat FROM scrobble WHERE album = 'Structures from Silence'")[0].estat, 'pendent', 'Structures from Silence');
     igual(await pagina.locator('#safataNum').innerText(), '2', 'número de la safata després de contestar Angel\'s Flight');
-    cal((await pagina.locator('#safataCos .sf-oberta').innerText()).includes('ja contestat'), 'Angel\'s Flight no surt com a contestat dins la sessió');
+    // ACT-1107 (obra XXVIII): el lloc contestat surt damunt de la portada.
+    igual(await pagina.locator('#safataCos .sf-oberta .sf-tile.fet', { hasText: 'Angel\'s Flight' }).locator('em').innerText(), ctx, 'Angel\'s Flight no surt com a contestat dins la sessió');
   } },
   { nom: 'herència (B): quan la sessió es tanqui, Structures no hereta la resposta d\'Angel\'s Flight; una pista tardana d\'Angel\'s sí', sintetic: true, async fes({ pagina, lb, esperaDesat }) {
     // una pista d'Angel's Flight que arriba tard (un mòbil sense cobertura), dins la mateixa sessió
@@ -279,6 +283,8 @@ export const COMPROVACIONS = [
   } },
   // ACT-1080 (obra XXII): els noms nous dels contextos.
   { nom: 'safata: contestar In a Silent Way «Casa» escriu la resposta a les dues pistes, sense preguntar l\'atenció (ACT-972)', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'In a Silent Way');
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
     // Obra X (ACT-972): «A casa» ja no pregunta l'atenció; abans es tocava «Despert» després.
     await targeta.locator('[data-sfctx$="|Casa"]').click();
@@ -307,6 +313,8 @@ export const COMPROVACIONS = [
     igual(consulta("SELECT COUNT(*) AS n FROM scrobble WHERE album = 'In a Silent Way' AND estat = 'pendent'")[0].n, 2, 'pistes tornades a pendent');
     // i es torna a contestar, per deixar-ho com estava
     await pagina.waitForTimeout(300);
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'In a Silent Way');
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
     // Obra X (ACT-972): sense el toc a «Despert».
     await targeta.locator('[data-sfctx$="|Casa"]').click();
@@ -368,6 +376,8 @@ export const COMPROVACIONS = [
   } },
   { nom: 'ignora sempre: el pòdcast surt de la safata i el nom queda a meta', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'Beck Did It Better' }).first();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Beck Did It Better'); await obreMenu(targeta);
     await targeta.locator('[data-sfignorasempre]').click();
     await esperaDesat();
     igual(consulta("SELECT valor FROM meta WHERE clau = 'ignora-sempre'")[0]?.valor, '["Beck Did It Better"]', 'meta ignora-sempre');
@@ -409,6 +419,8 @@ export const COMPROVACIONS = [
     lb.escoltes.push({ compte: 'crimsonnnn', listened_at: Math.floor((t0 - 3 * 3600e3) / 1000), recording_msid: 'msid-banc-stk',
       track_metadata: { artist_name: 'Outkast', track_name: 'So Fresh, So Clean', release_name: 'Stankonia', additional_info: { duration_ms: 4 * m } } });
     await obreSafata(); await pagina.waitForTimeout(800); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Careful Now');
     const g = pagina.locator('#safataCos .sf-grup');
     igual(await g.count(), 1, 'blocs de grup a la safata');
     cal((await g.innerText()).includes('Careful Now + Unmasked'), 'el bloc no porta el nom del grup: ' + await g.innerText());
@@ -583,11 +595,13 @@ export const COMPROVACIONS = [
       { compte: 'crimsonnnn', listened_at: t0 + 600, recording_msid: 'msid-banc-sav2', track_metadata: { artist_name: 'Phase90', track_name: 'Infinitati I', release_name: 'Infinitati', additional_info: { duration_ms: 240e3 } } });
     await pagina.click('#btSafata'); await pagina.waitForTimeout(1200); await esperaDesat();
     const card = () => pagina.locator('#safataCos .sf-card', { hasText: 'Infinitati' }).first();
-    await card().locator('[data-sfsepara]').click(); await pagina.waitForTimeout(250);
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Infinitati');
     const respon = async (titol, ctx) => {
-      const bloc = card().locator('.sf-separat', { hasText: titol });
-      await bloc.locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
-      await card().locator('.sf-separat', { hasText: titol }).locator(`[data-sfctx$="|${ctx}"]`).click(); await pagina.waitForTimeout(400); await esperaDesat();
+      // ACT-1107 (obra XXVIII): «Separa» ja no hi és; es toquen les altres portades per deixar-les fora.
+      for (const x of await card().locator('.sf-tile.triat').all()) if (!(await x.innerText()).includes(titol)) { await x.click(); break; }
+      if (await card().locator('[data-sftots]').count()) await card().locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
+      await card().locator(`[data-sfctx$="|${ctx}"]`).click(); await pagina.waitForTimeout(400); await esperaDesat();
     };
     await respon('In a Silent Way', 'Feina');
     await respon('Infinitati', 'Amor');
@@ -601,6 +615,8 @@ export const COMPROVACIONS = [
     igual(consulta("SELECT estat FROM scrobble WHERE recording_msid = 'msid-banc-sav2'")[0].estat, 'pendent', 'Infinitati, tornat a la safata');
     igual(JSON.stringify(consulta("SELECT estat, context FROM scrobble WHERE recording_msid = 'msid-banc-sav1'")[0]), '{"estat":"resolt","context":"Feina"}', 'In a Silent Way (no s\'ha de tocar)');
     // es torna a contestar, per deixar-ho com estava («Veure'ls tots» ja hi pot ser obert)
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Infinitati');
     if (!await card().locator('[data-sfctx$="|Amor"]').count()) { await card().locator('[data-sftots]').first().click(); await pagina.waitForTimeout(250); }
     await card().locator('[data-sfctx$="|Amor"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
     igual(JSON.stringify(consulta("SELECT context FROM scrobble WHERE recording_msid IN ('msid-banc-sav1','msid-banc-sav2') ORDER BY recording_msid").map(x => x.context)), '["Feina","Amor"]', 'contextos després de tornar a contestar Infinitati');
@@ -613,8 +629,9 @@ export const COMPROVACIONS = [
     const oberta = () => pagina.locator('#safataCos .sf-oberta', { hasText: 'Structures from Silence' });
     cal(await oberta().count() === 1, 'Structures, acabat i sense contestar, no surt dins la sessió oberta');
     // es contesta tot el que hi queda (Structures i el que hagin deixat les comprovacions d'abans)
-    for (let i = 0; i < 6 && await oberta().locator('[data-sftots^="d"]').count(); i++) {
-      await oberta().locator('[data-sftots^="d"]').first().click(); await pagina.waitForTimeout(250);
+    // ACT-1107 (obra XXVIII): els botons són de la targeta («t»), i no un joc per disc («d»).
+    for (let i = 0; i < 6 && await oberta().locator('[data-sfctx]').count(); i++) {
+      if (await oberta().locator('[data-sftots]').count()) await oberta().locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
       await oberta().locator('[data-sfctx$="|Lectura"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
     }
     igual(await oberta().count(), 0, 'sessions obertes amb Structures, tot contestat i res sonant');
@@ -936,7 +953,8 @@ export const COMPROVACIONS = [
     cal(r.every(x => x.min === 30 && x.total === null), 'la durada de cada targeta hauria de ser la de la part (30′), no la de la caixa (90′): ' + JSON.stringify(r));
     await obreSafata(); await pagina.waitForTimeout(300);
     const t = (await pagina.locator('#s-safata').innerText()).replace(/\s+/g, ' ');
-    cal(/D York · Vol\. 1/.test(t) && /D York · Vol\. 2/.test(t), 'la safata no diu «D York · Vol. 1» i «D York · Vol. 2»');
+    // ACT-1107 (obra XXVIII): en un llom, la part va al costat del títol.
+    cal(/(D York|The Italian Chronicles) · Vol\. 1/.test(t) && /(D York|The Italian Chronicles) · Vol\. 2/.test(t), 'la safata no diu «D York · Vol. 1» i «D York · Vol. 2»');
     cal(!/The Italian Chronicles D York[^·]*90′/.test(t), 'la safata encara ensenya els 90′ de la caixa');
     await pagina.click('[data-tornasafata]').catch(() => {});
   } },
@@ -1011,6 +1029,8 @@ export const COMPROVACIONS = [
     lb.escoltes.push(c(1, t0, 'Ombra mai fù', 'Serse (Aria)'), c(2, t0 + 3 * m, 'Lascia ch\'io pianga', 'Rinaldo (Aria)'),
       c(3, t0 + 6 * m, 'Ev\'ry valley', 'Messiah (Aria)'), c(4, t0 + 9 * m, 'Piangerò', 'Giulio Cesare (Aria)'));
     await obreSafata(); await pagina.waitForTimeout(800); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Serse (Aria)');
     const card = pagina.locator('#safataCos .sf-card', { hasText: 'Serse (Aria)' });
     const bt = card.locator('[data-sfllistaobre]', { hasText: 'Això és una llista' });
     igual(await bt.count(), 1, 'botó «Això és una llista» a la targeta de les cançons soltes');
@@ -1030,6 +1050,8 @@ export const COMPROVACIONS = [
     lb.escoltes.push(c('msid-banc-ll2', t0, 'Lascia ch\'io pianga', 'Rinaldo (Aria)'), c('msid-banc-ll1', t0 + 3 * m, 'Ombra mai fù', 'Serse (Aria)'),
       c('msid-banc-ll5', t0 + 6 * m, 'Dopo notte', 'Ariodante (Aria)'), c('msid-banc-ll4', t0 + 9 * m, 'Piangerò', 'Giulio Cesare (Aria)'));
     await obreSafata(); await pagina.waitForTimeout(800); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Ariodante (Aria)');
     const card = pagina.locator('#safataCos .sf-card', { hasText: 'Ariodante (Aria)' });
     const si = card.locator('[data-sfllistasi]');
     igual(await si.count(), 1, 'proposta de la llista reconeguda');
@@ -2626,6 +2648,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXV,    // l'obra XXV: les dues franges de preguntes, a la mateixa alçada (ACT-1098)
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
   ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
+  ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
 
   // ───────── el que no ha de passar mai ─────────

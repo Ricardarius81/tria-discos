@@ -1,4 +1,5 @@
 // Les comprovacions de l'obra H (ACT-787 a i b, ratificades per Ricard el 20-11, ACT-829). Fitxer propi (ACT-756).
+import { obreSessio } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 
@@ -22,6 +23,8 @@ export const OBRA_H = [
     lb.escoltes.push(pista(t, 'msid-banc-lo1', 'Act 2: Erhebe dich, Genossin', 10), pista(t + 10 * m, 'msid-banc-lo2', 'Einsam in trüben Tagen', 12));
     await obreSafata();
     const sel = '[data-sfacte^="msid-banc-lo2|"]';
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await pagina.waitForSelector('#safataCos [data-sfobre], #safataCos [data-sfactepista]', { timeout: 15000 }).catch(() => {}); await pagina.waitForTimeout(800); await obreSessio(pagina, 'Banc Lohengrin');
     await pagina.waitForSelector(`[data-sfactepista="msid-banc-lo2"]`, { timeout: 15000 }).catch(() => {});
     igual(await pagina.locator('[data-sfactepista="msid-banc-lo1"]').count(), 0, 'la pista que ja diu l\'acte no es pregunta');
     const botons = await pagina.locator(`[data-sfactepista="msid-banc-lo2"] [data-sfacte]`).allInnerTexts();

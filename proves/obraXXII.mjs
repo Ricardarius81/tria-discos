@@ -3,6 +3,7 @@
 //     (Scrobble.context, Escolta.context, pila.contextos). Les escoltes velles de Llegir de la nit passen a Llit.
 // (2) Un sol llindar, el 75 %, també en mode Dormir. Camps: Escolta.completitud, Escolta.atencio, Escolta.unio.
 // (3) La fila d'un grup a l'Historial porta el seu estat de rotació. Camps: Edició.rotacio_actual, Àlbum.Conjunt.
+import { obreSessio } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 async function reobre(pagina) {
@@ -89,6 +90,8 @@ export const OBRA_XXII = [
     const t0 = Math.floor((Date.now() - 6 * 3600e3) / 1000);
     lb.escoltes.push({ compte: 'crimsonnnnfeina', listened_at: t0, recording_msid: 'msid-banc-xxii-f', track_metadata: { artist_name: 'Miles Davis', track_name: 'Shhh / Peaceful', release_name: 'In a Silent Way', additional_info: { duration_ms: 283e3 } } });
     await pagina.click('#btSafata'); await pagina.waitForTimeout(1200); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'feina');
     const card = pagina.locator('#safataCos .sf-card', { hasText: 'compte de feina' }).first(); await card.waitFor({ timeout: 5000 });
     const xips = () => card.locator('[data-sfctx]').evaluateAll(b => b.map(x => [x.dataset.sfctx.split('|').slice(1).join('|'), x.classList.contains('principal')]));
     const mira = async quina => {

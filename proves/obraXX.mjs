@@ -3,6 +3,7 @@
 // (2) La llista sencera de contextos en l'ordre de la plegada: els sis d'habituals iguals i al mateix lloc; la resta per usos
 //     dels últims 14 dies, desempat per usos de sempre, i sense cap ús l'ordre del §4.5. A la safata («Veure'ls tots»), a
 //     «Apunta una escolta», a «Corregeix l'escolta» i a «Una Pila nova». Camps: Escolta.context, Escolta.data_hora.
+import { obreSessio } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 async function reobre(pagina) {
@@ -55,6 +56,8 @@ export const OBRA_XX = [
     lb.escoltes.push({ compte: 'crimsonnnn', listened_at: t0, recording_msid: 'msid-banc-xx1', track_metadata: { artist_name: 'Miles Davis', track_name: 'Shhh / Peaceful', release_name: 'In a Silent Way', additional_info: { duration_ms: 283e3 } } });
     await pagina.click('#btSafata'); await pagina.waitForTimeout(1200); await esperaDesat();
     const card = () => pagina.locator('#safataCos .sf-card', { hasText: 'In a Silent Way' }).first();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'In a Silent Way');
     await card().locator('[data-sftots]').first().waitFor({ timeout: 5000 });
     const xips = () => card().locator('[data-sfctx]').evaluateAll(b => b.map(x => x.dataset.sfctx.split('|').slice(1).join('|')).filter(x => x !== 'No ho sé'));
     const plegada = await xips();

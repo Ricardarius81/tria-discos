@@ -1,4 +1,5 @@
 // Les comprovacions de l'obra IV — els comentaris de la ACT-848, decidits a la ACT-849. Fitxer propi (ACT-756).
+import { obreSessio } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(a === b, `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 async function reobre(pagina) {
@@ -28,6 +29,8 @@ export const OBRA_IV = [
     lb.escoltes.push(c(1, t0, 'Ombra mai fù', 'Serse (Aria)'), c(2, t0 + 3 * m, 'Lascia ch\'io pianga', 'Rinaldo (Aria)'),
       c(3, t0 + 6 * m, 'Ev\'ry valley', 'Messiah (Aria)'), c(4, t0 + 9 * m, 'Piangerò', 'Giulio Cesare (Aria)'));
     await obreSafata(); await pagina.waitForTimeout(800); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Serse (Aria)');
     const card = pagina.locator('#safataCos .sf-card', { hasText: 'Serse (Aria)' });
     await card.locator('[data-sfllistaobre]', { hasText: 'Això és una llista' }).click();
     await pagina.locator('#inLlista').pressSequentially('hän'); await pagina.waitForTimeout(150);

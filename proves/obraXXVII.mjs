@@ -1,6 +1,7 @@
 // Les comprovacions de l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105). Fitxer propi (ACT-756).
 // Camps: Edició.darrera_obertura, Edició.Emparellaments, Edició.durada_total, Scrobble.album, Scrobble.listened_at, Scrobble.compte,
 // Scrobble.escolta_id, Escolta.unio, Escolta.completitud, meta (play-no, emparellaments-rebutjats, es-un-disc).
+import { obreSessio } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 const MIN = 60e3;
@@ -65,12 +66,16 @@ export const OBRA_XXVII = [
     await obert(pagina, 1902, 14); sona(lb, 14, ['Banc V1', 'Banc V2', 'Banc V3']);
     await obreSafata(); await pagina.waitForSelector('.sf-play', { timeout: 15000 });
     await pagina.click('.sf-play [data-sdplay^="no|"]'); await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Banc V1');
     igual([await pagina.locator('.sf-play').count(), await pagina.locator('#safataCos .sf-disc .t', { hasText: 'Banc V' }).count()], [0, 3], 'preguntes i files');
     igual([noms(consulta, 1902), JSON.parse(consulta("SELECT valor AS v FROM meta WHERE clau = 'play-no'")[0].v).length], [[], 1], 'els camps');
   } },
   { nom: '«Són d\'un disc que ja tinc»: només les marcades van al disc triat, que pot ser de qualsevol artista, i un «No és cap d\'aquestes» d\'abans deixa de comptar', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'), E = await import('./js/escoltes.js?v=16'); return A.canvia(db => { E.declaraDisc('bancv1')(db); E.rebutjaEmparellament({ album: 'Banc V1' })(db); }); });
     await esperaDesat();
+    // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
+    await obreSessio(pagina, 'Banc V2');
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'Banc V2' }); await targeta.locator('[data-sdobre]').first().click();
     await pagina.waitForSelector('#full.obert .sd-nom'); igual(await pagina.locator('#full .sd-nom.triat').count(), 3, 'marcades d\'entrada');
     igual((await pagina.locator('#full .sd-disc b').allInnerTexts()).slice(0, 2).sort(), ['Banc Altre Recull', 'Banc Recull'], 'primer, els del mateix artista');
