@@ -148,6 +148,7 @@ body.arrossegant{user-select:none; -webkit-user-select:none}
 /* ---------- botons ---------- */
 .bt{font-family:var(--sans); font-size:13px; padding:9px 13px; border-radius:var(--r); cursor:pointer;
   background:transparent; color:var(--os); border:1px solid var(--vora-2)}
+a.bt{display:inline-flex; align-items:center; justify-content:center; text-decoration:none}
 .bt:hover{border-color:var(--accent); color:var(--accent)}
 .bt.principal{background:var(--accent); border-color:var(--accent); color:var(--fons); font-weight:600}
 .bt.principal:hover{background:var(--accent-2); border-color:var(--accent-2); color:var(--os)}
@@ -1203,8 +1204,9 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .tags-plegats summary{cursor:pointer; font-size:14px; color:var(--accent); padding:8px 0}
 .fr-q{margin:8px 0 8px; font-family:var(--serif); font-size:16px}
 .fr-bt{display:flex; gap:6px; flex-wrap:wrap}
-.fr-bt button{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;
+.fr-bt button,.fr-bt a{font-family:var(--sans); font-size:13px; padding:8px 11px; border-radius:var(--r); cursor:pointer;
   background:transparent; color:var(--os); border:1px solid var(--vora-2)}
+.fr-bt a{text-decoration:none; display:inline-flex; align-items:center}
 .fr-bt button.principal{background:var(--accent); border-color:var(--accent); color:var(--fons); font-weight:600}
 /* a baix a la dreta de la portada (el marge en % es compta sobre l'amplada, i la portada és quadrada): a dalt a l'esquerra
    hi ha la icona de les Piles, a dalt a la dreta el ▶ i a baix a l'esquerra la durada.
@@ -1239,8 +1241,6 @@ input.afegeix.minuts{text-align:center; cursor:text; font:inherit}
 .sf-cap div b{font-size:18px; line-height:1.2}
 .sf-cap div span{color:var(--os-2); margin-top:2px}
 [data-sftg]{scroll-margin-top:84px}
-.sf-mes{flex:none; width:40px; height:34px; margin:-6px -8px -6px 0; border:0; background:none; color:var(--os); font:700 20px/1 var(--sans); letter-spacing:1px; cursor:pointer; border-radius:10px}
-.sf-mes[aria-expanded="true"]{background:var(--fons-3)}
 .sf-menu{display:grid; gap:1px; margin:0 0 14px; border-radius:12px; overflow:hidden; background:var(--vora)}
 .sf-menu button{border:0; background:var(--fons-3); color:var(--os); text-align:left; padding:12px 14px; font:600 14px var(--sans); cursor:pointer}
 .sf-menu small{display:block; font-weight:400; font-size:12.5px; color:var(--os-2)}
@@ -1278,8 +1278,15 @@ button.sf-tile{cursor:pointer}
 .sf-llocs button.principal{background:var(--accent); color:var(--tinta,#111); font-weight:700}
 .sf-llocs button:active{transform:scale(.97)}
 .sf-peu{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px}
-.sf-peu .mes{border:0; background:none; color:var(--os); font:600 14px var(--sans); text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--vora-2); padding:10px 4px; cursor:pointer}
-.sf-descarta{border:1px solid currentColor; background:none; color:#FFB4A0; border-radius:20px; font:600 13.5px var(--sans); padding:9px 15px 9px 12px; cursor:pointer}
+.sf-peu .mes, .sf-descarta{border:1px solid currentColor; background:none; border-radius:20px; min-height:38px; font:600 13.5px var(--sans); padding:8px 15px; cursor:pointer}
+.sf-peu .mes{color:var(--accent); padding:8px 20px}
+.sf-descarta{color:#FFB4A0; flex:none; white-space:nowrap}
+.sf-peu .sf-link{text-align:left; padding:0; min-width:0}
+.sf-peu .sf-link small{display:inline-block; text-decoration:none; font-size:12px}
+.sf-peu + .sf-menu{margin:10px 0 0}
+.sf-llocs button.nose{background:none; box-shadow:inset 0 0 0 1px var(--vora-2)}
+.sf-seccio{font:600 13px var(--sans); color:var(--accent); margin:18px 0 8px}
+.sf-nou .sf-cobs.un .sf-cob{width:92px; flex-basis:92px}
 .sf-card .sf-chips.sf-llistes, .sf-card .sf-llista, .sf-card .sf-nova-llista{margin-left:0}
 .sf-soltes{margin-top:14px}
 .sf-llom{position:relative; overflow:hidden; display:flex; align-items:center; gap:11px; width:100%; margin:0 0 6px; padding:7px 12px 7px 7px; border:0; border-radius:9px; background:var(--fons-2); color:#fff; text-align:left; font:14px var(--sans);

@@ -1,6 +1,7 @@
 // Les comprovacions de l'obra XXVI: la pregunta 12 del §8.10, «Quina nota li poses?», l'oferta que surt a la safata (ACT-1101). Fitxer propi (ACT-756).
 // Camps: Escolta.context, Escolta.atencio, Escolta.completitud i Escolta.unio (el disparador); Edició.rotacio_actual; Puntuació;
 // Edició.data_darrera_pregunta_puntuacio («Encara no»); Part.data_darrera_escolta (una caixa, només sencera).
+import { obreSessio, obreLlocs } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 const fa = dies => new Date(Date.now() - dies * 864e5).toISOString();
@@ -87,8 +88,10 @@ export const OBRA_XXVI = [
     const pregunten = async () => { const f = pagina.locator('#safataCos #franjaTags'), out = []; if (!await f.count()) return out;
       const n = +((await f.innerText()).match(/de (\d+)/)?.[1] || 1); for (let i = 0; i < n; i++) { out.push(await f.locator('.fr-txt b').innerText()); if (n > 1) await f.locator('[data-q15mou="1"]').click(); } return out; };
     for (const [clau, titol, boto] of [['bancnourotacio', 'Banc Nou Rotacio', 'rotacio'], ['bancnouarxiu', 'Banc Nou Arxiu', 'arxiu']]) {
-      const nou = `[data-nou="${clau}"]`, card = pagina.locator('.sf-card', { has: pagina.locator(nou) }); await card.waitFor({ timeout: 15000 });
-      if (!await card.locator('[data-sfctx$="|Gimnàs"]').count()) await card.locator('[data-sftots]').click();
+      const nou = `[data-nou="${clau}"]`, card = pagina.locator('#safataCos [data-sftg]:not(.sf-oberta)', { hasText: titol }); await pagina.waitForSelector(nou, { timeout: 15000 });
+      // ACT-1109 (obra XXIX): el lloc es contesta a la sessió i el disc nou té la seva targeta, a part.
+      await obreSessio(pagina, titol); await card.waitFor({ timeout: 5000 });
+      if (!await card.locator('[data-sfctx$="|Gimnàs"]').count()) await obreLlocs(card);
       await card.locator('[data-sfctx$="|Gimnàs"]').click(); await esperaDesat();
       igual(consulta(`SELECT COUNT(*) AS n FROM scrobble WHERE album = '${titol}' AND context = 'Gimnàs'`)[0].n, 6, titol + ': el context ja és contestat');
       await pagina.waitForSelector(nou, { timeout: 3000 }); cal(!(await pregunten()).includes(titol), titol + ': pregunta la nota abans de decidir la rotació');

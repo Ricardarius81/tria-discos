@@ -91,6 +91,12 @@ function enllac(canal, d) {
   return { href: c.url(q), nota: 'obre la cerca', ext: true };
 }
 const aAttrs = e => `href="${esc(e.href)}" ${e.ext ? 'target="_blank" rel="noopener"' : ''}${e.propi ? ` data-propi="${esc(e.propi)}"` : ''}`;
+// Obra XXIX (ACT-1110): «Escoltar ara» va directe al canal del disc, sense preguntar-lo. Torna els atributs de l'enllaç, o null si
+// s'ha de preguntar: el disc no té canal (es pregunta un cop i queda desat) o, a Lleida, hi és en físic («el disc o streaming?»).
+// Camps: Edició.App d'escolta, Edició.Formats.
+const anarHi = d => d?.app_escolta && CANALS[d.app_escolta] && !(estat.lloc === 'Lleida' && d.fisic)
+  ? `${aAttrs(enllac(d.app_escolta, { art: d.art, tit: d.titol, bc: d.bc, bce: d.bce }))} data-obre="${d.id}"` : null;
+const aProper = pr => aAttrs(enllac(D.canalPerDefecte(db(), pr.aid), { art: pr.nom, tit: pr.proper_titol }));
 // Els canals escrits a mà (v1.35) s'afegeixen als quatre de sempre cada vegada que es pinta.
 function sincroCanals() {
   if (!A.estat.db) return;
@@ -328,7 +334,7 @@ function pintaReixa() {
 let preguntesFranja = [];
 function pintaFranja(qs = preguntesFranja) {
   preguntesFranja = qs; const f = $('#franjaRot'); if (!f) return;
-  f.innerHTML = FR.html(qs, IMG); f.hidden = !qs.length;
+  f.innerHTML = FR.html(qs, IMG, id => anarHi(D.edicio(db(), id) || D.fitxa(db(), id))); f.hidden = !qs.length;
   if (qs.length) I.omple(f);
 }
 
@@ -386,7 +392,7 @@ function pintaArtista(aid) {
   const prs = AB.propersDelAbast(db(), a.id);
   const r = a.rot, pt = prs[0]?.proper_titol || null;
   const blocProper = prs.map((pr, i) => `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p>${i ? '' : `<p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>`}
-        <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-escproper="${pr.aid}">Escoltar ara</button>
+        <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a>
         <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
   const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
@@ -991,7 +997,8 @@ function cuaSafata() {
   const rot = FR.nomesSafata(E.preguntesRotacio(db()));
   return { q2, nous, soltes, play, cob, rot, tags: preguntesDisc(rot), tg };   // obra XIX (ACT-1070): la 8 i la 9, a la franja
 }
-// Obra XXVIII (ACT-1107): els llocs en botons grans; «No ho sé» i «Ignora sempre…» són al «···» de la targeta.
+// Obra XXVIII (ACT-1107): els llocs en botons grans. Obra XXIX (ACT-1108): «Més» els ensenya tots, amb «No ho sé» l'últim, i
+// «Ignora» es desplega: només aquesta vegada, o sempre (el nom de l'artista, meta ignora-sempre).
 function xipsContext(clau, c, cap) {
   const tmp = estat.ctxTmp?.[clau];
   if (tmp) return `<p class="sf-q">${tmp === 'No ho sé' ? 'I com ho escoltaves?' : 'Casa: com ho escoltaves?'}</p>
@@ -999,8 +1006,11 @@ function xipsContext(clau, c, cap) {
     <button class="sf-link" data-sfctxdesfes="${clau}">Canvia el lloc</button>`;
   const tots = estat.ctxTots?.[clau], llista = tots ? E.ordreContextos(db()) : E.habituals(db());   // obra XX (ACT-1073): desplegada, en l'ordre de la plegada
   const pre = c.feina ? E.CONTEXT_FEINA : null;
-  const ll = pre && !llista.includes(pre) ? [pre, ...llista] : llista;
-  return `<p class="sf-q" data-sfq aria-live="polite">${esc(cap)}</p>${CS.llocs(ll, pre, clau, tots, esc)}
+  const ll = [...(pre && !llista.includes(pre) ? [pre] : []), ...llista, ...(tots ? ['No ho sé'] : [])];
+  const arts = estat.sfIgn === clau ? artistesDe(clau) : [];
+  const ign = estat.sfIgn === clau && [`<button data-sfignora="${clau}">Només aquesta vegada</button>`,
+    ...(arts.length ? [`<button data-sfignorasempre="${clau}">Sempre, ${arts.length === 1 ? `tot el de ${esc(arts[0])}` : 'tot el d\'un d\'aquests artistes…'}</button>`] : [])];
+  return `<p class="sf-q" data-sfq aria-live="polite">${esc(cap)}</p>${CS.llocs(ll, pre, clau, tots, ign, esc)}
     ${pre ? `<p class="sf-pre">${c.comptes.length > 1 ? 'Hi ha pistes' : 'Ve'} del compte de feina: la màquina proposa <b>${esc(pre)}</b>.</p>` : ''}`;
 }
 // Les portades d'una targeta (les cançons que ja pregunta el ▶, en una de sola) i les que ara es contesten: les que falten per
@@ -1069,6 +1079,7 @@ function blocNou(x) {
   const q = AA.deQui(db(), x, estat.nouArtDe?.[x.clau]);   // ACT-1092: de qui és, amb totes les pistes i no amb la primera
   const a = D.trobaArtista(db(), q.nom);
   const canal = estat.nouCanalDe?.[x.clau] || D.canalPerDefecte(db(), a?.id);
+  const seus = new Set(E.candidates(db(), { album: null, artista: q.nom }).map(c => c.titol)).size;   // ACT-1111: a la vista, sense preguntar
   const pref = estat.nouPrefDe?.[x.clau], pr = PR.properDelDisc(db(), q.nom, x.album || x.pista);
   return `<div data-nou="${esc(x.clau)}"><p class="sf-q">Disc nou: la durada i el canal</p>
     ${pr ? `<p class="sf-pre es-proper"><b>És el proper de ${esc(pr.nom)}.</b> Posa'l en rotació i la nota s'esborra.</p>` : ''}
@@ -1089,8 +1100,9 @@ function blocNou(x) {
       <button class="${pr ? '' : 'principal'}" data-sfnou="${esc(x.clau)}|arxiu">Desa'l</button>
       <button class="${pr ? 'principal' : ''}" data-sfnou="${esc(x.clau)}|rotacio">Desa'l i posa'l en rotació</button>
       ${q.nom === AA.VARIOUS || (a && D.preferents(db()).some(p => p.artista_id === a.id)) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
-      <button class="mes" data-sfnouignora="${esc(x.clau)}">Ignora</button>
-    </div></div>`;
+    </div>
+    <div class="sf-peu"><button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}${seus ? ` <small>· en tens ${seus} d'aquest artista</small>` : ''}</button>${CS.ignora('n:' + esc(x.clau), estat.sfIgn === 'n:' + x.clau)}</div>
+    ${estat.sfIgn === 'n:' + x.clau ? CS.menu([`<button data-sfnouignora="${esc(x.clau)}">Només aquesta vegada</button>`, `<button data-sfnouignorasempre="${esc(x.clau)}">Sempre aquest disc</button>`]) : ''}</div>`;
 }
 // La clau d'un disc d'una targeta, tal com la fan servir la pregunta 2 i el disc nou.
 const clauDisc = d => d.clau[0] === 'n' ? d.clau.slice(1) : d.clau[0] === 'm' ? 'msid:' + d.clau.slice(1) : null;
@@ -1120,20 +1132,18 @@ function pintaSafata_() {
   const q2 = new Map(cua.q2.map(q => [q.clau, q])), nous = new Map(cua.nous.map(x => [x.clau, x]));
   const solta = new Set(cua.soltes.map(x => x.clau));
   const tg = cua.tg;
-  const perIdentificar = c => c.discos.some(d => { const k = clauDisc(d); return k && (q2.has(k) || nous.has(k)); });
-  // A la cua: les targetes tancades amb alguna pista per contestar, i les ja contestades que encara tenen un disc per
-  // identificar (la pregunta 2 o el disc nou viuen dins la targeta de la seva escolta, no en una de pròpia).
-  const cuaTg = tg.filter(c => c.estat === 'pendent' || (c.estat === 'resolta' && perIdentificar(c)));
-  const dins = new Set();       // cada pregunta, una sola vegada: a la targeta més recent on surt
-  for (const c of cuaTg) for (const d of c.discos) { const k = clauDisc(d); if (k && (q2.has(k) || nous.has(k))) dins.add(k); }
-  // Una sessió que encara sona (ACT-528): cada disc que ja ha acabat es contesta dins la targeta, amb la seva pregunta 2 o
-  // el seu disc nou; el que encara sona espera i no es pregunta a mitja escolta.
-  const perFer = d => !d.contestat || (() => { const k = clauDisc(d); return !!(k && (q2.has(k) || nous.has(k))); })();
+  // Obra XXIX (ACT-1109): a la cua, les sessions només pregunten el lloc. Quin disc és (la pregunta 2) i el disc nou són del disc
+  // i no de la sessió: tenen la seva targeta, una per nom (Scrobble.album), a sobre de les sessions i en l'ordre que vulgui.
+  // Abans (ACT-506) sortien dins de la targeta de la seva escolta, i a les altres deia «Es resol a la targeta de sobre».
+  const cuaTg = tg.filter(c => c.estat === 'pendent');
+  // Una sessió que encara sona (ACT-528): cada disc que ja ha acabat es contesta dins la targeta; el que encara sona espera, i
+  // no es pregunta quin és a mitja escolta.
+  const perFer = d => !d.contestat;
   // Una sessió oberta on ja està tot contestat i no sona res no surt (3-11, opció A de Ricard): no hi ha res a fer, i
   // «Sonant ara» feia dues feines. Torna si comença un altre disc dins els 30 minuts; en tancar-se, va a les resoltes.
   const obertes = tg.filter(c => c.estat === 'oberta' && c.discos.some(d => !d.llest || perFer(d)));
-  for (const c of obertes) for (const d of c.discos) { const k = clauDisc(d); if (k) dins.add(k); }
-  const q2Sols = cua.q2.filter(q => !dins.has(q.clau)), nousSols = cua.nous.filter(x => !dins.has(x.clau));
+  const sonen = new Set(obertes.flatMap(c => c.discos.filter(d => !d.llest).map(clauDisc)));
+  const q2Sols = cua.q2.filter(q => !sonen.has(q.clau)), nousSols = cua.nous.filter(x => !sonen.has(x.clau));
   // El número compta també cada disc llest d'una sessió que sona (ACT-530).
   const llestos = obertes.reduce((a, c) => a + c.discos.filter(d => d.llest && perFer(d)).length, 0);
   const nt = C.nota(db());
@@ -1141,34 +1151,28 @@ function pintaSafata_() {
   const p = $('#safataNum'); if (p) { p.textContent = n; p.classList.toggle('zero', !n); }
   const caixa = $('#safataCos'); if (!caixa) return;
   let h = '';
-  const posats = new Set(), sosp = E.duradesSospitoses(db());
+  const sosp = E.duradesSospitoses(db());
   estat.sfCob = cua.cob;   // obra XXVII: les cançons que ja pregunta el ▶ surten en una sola portada, la del disc
   const eines = { esc, IMG, inicials };
   const fons = ds => { const p = ds.find(d => d.portada && I.adreca(d.portada)); return p ? `--img:url('${esc(I.adreca(p.portada))}')` : ''; };
   const esSolta = d => { const k = clauDisc(d); return !d.edicio_id && !d.plegat && !!k && solta.has(k); };
-  // El que cada disc té per resoldre, a sota de les portades: les preguntes d'identificar no canvien (ACT-1107, 3).
+  // El que un disc de l'arxiu té per resoldre, a sota de les portades: la durada sospitosa i els actes.
   const notes = (d, n) => {
     if (d.plegat) return '';
-    const k = clauDisc(d); let h = '';
-    if (k && (q2.has(k) || nous.has(k))) {
-      if (posats.has(k)) h = `<p class="sf-pre">${n > 1 ? `<b>${esc(d.titol)}</b>: es` : 'Es'} resol a la targeta de sobre.</p>`;
-      else { posats.add(k); h = (n > 1 ? minDisc(d) : '') + (q2.has(k) ? blocQ2(q2.get(k)) : blocNou(nous.get(k))); }
-    }
+    let h = '';
     const dq = d.edicio_id ? sosp.get(d.edicio_id) : null;
     if (dq && d.scr?.some(s => dq.escoltes.has(s.escolta_id))) h = (n > 1 ? `<p class="sf-pre"><b>${esc(d.titol)}</b></p>` : '') + avisDurada(d.edicio_id, dq) + h;
     return blocActes(d) + h;
   };
   // Una targeta de sessió, sencera. preg: si s'hi pregunta el lloc.
   const targeta = (c, titol, dreta, preg, classe = '', dalt = '', sota = '') => {
-    const ds = plega(c.discos), n = ds.length, pc = new Set(perContestar(c).map(d => d.clau)), tr = new Set(triats(c).map(d => d.clau)), clau = 't' + c.clau, obert = estat.sfMenu === String(c.clau);
+    const ds = plega(c.discos), n = ds.length, pc = new Set(perContestar(c).map(d => d.clau)), tr = new Set(triats(c).map(d => d.clau)), clau = 't' + c.clau;
     const raj = d => { const sonant = c.estat === 'oberta' && !d.llest, fet = !sonant && preg && d.contestat ? d.context || ctxDisc(d) : '', triable = preg && n > 1 && pc.has(d.clau);
       return CS.rajola(d, { sonant, fet, triable, triat: tr.has(d.clau), toca: triable || (!!fet && preg), min: d.plegat ? null : d.min || d.durada_total,
+        nou: d.plegat || sonant || fet ? '' : nous.has(clauDisc(d)) ? 'nou' : q2.has(clauDisc(d)) ? 'quina edició?' : '',
         nota: d.plegat ? ` · <i>${d.plegat.length === 1 ? 'una cançó' : d.plegat.length + ' cançons'}, per confirmar a dalt</i>` : esSolta(d) ? ' · <i>cançó solta</i>' : '' }, c.clau, eines); };
     const sl = ds.filter(esSolta);
-    const files = [...ds.filter(d => d.edicio_id).map(d => `<button data-sfcanaldisc="${d.edicio_id}">Canal${n > 1 ? ' de ' + esc(d.titol) : ''} <small>${esc(nomCanal(d.app_escolta))} · canvia'l</small></button>`),
-      ...(preg && pc.size ? [`<button data-sfctx="${clau}|No ho sé">No ho sé <small>on ho escoltava</small></button>`, `<button data-sfignorasempre="${clau}">Ignora sempre… <small>tot el d'aquest artista</small></button>`] : [])];
-    return `<div class="sf-card ${classe}" data-sftg="${c.clau}">${dalt}${files.length ? CS.cap(titol, dreta, c.clau, obert, esc) : `<div class="sf-cap"><div><b>${esc(titol)}</b><span>${dreta}</span></div></div>`}
-      ${obert && files.length ? CS.menu(files) : ''}${CS.portades(ds, raj, (g, ms) => { const m = D.grup(db(), g); return titolGrup(g, m.length ? m : ms); }, esc)}
+    return `<div class="sf-card ${classe}" data-sftg="${c.clau}">${dalt}${CS.cap(titol, dreta, esc)}${CS.portades(ds, raj, (g, ms) => { const m = D.grup(db(), g); return titolGrup(g, m.length ? m : ms); }, esc)}
       ${preg && pc.size > 1 ? '<p class="sf-pre sf-ajuda">Toca una portada per deixar-la fora.</p>' : ''}${ds.map(d => notes(d, n)).join('')}
       ${preg && pc.size ? xipsContext(clau, c, preguntaDe(c)) : ''}
       ${sl.length ? `<div class="sf-chips sf-soltes">${sl.map(d => `<button data-sfdisc="${esc(clauDisc(d))}">${n > 1 ? `«${esc(d.titol)}» és un disc` : 'És un disc'}</button>`).join('')}</div>` : ''}${blocSonDisc(c, cua.cob)}${blocLlista(c, solta)}${sota}</div>`;
@@ -1183,13 +1187,14 @@ function pintaSafata_() {
     'sf-oberta' + (c.discos.some(d => d.llest && perFer(d)) ? ' amb-llestos' : ''), '<span class="sf-tipus">Sonant ara</span>',
     `<p class="sf-pre">Cada disc es pot contestar quan fa 5 minuts que ha acabat o quan en comença un altre. Si esperes, quan faci 30 minuts que no sona res, la sessió sencera es contesta amb un toc.</p>`)).join('');
   h += cua.play.map(p => SD.targeta(p, esc, minDisc, hm)).join('');   // obra XXVII: el ▶ com a pista
-  // la pregunta 2 i el disc nou que no tenen cap targeta a la cua (per exemple, d'escoltes d'abans de l'1-11)
-  h += q2Sols.map(q => `<div class="sf-card"><span class="sf-tipus">És aquesta edició?</span>
-      <div class="sf-cap"><b>${esc(q.album || '(sense nom d\'àlbum)')}</b><span>${esc(quan(q.darrera))}</span></div>
-      <p class="sf-pre">${esc(q.artista || '')} · ${q.n === 1 ? 'una pista' : q.n + ' pistes'}${q.minuts ? ' · ' + q.minuts + '′ del que ha sonat' : ''}${q.album ? '' : ' · ' + esc(q.pista || '')}</p>
-      ${blocQ2(q).replace('<p class="sf-q">És aquesta edició?</p>', '')}<button class="sf-link" data-sdobre="k:${esc(q.clau)}">${SD.etiqueta(1)}</button></div>`).join('');
-  h += nousSols.map(x => `<div class="sf-card"><span class="sf-tipus">Disc nou</span>
-      ${minDisc({ titol: x.album || x.pista, art: x.artista }, ' · ' + (x.n === 1 ? 'una pista' : x.n + ' pistes'))}${blocNou(x)}<button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}</button></div>`).join('');
+  // La pregunta 2 i el disc nou, cadascun amb la seva targeta i on ha sonat (ACT-1109).
+  const on = x => { const l = tg.filter(c => c.discos.some(d => clauDisc(d) === x.clau)).sort((p, q) => p.inici < q.inici ? 1 : -1);
+    return l.length > 1 ? `Ha sonat en ${l.length} sessions · l'última, ${esc(franja(l[0]).toLowerCase())}` : l.length ? esc(franja(l[0])) : esc(quan(x.darrera)); };
+  const fila = x => ({ titol: x.album || x.pista, art: x.artista });
+  const enllacSon = x => `<button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}</button>`;
+  if (q2Sols.length) h += CS.seccio('Quina edició és?', q2Sols.length) + q2Sols.map(q => CS.disc(fila(q), on(q),
+    `<p class="sf-pre">${q.n === 1 ? 'Una pista' : q.n + ' pistes'}${q.minuts ? ' · ' + q.minuts + '′ del que ha sonat' : ''}${q.album ? '' : ' · sense nom d\'àlbum'}</p>${blocQ2(q)}${enllacSon(q)}`, eines)).join('');
+  if (nousSols.length) h += CS.seccio('Discos nous', nousSols.length) + nousSols.map(x => CS.disc(fila(x), on(x), blocNou(x), eines)).join('');
   // les preguntes 7, 8 i 9
   h += cua.rot.map(x => {
     const d = { titol: x.titol, art: x.art, durada_total: x.durada_total, portada: x.portada };
@@ -1207,11 +1212,11 @@ function pintaSafata_() {
   const claus = cuaTg.map(c => c.clau), abans = estat.sfOrdre || [];
   if (!claus.includes(estat.sfOberta)) estat.sfOberta = abans.slice(abans.indexOf(estat.sfOberta) + 1).find(k => claus.includes(k)) ?? claus[0];
   estat.sfOrdre = claus;
+  if (cuaTg.length) h += CS.seccio('Sessions', cuaTg.length);
   h += cuaTg.map(c => {
     const ds = plega(c.discos), n = ds.length;
-    if (c.clau !== estat.sfOberta && !perIdentificar(c)) return CS.llom(c, ds, { ...eines, franja: franja(c), compte: nomCompte(c.comptes).replace(/^compte (de )?/, ''), fons });
-    return targeta(c, franja(c), `${nomCompte(c.comptes)} · ${n} ${n === 1 ? 'disc' : 'discos'}`, c.estat === 'pendent', '', '',
-      c.estat === 'resolta' ? `<p class="sf-pre">On ho escoltaves: <b>${esc(c.contextos.join(' · ') || c.context || '')}</b>, ja contestat.</p>` : '');
+    if (c.clau !== estat.sfOberta) return CS.llom(c, ds, { ...eines, franja: franja(c), compte: nomCompte(c.comptes).replace(/^compte (de )?/, ''), fons });
+    return targeta(c, franja(c), `${nomCompte(c.comptes)} · ${n} ${n === 1 ? 'disc' : 'discos'}`, true);
   }).join('');
   if (!n) h += `<div class="sf-buit"><b>Res per resoldre</b>${E.arrencada(db()) ? 'La màquina llegeix les dues comptes de ListenBrainz des del ' + dia(E.arrencada(db())) + ' cada vegada que obres l\'app i quan toques la safata.' : 'Quan hi hagi connexió, la màquina començarà a llegir ListenBrainz.'}${estat.lbError ? '<br><small>' + esc(estat.lbError) + '</small>' : ''}</div>`;
   // Obra XXIII (ACT-1090): la pregunta 15, dins la franja, a sota del que s'ha de contestar i a la vista mentre es baixa.
@@ -1219,7 +1224,7 @@ function pintaSafata_() {
   // les resoltes, amb «Canvia» (tot el que es contesta aquí és editable sempre, §8.7)
   // També la sessió oberta amagada (tot contestat i res sonant): surt ja aquí, «sonant fa poc» (6-11, Ricard), perquè el que
   // s'acaba de contestar es pugui veure i canviar. Si comença un altre disc dins els 30 minuts, torna a «Sonant ara».
-  const res = tg.filter(c => (c.estat === 'resolta' && !cuaTg.includes(c)) || (c.estat === 'oberta' && !obertes.includes(c))).slice(0, RESOLTES);
+  const res = tg.filter(c => c.estat === 'resolta' || (c.estat === 'oberta' && !obertes.includes(c))).slice(0, RESOLTES);
   if (res.length) h += `<h2 style="margin-top:22px">Resoltes</h2>` + res.map(c => CS.resolta(c, c.discos, { ...eines, franja: franja(c), ctx: ctxPerDisc(c, true), fons, poc: c.estat === 'oberta' })).join('');
   caixa.innerHTML = h;
   I.omple(caixa);
@@ -1395,7 +1400,7 @@ function fullEscoltar(d, tots) {
     <div class="canals">${fisic}${principal}</div>
     ${!k && !fisic ? `<p>${d.fisic ? 'És un disc físic: fora de Lleida, tria un canal per escoltar-lo.' : 'Aquest disc no té canal: tria\'n un.'}</p>` : ''}
     ${(tots || !k) ? `<p style="margin:14px 0 8px">${d.id ? 'Tria el canal d\'aquest disc. Queda recordat.' : 'Tria el canal.'}</p>
-      <div class="canals">${altres.map(x => `<button data-canvicanal="${x}">${CANALS[x].nom}</button>`).join('')}</div>`
+      <div class="canals">${altres.map(x => !k && d.id ? `<a ${aAttrs(enllac(x, d))} data-canalobre="${x}">${esc(CANALS[x].nom)}</a>` : `<button data-canvicanal="${x}">${CANALS[x].nom}</button>`).join('')}</div>`
       : `<div class="barra-accions" style="position:static;padding:10px 0 0"><button class="bt discret" data-altrecanal="1">Un altre canal</button></div>`}
     ${d.id ? `<div class="barra-accions" style="position:static;padding:6px 0 0"><button class="bt discret" data-fitxa="${d.id}">Fitxa del disc</button></div>` : ''}`);
 }
@@ -1516,7 +1521,7 @@ function fullFitxa(d) {
     ${filesDades(d, edicio)}
     ${q ? `<div class="avis-durada"><b>Durada?</b> ${avisDurada(d.id, q)}</div>` : ''}
     <div class="barra-accions fitxa-accions">
-      ${d.esperant ? `<button class="bt principal" data-repren="${d.id}">Reprèn</button>` : `<button class="bt principal" data-escoltar="${d.id}">▶ Escoltar ara</button>`}
+      ${d.esperant ? `<button class="bt principal" data-repren="${d.id}">Reprèn</button>` : (anarHi(d) ? `<a class="bt principal" ${anarHi(d)}>▶ Escoltar ara</a>` : `<button class="bt principal" data-escoltar="${d.id}">▶ Escoltar ara</button>`)}
       ${d.rotacio_actual ? `<button class="bt-rodo rot actiu" data-treure="${d.id}" aria-label="En rotació: toca per treure'l"><span class="rodo"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6.5" rx="1.6"/><rect x="17" y="14" width="4" height="6.5" rx="1.6"/><path d="M14.4 9.6a3.3 3.3 0 1 0 .6 2.4"/><path d="M15.4 7.9l-.3 1.9-1.9-.3"/></svg></span><small>En rotació</small></button>`
                          : `<button class="bt-rodo rot" data-hrot="${d.id}" aria-label="Posa'l en rotació"><span class="rodo"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6.5" rx="1.6"/><rect x="17" y="14" width="4" height="6.5" rx="1.6"/><path d="M14.4 9.6a3.3 3.3 0 1 0 .6 2.4"/><path d="M15.4 7.9l-.3 1.9-1.9-.3"/></svg></span><small>Posa'l en rotació</small></button>`}
       ${d.per_afinar ? `<button class="bt-rodo afinar marcat per-afinar" data-jaafinat="${d.id}" aria-label="Per afinar, marcat ${esc(fa(d.per_afinar))}: toca per «Ja està afinat»" title="toca per «Ja està afinat»"><span class="rodo"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 3v6.6a3 3 0 0 0 6 0V3"/><path d="M12 12.6V21"/><path d="M5.6 5.2c-1.1 1.4-1.1 3.4 0 4.8"/><path d="M18.4 5.2c1.1 1.4 1.1 3.4 0 4.8"/></svg></span><small>marcat ${esc(fa(d.per_afinar))}</small></button>`
@@ -1707,7 +1712,7 @@ function blocProperSortida(id, marcat) {
   const html = `<div class="bloc-proper-sortida" data-blocproper="${d.artista_id}"><h3 style="margin-top:18px">El proper de ${esc(nomP)}</h3>${pr
     ? `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.nom !== nomP ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p><p>El que havies decidit escoltar després.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-posaproper="${pr.aid}">Posa'l en rotació</button>
-        <button class="bt" data-escproper="${pr.aid}">Escoltar ara</button></div></div>`
+        <a class="bt" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a></div></div>`
     : `<div class="canals"><button data-properde="${aidP}">Tria el proper <small>de tota la seva discografia</small></button></div>`}</div>`;
   const vell = f.querySelector('.bloc-proper-sortida'); if (vell) vell.outerHTML = html;
   else (f.querySelector('.escala')?.parentElement?.querySelector('.barra-accions') || f.querySelector('.escala'))?.insertAdjacentHTML('afterend', html);
@@ -2338,7 +2343,7 @@ function pintaCabina() {
       ${info('Edicions · artistes · preferents', `${r.edicio} · ${r.artista} · ${r.preferent}`)}
       ${info('Escoltes · puntuacions', `${r.escolta} · ${r.puntuacio}`)}`)}
     ${CAB.seccio('safata', `
-      <li><button data-ignorats="1">Pistes que s'ignoren sempre <small>${(n => n ? (n === 1 ? 'un nom' : n + ' noms') + ' · obre la llista' : 'cap')(E.ignoraSempre(db()).length)}</small></button></li>
+      <li><button data-ignorats="1">Pistes que s'ignoren sempre <small>${(n => n ? (n === 1 ? 'un nom' : n + ' noms') + ' · obre la llista' : 'cap')(E.ignoraSempre(db()).length + E.ignoraDiscs(db()).length)}</small></button></li>
       ${v ? info('Prova de la safata', v.llest
           ? `${v.falla ? '<b class="mal">no la passa</b>' : '<b class="ok">la passa</b>'} · «No ho sé» ${pc(v.pctNose)} de ${v.contestades} (màxim 33 %) · ignorades ${pc(v.pctIgnorades)} de ${v.targetes} (màxim 10 %)`
           : `el resultat surt el ${dia(v.dataLlesta)}, quan faci un mes`) : ''}`)}
@@ -2452,12 +2457,16 @@ async function descarregaExcel() {
 
 // La llista d'«Ignora sempre» (2-11): des de la ACT-911, «Pistes que s'ignoren sempre», subpantalla de La Cabina amb Tornar.
 function htmlIgnorats() {
-  const l = E.ignoraSempre(db());
+  const l = E.ignoraSempre(db()), ld = E.ignoraDiscs(db());
   return `<div class="cap"><h1 class="h-sub">Pistes que s'ignoren sempre</h1></div>
     <p class="subtitol">Tota pista que arriba amb un artista que comença per un d'aquests noms s'ignora sola i no compta al veredicte de la safata. Treure'n un val per al que arribi després: el que ja es va ignorar, s'hi queda.</p>
     ${l.length ? `<div class="llista-grup">${l.map(n => `<div class="membre"><span class="txt"><b>${esc(n)}</b></span>
       <button class="treu" data-treuignora="${esc(n)}">Treu-lo</button></div>`).join('')}</div>`
-      : `<p class="gris">Cap. Es posa amb «Ignora sempre…» a una targeta de la safata.</p>`}`;
+      : `<p class="gris">Cap artista. Es posa amb «Ignora», a una sessió de la safata.</p>`}
+    <h2 style="margin-top:22px">Discos que s'ignoren sempre</h2>
+    ${ld.length ? `<div class="llista-grup">${ld.map((x, i) => `<div class="membre"><span class="txt"><b>${esc(x.titol)}</b><small>${esc(x.artista || 'diversos artistes')}</small></span>
+      <button class="treu" data-treuignoradisc="${i}">Treu-lo</button></div>`).join('')}</div>`
+      : `<p class="gris">Cap disc. Es posa amb «Ignora», a un disc nou de la safata.</p>`}`;
 }
 function fullLloc() {
   obreFull(`<h3>On ets?</h3>
@@ -2572,6 +2581,11 @@ document.addEventListener('click', e => {
   // Els enllaços d'escoltar naveguen sols; aquí només s'apunta l'obertura (opció C de l'ordre).
   if (t.tagName === 'A') {
     if (d.propi) { e.preventDefault(); avisa(`Obre-ho tu a ${d.propi}: la màquina no en té l'adreça.`); }
+    // ACT-1110: triar el canal d'un disc que no en tenia el desa i ja l'obre; «posa'l ara» contesta la pregunta i obre el disc.
+    if (d.canalobre) { const x = estat.escoltant, c = d.canalobre; tancaFull();
+      if (x?.id) setTimeout(() => fes(y => { D.canviaCanal(x.id, c)(y); D.obre(x.id)(y); }, CANALS[c].propi ? null : `Canal: ${CANALS[c].nom}. Queda recordat.`), 0); return; }
+    const qr = d.sfq8 || d.sfq9;
+    if (qr) { const id = parseInt(qr, 10); setTimeout(() => fes(y => { E.tocaReferencia(id)(y); D.obre(id)(y); }, null), 0); return; }
     if (d.obre) { const id = +d.obre; setTimeout(() => fes(D.obre(id), null), 0); if ($('#full').classList.contains('obert')) tancaFull(); }
     return;
   }
@@ -2865,19 +2879,21 @@ document.addEventListener('click', e => {
     const tg = tgDe(clau), ids = idsDe(clau, tg); if (!ids.length) return;
     fes(E.contesta(ids, ctx, b, deQui(clau, tg)), r => r.ctx === 'Llit' && ctx === 'Casa' ? 'Casa, dormint: queda com a Llit' : ctx + ' · ' + b); return; }
   if (d.sfctxdesfes) { delete estat.ctxTmp[d.sfctxdesfes]; pintaSafata(); return; }
-  if (d.sftots) { (estat.ctxTots ||= {})[d.sftots] = true; pintaSafata(); return; }
+  if (d.sftots) { const t_ = (estat.ctxTots ||= {}); t_[d.sftots] = !t_[d.sftots]; pintaSafata(); return; }
   // Obra XXVIII (ACT-1107): obrir un llom, el «···», i tocar una portada: la deixa fora o l'hi torna, sense repintar la safata; si ja
   // és contestada, es torna a preguntar només ella.
-  if (d.sfobre) { estat.sfOberta = +d.sfobre; delete estat.sfMenu; pintaSafata();
+  if (d.sfobre) { estat.sfOberta = +d.sfobre; delete estat.sfIgn; pintaSafata();
     const x = document.querySelector(`[data-sftg="${CSS.escape(d.sfobre)}"]`); if (x) { x.classList.add('entra'); const y = x.getBoundingClientRect().top; if (y < 70 || y > innerHeight * .5) x.scrollIntoView({ block: 'start' }); x.querySelector('button')?.focus({ preventScroll: true }); } return; }
-  if (d.sfmenu) { estat.sfMenu = estat.sfMenu === d.sfmenu ? null : d.sfmenu; pintaSafata(); return; }
+  if (d.sfignoramenu) { estat.sfIgn = estat.sfIgn === d.sfignoramenu ? null : d.sfignoramenu; pintaSafata(); return; }
   if (d.sftria) { const i = d.sftria.indexOf('|'), clau = d.sftria.slice(0, i), quin = d.sftria.slice(i + 1), c = targetaDe(clau), x = c && plega(c.discos).find(y => y.clau === quin); if (!x) return;
     if (x.contestat) { fes(E.reobre(x.scr.map(z => z.id)), `${x.titol}: torna a preguntar-se`); return; }
     const f = (estat.sfFora ||= {})[clau] ||= new Set(); if (f.has(quin)) f.delete(quin); else f.add(quin);
     t.classList.toggle('fora', f.has(quin)); t.classList.toggle('triat', !f.has(quin)); t.setAttribute('aria-pressed', !f.has(quin));
+    const m = t.closest('[data-sftg]')?.querySelector('.sf-peu + .sf-menu');   // les opcions d'«Ignora» són de les portades d'abans: es plega
+    if (m) { delete estat.sfIgn; m.remove(); const b = t.closest('[data-sftg]').querySelector('[data-sfignoramenu]'); b.setAttribute('aria-expanded', 'false'); b.querySelector('span:last-child').textContent = '▾'; }
     const p = t.closest('[data-sftg]')?.querySelector('[data-sfq]'); if (p) p.textContent = preguntaDe(c); return; }
   if (d.sfignora) { const ids = idsDe(d.sfignora, tgDe(d.sfignora)); if (!ids.length) { avisa('Toca primer una portada.'); return; }
-    if (estat.sfFora) delete estat.sfFora[d.sfignora.slice(1)];
+    if (estat.sfFora) delete estat.sfFora[d.sfignora.slice(1)]; delete estat.sfIgn;
     fes(E.ignora(ids), 'Ignorat. No compta i no tornarà.'); return; }
   if (d.sfignorasempre) { const arts = artistesDe(d.sfignorasempre); if (!arts.length) { avisa('Aquestes pistes no porten nom d\'artista.'); return; }
     if (arts.length === 1) { ignoraSempreArt(arts[0]); return; }
@@ -2939,7 +2955,11 @@ document.addEventListener('click', e => {
     document.querySelector(`[data-sfartescrit="${CSS.escape(k)}"]`)?.focus(); return; }
   if (d.sfnoupref) { (estat.nouPrefDe ||= {})[d.sfnoupref] = !estat.nouPrefDe?.[d.sfnoupref]; pintaSafata(); return; }
   if (d.sfnouignora) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignora); if (!x) return;
-    fes(E.ignora(x.scr), (x.album || x.pista) + ': ignorat'); return; }
+    delete estat.sfIgn; fes(E.ignora(x.scr), (x.album || x.pista) + ': ignorat. Si torna a sonar, tornarà a sortir.'); return; }
+  if (d.sfnouignorasempre) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignorasempre); if (!x) return;
+    const art = AA.deQui(db(), x, estat.nouArtDe?.[x.clau]).nom; delete estat.sfIgn;
+    fes(E.afegeixIgnoraDisc(x, art === AA.VARIOUS ? null : art), `«${x.album || x.pista}» s'ignorarà sempre. La llista és a Cabina.`); return; }
+  if (d.treuignoradisc) { fes(E.treuIgnoraDisc(+d.treuignoradisc), 'Ja no s\'ignora sol. El que ja estava ignorat, s\'hi queda.').then(() => pintaCabina()); return; }
   if (d.sfsenseparts) { (estat.sensePartsDe ||= {})[d.sfsenseparts] = true; pintaSafata(); return; }
   if (d.sfambparts) { if (estat.sensePartsDe) delete estat.sensePartsDe[d.sfambparts]; pintaSafata(); return; }
   if (d.sfacte) { const [id, n] = d.sfacte.split('|').map(Number);
@@ -2987,8 +3007,6 @@ document.addEventListener('click', e => {
     fes(E.rebutjaEmparellament(q), `${q.album || q.pista}: no és cap d'aquestes. Serà un disc nou.`); return; }
 
   // L'Historial
-  if (d.hescoltar) { const x = D.fitxa(db(), +d.hescoltar); if (!x) return;
-    fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.hrot) { const id = +d.hrot, x = D.fitxa(db(), id); if (!x) return;
     fes(D.posaIdEnRotacio(id), `${x.titol} entra a En Rotació`); if (t.closest('#full')) fullFitxa(rot(id)); return; }
   if (d.hgrup) { fullGrupHistorial(d.hgrup); return; }
@@ -3144,8 +3162,6 @@ document.addEventListener('click', e => {
   if (d.desaproper) { const t2 = $('#inProper').value.trim(); if (!t2) { avisa('Cal un títol.'); return; }
     tancaFull(); fes(PR.posaProper(estat.properDe, t2), 'El proper: ' + t2); return; }
   if (d.treuproper) { fes(PR.posaProper(+d.treuproper, null), 'Nota esborrada'); return; }
-  if (d.escproper) { const p = PR.properDe(db(), +d.escproper); if (!p) return;
-    fullEscoltar({ art: p.nom, tit: p.proper_titol, canal: D.canalPerDefecte(db(), p.aid) }); return; }
   if (d.desprefer) { const id = +d.desprefer, p = D.preferents(db()).find(x => x.id === id);
     vesA('faristol'); sub('pref'); fes(D.treuPreferent(id), (p ? p.nom : 'L\'artista') + ' fora de preferents'); return; }
 });

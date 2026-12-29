@@ -253,13 +253,22 @@ function contextCandidates_(db) {
 // les edicions del mateix artista també són candidates, per sota de les del títol. Abans, sense títol igual no hi havia
 // pregunta 2 i la safata ho donava per «Disc nou», i desar-lo duplicava l'àlbum. Camps: Artista (nom, persona, variants)
 // i Àlbum.artista_id. Una cançó solta d'un artista conegut no hi entra (no té cara de disc): seguiria preguntant a cada llista.
+// Obra XXIX (ACT-1111, Ricard: «quan no té res a veure, em sembla estrany»): del mateix artista, només els títols que s'assemblen;
+// si cap no s'hi assembla, és un disc nou, i «És d'un disc que ja tinc» hi és per si el títol de l'arxiu és un altre.
+// Dos títols s'assemblen si comparteixen com a mínim la meitat de les paraules del més curt, sense comptar les de menys de tres
+// lletres, les que no diuen res i les del nom de l'artista. La meitat és una xifra de Claude, sense calibrar. SÍMPTOMA: torna a
+// preguntar per discos que no hi tenen res a veure, o entra com a nou un disc que ja hi era amb un títol gairebé igual.
+const BUIDES = new Set('the and for with from los las del els les des der die das und une por para con per amb live vol volume part disc album edition deluxe remaster remastered anniversary'.split(' '));
+const paraules = (t, fora = new Set()) => new Set(String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(w => w.length >= 3 && !BUIDES.has(w) && !fora.has(w)));
+export const sAssemblen = (a, b, artista = '') => { const f = paraules(artista), x = paraules(a, f), y = paraules(b, f), n = [...x].filter(w => y.has(w)).length;
+  return n > 0 && n >= Math.min(x.size, y.size) / 2; };
 export function candidates(db, { album, artista, minuts, perArtista = false }, cx = contextCandidates(db)) {
   const nt = norm(album), nb = norm(sensEdicio(album)), aid = artistaDe(db, artista, cx.idx);
   const out = [];
   for (const e of cx.eds) {
     const t = e.nt, ne = e.ne;
     let p = 0;
-    if (nt && t === nt) p += 100; else if (nb && t === nb) p += 80; else if ((!nt || perArtista) && aid && e.artista_id === aid) p += 10; else continue;
+    if (nt && t === nt) p += 100; else if (nb && t === nb) p += 80; else if (aid && e.artista_id === aid && (!nt || (perArtista && sAssemblen(album, e.titol, e.art + ' ' + artista)))) p += 10; else continue;
     if (aid && e.artista_id === aid) p += 30;
     if (e.nom_edicio && nt.includes(ne)) p += 20;
     if (minuts && e.durada_total) p += 10 - Math.min(10, Math.abs(minuts - e.durada_total) / 3);
@@ -851,7 +860,7 @@ export function habituals(db, ara = Date.now()) {
 }
 // Obra XX (ACT-1073): la llista sencera, en l'ordre de la plegada. Primer els sis d'habituals, iguals i al mateix lloc;
 // després la resta, per usos dels últims 14 dies, desempat per usos de sempre i, sense cap ús, l'ordre del §4.5.
-// La fan servir «Veure'ls tots» de la safata, «Corregeix l'escolta», «Apunta una escolta» i «Una Pila nova» (amb
+// La fan servir «Més» de la safata, «Corregeix l'escolta», «Apunta una escolta» i «Una Pila nova» (amb
 // CONTEXTOS_PETICIO). Camps: Escolta.context, Escolta.data_hora. SÍMPTOMA: en desplegar, un dels sis canvia de lloc.
 export function ordreContextos(db, llista = CONTEXTOS, ara = Date.now()) {
   const des = new Date(ara - FINESTRA_HABITUALS * 864e5).toISOString(), n14 = new Map(), tot = new Map();
@@ -1044,9 +1053,9 @@ export function veredicte(db, ara = Date.now()) {
   const ref = finsA(ara, darreraLectura);
   const arr = arrencada(db); if (!arr) return null;
   // El que «Ignora sempre» treu sol no entra al compte: ni obre targetes ni les fa ignorades (ACT-524).
-  const isem = ignoraSempre(db);
-  const scr = files(db, 'SELECT listened_at, duration_ms, estat, context, artista FROM scrobble ORDER BY listened_at, id')
-    .filter(s => !(s.estat === 'ignorat' && esIgnoratSempre(isem, s.artista))).map(s => ({ ...s, t: ms(s.listened_at) }));
+  const isem = ignoraSempre(db), idis = ignoraDiscs(db);
+  const scr = files(db, 'SELECT listened_at, duration_ms, estat, context, artista, album, recording_msid FROM scrobble ORDER BY listened_at, id')
+    .filter(s => !(s.estat === 'ignorat' && (esIgnoratSempre(isem, s.artista) || esDiscIgnorat(idis, s)))).map(s => ({ ...s, t: ms(s.listened_at) }));
   const tg = []; let cur = null, fi = 0;
   for (const s of scr) { if (!cur || s.t - fi > SILENCI_TARGETA) { cur = []; tg.push(cur); fi = 0; } cur.push(s); fi = Math.max(fi, s.t + (s.duration_ms || 0)); }
   const tancades = tg.filter(c => ref - Math.max(...c.map(s => s.t + (s.duration_ms || 0))) > SILENCI_TARGETA);
@@ -1087,11 +1096,26 @@ export const reobre = ids => db => {
 const IGNORA_SEMPRE = 'ignora-sempre';
 export const ignoraSempre = db => { try { return JSON.parse(un(db, 'SELECT valor FROM meta WHERE clau = ?', [IGNORA_SEMPRE])?.valor || '[]'); } catch { return []; } };
 export const esIgnoratSempre = (llistaNoms, artista) => { const a = norm(artista); return !!a && llistaNoms.some(n => norm(n) && a.startsWith(norm(n))); };
+// «Sempre aquest disc» (obra XXIX, ACT-1108 5): els discos nous que no han d'entrar mai, a meta, clau 'ignora-discs': { clau, titol,
+// artista }. Casa pel nom de l'àlbum i per l'artista, tots dos (un «Greatest Hits» d'un altre no s'ignora); sense artista, un
+// recopilatori de diversos: només el nom. Si el disc entra algun dia a l'arxiu, deixa d'ignorar-se: mana l'edició.
+const IGNORA_DISCS = 'ignora-discs', nomNet = s => norm(s) || String(s ?? '').trim().toLowerCase();
+const clauDeDisc = s => s.album ? 'a:' + nomNet(s.album) : clauMsid(s.recording_msid);
+export const ignoraDiscs = db => { try { return JSON.parse(un(db, 'SELECT valor FROM meta WHERE clau = ?', [IGNORA_DISCS])?.valor || '[]'); } catch { return []; } };
+const esDiscIgnorat = (l, s) => l.length > 0 && l.some(x => x.clau === clauDeDisc(s) && (!x.artista || nomNet(s.artista).includes(nomNet(x.artista))));
+const desaDiscs = (db, l) => db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [IGNORA_DISCS, JSON.stringify(l)]);
+export const afegeixIgnoraDisc = (x, artista = null) => db => {
+  const l = ignoraDiscs(db), nou = { clau: clauDeDisc(x), titol: x.album || x.pista, artista };
+  if (!l.some(y => y.clau === nou.clau && y.artista === artista)) desaDiscs(db, [...l, nou]);
+  return ignora(x.scr)(db);
+};
+export const treuIgnoraDisc = i => db => desaDiscs(db, ignoraDiscs(db).filter((_, j) => j !== i));
 export const aplicaIgnoraSempre = (db, cal = null) => {
-  const l = ignoraSempre(db); if (!l.length) return 0;
+  const l = ignoraSempre(db), ld = ignoraDiscs(db); if (!l.length && !ld.length) return 0;
+  const mapa = ld.length ? mapaEmparellaments(db) : null;
   let n = 0;
   const st = db.prepare("UPDATE scrobble SET estat = 'ignorat', context = NULL, atencio = NULL WHERE id = ?");
-  for (const s of files(db, "SELECT id, artista, listened_at FROM scrobble WHERE estat = 'pendent'")) if (esIgnoratSempre(l, s.artista)) { st.run([s.id]); n++; anota(cal, s.listened_at); }
+  for (const s of files(db, "SELECT id, artista, album, recording_msid, listened_at FROM scrobble WHERE estat = 'pendent'")) if (esIgnoratSempre(l, s.artista) || (esDiscIgnorat(ld, s) && !edicioDe(mapa, s))) { st.run([s.id]); n++; anota(cal, s.listened_at); }
   st.free();
   return n;
 };

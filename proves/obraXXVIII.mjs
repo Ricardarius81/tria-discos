@@ -1,6 +1,6 @@
 // Les comprovacions de l'obra XXVIII: la cara de la safata (ACT-1107). Fitxer propi (ACT-756).
 // Camps: Scrobble.context, Scrobble.estat, Scrobble.resposta_de. La resta és pantalla: cap camp nou.
-import { obreSessio } from './cara.mjs';
+import { obreSessio, obreIgnora } from './cara.mjs';
 const cal = (cond, msg) => { if (!cond) throw new Error(msg); };
 const igual = (a, b, msg) => cal(JSON.stringify(a) === JSON.stringify(b), `${msg}: s'esperava ${JSON.stringify(b)} i hi ha ${JSON.stringify(a)}`);
 const MIN = 60e3;
@@ -35,16 +35,17 @@ export const OBRA_XXVIII = [
     igual(q.length, 3, 'portades'); igual(new Set(q.map(x => x[0])).size, 1, 'files de portades'); cal(q[2][2] <= 390, 'la tercera portada surt de la pantalla: ' + q[2]);
     igual(await pagina.locator('[data-sfsepara]').count(), 0, '«Separa»');
   } },
-  { nom: 'la cara: els llocs, «Ignora», els lloms i el «···» es llegeixen (contrast de 4,5 o més, a Manacor i a Lleida), no es tallen i es poden tocar; «Ignora» és a la vista i no sembla un lloc', sintetic: true, async fes({ pagina }) {
+  { nom: 'la cara: els llocs, «Ignora», «Més» i els lloms es llegeixen (contrast de 4,5 o més, a Manacor i a Lleida), no es tallen i es poden tocar; «Ignora» és a la vista i no sembla un lloc', sintetic: true, async fes({ pagina }) {
     const abans = await pagina.evaluate(() => document.body.dataset.lloc);
     for (const amplada of [390, 360]) { await pagina.setViewportSize({ width: amplada, height: 844 }); for (const lloc of ['Fora', 'Lleida']) {
       await pagina.evaluate(l => { document.body.dataset.lloc = l; }, lloc); await pagina.waitForTimeout(600);
       const ll = await contrast(pagina, '[data-sftg] .sf-llocs button'); cal(ll.length >= 6, 'llocs a la vista: ' + ll.length);
-      const mal = [...ll, ...await contrast(pagina, '[data-sftg] .sf-peu button, [data-sftg] .sf-mes, [data-sftg] .sf-cap b, [data-sftg] .sf-cap span, [data-sftg] .sf-tile .t, [data-sftg] .sf-tile .a, [data-sftg] .sf-q')].filter(x => !x.t || x.c < 4.5);
+      const mal = [...ll, ...await contrast(pagina, '[data-sftg] .sf-peu button, [data-sftg] .sf-cap b, [data-sftg] .sf-cap span, [data-sftg] .sf-tile .t, [data-sftg] .sf-tile .a, [data-sftg] .sf-q')].filter(x => !x.t || x.c < 4.5);
       igual(mal, [], `${lloc}, ${amplada} px: text que no es llegeix`); igual(ll.filter(x => x.alt < 44 || x.talla || x.px < 14), [], `${lloc}, ${amplada} px: botons de lloc petits o tallats`);
     } }
     await pagina.setViewportSize({ width: 390, height: 844 }); await pagina.evaluate(l => { document.body.dataset.lloc = l; }, abans);
-    const ig = targeta(pagina).locator('[data-sfignora]'); igual((await ig.innerText()).replace(/\s+/g, ' ').trim(), '✕ Ignora', 'el botó'); igual(await targeta(pagina).locator('.sf-llocs [data-sfignora]').count(), 0, '«Ignora» entre els llocs');
+    // ACT-1108 (obra XXIX): «Ignora» es desplega.
+    const ig = targeta(pagina).locator('[data-sfignoramenu]'); igual((await ig.innerText()).replace(/\s+/g, ' ').trim(), '✕ Ignora ▾', 'el botó'); igual(await targeta(pagina).locator('.sf-llocs [data-sfignoramenu]').count(), 0, '«Ignora» entre els llocs');
     const [a, b] = await Promise.all([ig.boundingBox(), targeta(pagina).locator('.sf-llocs button').first().boundingBox()]); cal(a.height < b.height && a.width < b.width, '«Ignora» no és més petit que un lloc');
   } },
   { nom: 'la cara: tocar una portada la deixa fora; la resposta és només de les marcades (resposta_de «disc») i la resta es torna a preguntar', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
@@ -67,14 +68,15 @@ export const OBRA_XXVIII = [
   { nom: 'la cara: «Ignora» també respecta les portades que s\'han deixat fora', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
     sessio(lb, 18, [['Cara Tres', 20], ['Cara Quatre', 20]]); await pagina.click('[data-tornasafata]'); await obreSafata();
     await pagina.waitForFunction(() => document.querySelectorAll('#safataCos [data-sftg]:not(.sf-oberta), #safataCos [data-sfobre]').length > 0, null, { timeout: 15000 }); await esperaDesat(); await obreSessio(pagina, 'Cara Tres');
-    await targeta(pagina).locator('.sf-tile', { hasText: 'Cara Quatre' }).click(); await targeta(pagina).locator('[data-sfignora]').click(); await esperaDesat();
+    await targeta(pagina).locator('.sf-tile', { hasText: 'Cara Quatre' }).click(); await obreIgnora(targeta(pagina)); await targeta(pagina).locator('[data-sfignora]').click(); await esperaDesat();
     igual(consulta("SELECT album AS a, estat AS e FROM scrobble WHERE recording_msid LIKE 'msid-xxviii-18-%' ORDER BY listened_at").map(x => [x.a, x.e]), [['Cara Tres', 'ignorat'], ['Cara Quatre', 'pendent']], 'Scrobble.estat');
   } },
-  { nom: 'la cara: una sessió amb un disc nou no es plega mai; la pregunta de la durada, el canal i «Desa\'l i posa\'l en rotació» és la de sempre', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
+  { nom: 'la cara: el disc nou té la seva targeta i la seva sessió es plega com les altres; la pregunta de la durada, el canal i «Desa\'l i posa\'l en rotació» és la de sempre', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
     const t = Date.now() - 21 * 3600e3; for (let i = 0; i < 6; i++) lb.escoltes.push({ compte: 'crimsonnnn', listened_at: Math.floor((t + i * 5 * MIN) / 1000), recording_msid: 'msid-xxviii-nou-' + i,
       track_metadata: { artist_name: 'Banc Cara Nou', track_name: 'Pista ' + i, release_name: 'Cara Nova', additional_info: { duration_ms: 5 * MIN } } });
     await pagina.click('[data-tornasafata]'); await obreSafata(); await pagina.waitForSelector('[data-nou="caranova"]', { timeout: 15000 }); await esperaDesat();
-    cal(await pagina.locator('#safataCos [data-sftg]:not(.sf-oberta)').count() >= 2, 'la sessió oberta i la del disc nou havien de sortir totes dues desplegades');
+    // ACT-1109 (obra XXIX): el disc nou surt de la sessió; abans, la seva sessió no es plegava mai.
+    igual(await pagina.locator('#safataCos [data-sftg]:not(.sf-oberta)').count(), 1, 'sessions desplegades');
     const nou = pagina.locator('[data-nou="caranova"]'); igual((await nou.locator('[data-sfnou]').allInnerTexts()).map(x => x.trim()), ['Desa\'l', 'Desa\'l i posa\'l en rotació'], 'els botons');
     await nou.locator('[data-sfnou$="|rotacio"]').click(); await esperaDesat();
     igual(consulta("SELECT e.rotacio_actual AS r FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Cara Nova'")[0]?.r, 1, 'Edició.rotacio_actual');

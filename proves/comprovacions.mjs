@@ -14,8 +14,9 @@ import { OBRA_G } from './obraG.mjs';
 import { OBRA_I } from './obraI.mjs';
 import { OBRA_II } from './obraII.mjs';
 import { OBRA_III } from './obraIII.mjs';
-import { obreSessio, obreMenu } from './cara.mjs';
+import { obreSessio, obreLlocs, obreIgnora } from './cara.mjs';
 import { OBRA_XXVIII } from './obraXXVIII.mjs';
+import { OBRA_XXIX } from './obraXXIX.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -369,15 +370,17 @@ export const COMPROVACIONS = [
 
   // ───────── v1.46: «Veure'ls tots» (ACT-517) i «Ignora sempre» (ACT-524) ─────────
   { bloc: 'v1.46: «Veure\'ls tots» (ACT-517) i «Ignora sempre» (ACT-524)' },
-  { nom: 'safata: el botó dels contextos diu «Veure\'ls tots»', sintetic: true, async fes({ pagina, obreSafata }) {
+  { nom: 'safata: el botó dels contextos diu «Més»', sintetic: true, async fes({ pagina, obreSafata }) {
     await obreSafata();
     const t = await pagina.locator('#safataCos').innerText();
-    cal(t.includes('Veure\'ls tots') && !/Tots \(\d+\)/.test(t), 'el botó encara diu «Tots (N)»');
+    // ACT-1108 (obra XXIX): «Veure'ls tots» passa a dir «Més».
+    cal(/^Més$/m.test(t) && !/Veure'ls tots|Tots \(\d+\)/.test(t), 'el botó no diu «Més»');
   } },
   { nom: 'ignora sempre: el pòdcast surt de la safata i el nom queda a meta', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const targeta = pagina.locator('#safataCos .sf-card', { hasText: 'Beck Did It Better' }).first();
     // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
-    await obreSessio(pagina, 'Beck Did It Better'); await obreMenu(targeta);
+    // ACT-1108 (obra XXIX): «Ignora sempre» és dins del desplegable d'«Ignora».
+    await obreSessio(pagina, 'Beck Did It Better'); await obreIgnora(targeta);
     await targeta.locator('[data-sfignorasempre]').click();
     await esperaDesat();
     igual(consulta("SELECT valor FROM meta WHERE clau = 'ignora-sempre'")[0]?.valor, '["Beck Did It Better"]', 'meta ignora-sempre');
@@ -600,7 +603,8 @@ export const COMPROVACIONS = [
     const respon = async (titol, ctx) => {
       // ACT-1107 (obra XXVIII): «Separa» ja no hi és; es toquen les altres portades per deixar-les fora.
       for (const x of await card().locator('.sf-tile.triat').all()) if (!(await x.innerText()).includes(titol)) { await x.click(); break; }
-      if (await card().locator('[data-sftots]').count()) await card().locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
+      // ACT-1108 (obra XXIX): «Més» i «Menys» fan anar i tornar la llista; s'obre només si és plegada.
+      await obreLlocs(card()); await pagina.waitForTimeout(250);
       await card().locator(`[data-sfctx$="|${ctx}"]`).click(); await pagina.waitForTimeout(400); await esperaDesat();
     };
     await respon('In a Silent Way', 'Feina');
@@ -617,7 +621,7 @@ export const COMPROVACIONS = [
     // es torna a contestar, per deixar-ho com estava («Veure'ls tots» ja hi pot ser obert)
     // ACT-1107 (obra XXVIII): les sessions que no són l'oberta són lloms; primer s'obre la seva.
     await obreSessio(pagina, 'Infinitati');
-    if (!await card().locator('[data-sfctx$="|Amor"]').count()) { await card().locator('[data-sftots]').first().click(); await pagina.waitForTimeout(250); }
+    if (!await card().locator('[data-sfctx$="|Amor"]').count()) { await obreLlocs(card()); await pagina.waitForTimeout(250); }
     await card().locator('[data-sfctx$="|Amor"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
     igual(JSON.stringify(consulta("SELECT context FROM scrobble WHERE recording_msid IN ('msid-banc-sav1','msid-banc-sav2') ORDER BY recording_msid").map(x => x.context)), '["Feina","Amor"]', 'contextos després de tornar a contestar Infinitati');
   } },
@@ -631,7 +635,8 @@ export const COMPROVACIONS = [
     // es contesta tot el que hi queda (Structures i el que hagin deixat les comprovacions d'abans)
     // ACT-1107 (obra XXVIII): els botons són de la targeta («t»), i no un joc per disc («d»).
     for (let i = 0; i < 6 && await oberta().locator('[data-sfctx]').count(); i++) {
-      if (await oberta().locator('[data-sftots]').count()) await oberta().locator('[data-sftots]').click(); await pagina.waitForTimeout(250);
+      // ACT-1108 (obra XXIX): «Més» i «Menys» fan anar i tornar la llista; s'obre només si és plegada.
+      await obreLlocs(oberta()); await pagina.waitForTimeout(250);
       await oberta().locator('[data-sfctx$="|Lectura"]').first().click(); await pagina.waitForTimeout(400); await esperaDesat();
     }
     igual(await oberta().count(), 0, 'sessions obertes amb Structures, tot contestat i res sonant');
@@ -2648,6 +2653,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXV,    // l'obra XXV: les dues franges de preguntes, a la mateixa alçada (ACT-1098)
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
   ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
+  ...OBRA_XXIX,   // l'obra XXIX: el disc nou fora de les sessions, «Més», «Ignora» i el ▶ directe (ACT-1108 a ACT-1110)
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
 
