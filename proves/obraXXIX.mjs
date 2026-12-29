@@ -62,7 +62,8 @@ export const OBRA_XXIX = [
   { nom: 'disc nou: «Ignora» es desplega i no ignora res al primer toc; «Només aquesta vegada» val per al que ha sonat, i si torna a sonar, torna a sortir', sintetic: true, async fes(ctx) {
     const { pagina, lb, consulta, esperaDesat } = ctx; sona(lb, 17, 'Moll Fugisser', 'Banc Fugisser'); await torna(ctx);
     const c = pagina.locator('#safataCos .sf-card', { has: pagina.locator('[data-nou="mollfugisser"]') }); await c.waitFor({ timeout: 15000 });
-    await obreIgnora(c); await esperaDesat(); igual(estats(consulta, 'Moll Fugisser'), 'pendent 6', 'després del primer toc'); igual((await c.locator('.sf-menu button').allInnerTexts()).map(x => x.trim()), ['Només aquesta vegada', 'Sempre aquest disc'], 'les opcions');
+    // ACT-1118 (obra XXXI): un artista que no és a l'arxiu també es pot ignorar des del disc nou.
+    await obreIgnora(c); await esperaDesat(); igual(estats(consulta, 'Moll Fugisser'), 'pendent 6', 'després del primer toc'); igual((await c.locator('.sf-menu button').allInnerTexts()).map(x => x.trim()), ['Només aquesta vegada', 'Sempre aquest disc', 'Sempre, tot el de Banc Fugisser'], 'les opcions');
     await c.locator('[data-sfnouignora]').click(); await esperaDesat(); igual(estats(consulta, 'Moll Fugisser'), 'ignorat 6', 'Scrobble.estat');
     sona(lb, 15, 'Moll Fugisser', 'Banc Fugisser'); await torna(ctx); igual(await pagina.locator('[data-nou="mollfugisser"]').count(), 1, 'ha tornat a sonar');
   } },
@@ -102,12 +103,13 @@ export const OBRA_XXIX = [
     } }
     await pagina.setViewportSize({ width: 390, height: 844 }); await pagina.evaluate(l => { document.body.dataset.lloc = l; }, abans);
   } },
-  { nom: 'els botons: «Ignora» es desplega, diu el nom de l\'artista a «Sempre» i no ignora res al primer toc; «Només aquesta vegada» ignora les portades marcades', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  { nom: 'els botons: «Ignora» es desplega, amb un disc de l\'arxiu no ofereix «Sempre» i no ignora res al primer toc; «Només aquesta vegada» ignora les portades marcades', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const t = targeta(pagina); await obreIgnora(t); await esperaDesat(); igual(estats(consulta, 'Moll Vell'), 'pendent 6', 'després del primer toc');
-    igual((await t.locator('.sf-menu button').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()), ['Només aquesta vegada', 'Sempre, tot el de Banc Moll'], 'les opcions');
+    // ACT-1118 (obra XXXI): Banc Moll és a l'arxiu, i el que és a l'arxiu no s'ignora mai sempre: només una opció.
+    igual((await t.locator('.sf-menu button').allInnerTexts()).map(x => x.replace(/\s+/g, ' ').trim()), ['Només aquesta vegada'], 'les opcions');
     await t.locator('.sf-tile', { hasText: 'Moll Altre' }).click(); if (!await t.locator('.sf-menu').count()) await obreIgnora(t);
     await t.locator('[data-sfignora]').click(); await esperaDesat(); igual([estats(consulta, 'Moll Vell'), estats(consulta, 'Moll Altre')], ['ignorat 6', 'pendent 6'], 'Scrobble.estat');
-    await obreSessio(pagina, 'Moll Altre'); await obreIgnora(targeta(pagina)); await targeta(pagina).locator('[data-sfignorasempre]').click(); await esperaDesat(); igual(consulta("SELECT valor AS v FROM meta WHERE clau = 'ignora-sempre'")[0]?.v, '["Banc Moll"]', 'meta ignora-sempre');
+    await obreSessio(pagina, 'Moll Altre'); await obreIgnora(targeta(pagina)); igual(await targeta(pagina).locator('[data-sfignorasempre], [data-sfignoradisc]').count(), 0, '«Sempre» amb un artista de l\'arxiu');
   } },
   { bloc: 'obra XXIX: el ▶ va directe (ACT-1110)', async prepara({ pagina, esperaDesat }) {
     const r = await pagina.evaluate(async () => { const A = await import('./js/arxiu.js?v=21'); const vell = new Date(Date.now() - 60 * 864e5).toISOString();

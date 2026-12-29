@@ -20,7 +20,7 @@ export const MIN_ARTISTES = 3;
 
 // ───────── de qui és un disc nou (la safata) ─────────
 // «Outkast [feat. X]» i «Hans Zimmer & Y» compten per al primer nom.
-const primerNom = nom => norm(String(nom ?? '').split(/\s*(?:[[(,;&/]|\bfeat\b|\bft\b|\bfeaturing\b|\bwith\b)/i)[0]) || norm(nom);
+export const primerNom = nom => norm(String(nom ?? '').split(/\s*(?:[[(,;&/]|\bfeat\b|\bft\b|\bfeaturing\b|\bwith\b)/i)[0]) || norm(nom);
 export function proposa(pistes, primera) {
   const per = new Map(), vistes = new Set();
   for (const p of pistes) {

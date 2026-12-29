@@ -1320,3 +1320,11 @@ body:not(:has(#full.obert.complet)) .avis.a-dalt.petit button{font-size:12px; pa
 /* «Més» i «Ignora», de la mida d'un context i només amb la vora. */
 .sf-peu.gran{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px}
 .sf-peu.gran .mes, .sf-peu.gran .sf-descarta{min-height:50px; border-radius:13px; font-size:15px; padding:6px 8px}
+
+/* ---------- obra XXXI (ACT-1117) ---------- */
+/* Les opcions d'«Ignora»: a la dreta, a sota del seu botó i del seu vermell. Com a mínim, de l'amplada del botó; si el text no hi cap,
+   la caixa creix cap a l'esquerra. */
+.sf-peu + .sf-menu{width:max-content; max-width:100%; margin:8px 0 0 auto; gap:0; border:1px solid rgba(255,180,160,.45); background:none}
+.sf-peu.gran + .sf-menu{min-width:calc(50% - 4px)}
+.sf-peu + .sf-menu button{background:rgba(255,90,60,.2); color:#FFB4A0; text-align:right; min-height:46px}
+.sf-peu + .sf-menu button + button{border-top:1px solid rgba(255,180,160,.3)}

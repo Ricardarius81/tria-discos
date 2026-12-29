@@ -1112,10 +1112,15 @@ export const afegeixIgnoraDisc = (x, artista = null) => db => {
 export const treuIgnoraDisc = i => db => desaDiscs(db, ignoraDiscs(db).filter((_, j) => j !== i));
 export const aplicaIgnoraSempre = (db, cal = null) => {
   const l = ignoraSempre(db), ld = ignoraDiscs(db); if (!l.length && !ld.length) return 0;
-  const mapa = ld.length ? mapaEmparellaments(db) : null;
+  // «Mana l'arxiu» (obra XXXI, ACT-1118): el que és a l'arxiu no s'ignora mai sol, ni per l'artista ni pel disc. Hi és si el nom ja
+  // està confirmat a una edició o, sense confirmar, si el títol i l'artista són els d'un disc de l'arxiu.
+  const mapa = mapaEmparellaments(db), cx = contextCandidates(db), rebs = new Set(rebutjats(db)), vist = new Map();
+  const aLArxiu = s => { if (edicioDe(mapa, s)) return true; if (!s.album || rebs.has(norm(s.album))) return false;
+    const k = s.artista + '|' + s.album; if (!vist.has(k)) { const aid = artistaDe(db, s.artista, cx.idx); vist.set(k, !!aid && candidates(db, { album: s.album, artista: s.artista }, cx).some(c => c.artista_id === aid)); }
+    return vist.get(k); };
   let n = 0;
   const st = db.prepare("UPDATE scrobble SET estat = 'ignorat', context = NULL, atencio = NULL WHERE id = ?");
-  for (const s of files(db, "SELECT id, artista, album, recording_msid, listened_at FROM scrobble WHERE estat = 'pendent'")) if (esIgnoratSempre(l, s.artista) || (esDiscIgnorat(ld, s) && !edicioDe(mapa, s))) { st.run([s.id]); n++; anota(cal, s.listened_at); }
+  for (const s of files(db, "SELECT id, artista, album, recording_msid, listened_at FROM scrobble WHERE estat = 'pendent'")) if ((esIgnoratSempre(l, s.artista) || esDiscIgnorat(ld, s)) && !aLArxiu(s)) { st.run([s.id]); n++; anota(cal, s.listened_at); }
   st.free();
   return n;
 };

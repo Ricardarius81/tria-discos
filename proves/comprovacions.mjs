@@ -18,6 +18,7 @@ import { obreSessio, obreLlocs, obreIgnora } from './cara.mjs';
 import { OBRA_XXVIII } from './obraXXVIII.mjs';
 import { OBRA_XXIX } from './obraXXIX.mjs';
 import { OBRA_XXX } from './obraXXX.mjs';
+import { OBRA_XXXI } from './obraXXXI.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2657,6 +2658,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
   ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
   ...OBRA_XXX,   // l'obra XXX: l'avís a dalt, les respostes de l'edició i els botons grans (ACT-1115)
+  ...OBRA_XXXI,   // l'obra XXXI: «Ignora», a sota del seu botó, i què s'ignora sempre (ACT-1117, ACT-1118)
   ...OBRA_XXIX,   // l'obra XXIX: el disc nou fora de les sessions, «Més», «Ignora» i el ▶ directe (ACT-1108 a ACT-1110)
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)

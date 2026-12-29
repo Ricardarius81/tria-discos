@@ -51,6 +51,7 @@ import * as CS from './safatacara.js?v=1';   // obra XXVIII: la cara de la safat
 import * as SD from './sondisc.js?v=1';   // obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
 import * as O from './oferta.js?v=1';   // obra XXVI: la pregunta 12, l'oferta de posar nota (ACT-1101)
 import * as SU from './suggereix.js?v=2';   // obra XXIII: la pregunta 15, els tags (ACT-1090)
+import * as IG from './ignora.js?v=1';   // obra XXXI: què ofereix «Ignora» (ACT-1118)
 import * as AA from './altreartista.js?v=1';   // obra XXIV: d'un altre artista (ACT-1092)
 import * as FR from './franja.js?v=1';   // obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
@@ -1008,9 +1009,7 @@ function xipsContext(clau, c, cap) {
   const tots = estat.ctxTots?.[clau], llista = tots ? E.ordreContextos(db()) : E.habituals(db());   // obra XX (ACT-1073): desplegada, en l'ordre de la plegada
   const pre = c.feina ? E.CONTEXT_FEINA : null;
   const ll = [...(pre && !llista.includes(pre) ? [pre] : []), ...llista, ...(tots ? ['No ho sé'] : [])];
-  const arts = estat.sfIgn === clau ? artistesDe(clau) : [];
-  const ign = estat.sfIgn === clau && [`<button data-sfignora="${clau}">Només aquesta vegada</button>`,
-    ...(arts.length ? [`<button data-sfignorasempre="${clau}">Sempre, ${arts.length === 1 ? `tot el de ${esc(arts[0])}` : 'tot el d\'un d\'aquests artistes…'}</button>`] : [])];
+  const ign = estat.sfIgn === clau && IG.deSessio(clau, triats(c).length, discsDeFora(c), IG.deFora(db(), artistesDe(clau)), esc);
   return `<p class="sf-q" data-sfq aria-live="polite">${esc(cap)}</p>${CS.llocs(ll, pre, clau, tots, ign, esc)}
     ${pre ? `<p class="sf-pre">${c.comptes.length > 1 ? 'Hi ha pistes' : 'Ve'} del compte de feina: la màquina proposa <b>${esc(pre)}</b>.</p>` : ''}`;
 }
@@ -1032,7 +1031,13 @@ function artistesDe(clau) {
   for (const c of tg) for (const s of c.scr) if (ids.has(s.id) && s.artista && !out.some(a => norm(a) === norm(s.artista))) out.push(s.artista);
   return out;
 }
+const discsDeFora = c => IG.discsDe(db(), mbCache, triats(c).filter(d => !d.edicio_id && !d.plegat).map(clauDisc));
+function ignoraSempreDisc(x) {
+  const art = AA.deQui(db(), x, estat.nouArtDe?.[x.clau]).nom; delete estat.sfIgn;
+  fes(E.afegeixIgnoraDisc(x, art === AA.VARIOUS ? null : art), `«${x.album || x.pista}» s'ignorarà sempre. La llista és a Cabina.`);
+}
 function ignoraSempreArt(nom) {
+  delete estat.sfIgn;
   fes(E.afegeixIgnoraSempre(nom), r => `«${nom}» s'ignorarà sempre${r.n ? ' (' + (r.n === 1 ? 'una pista' : r.n + ' pistes') + ' ja fora)' : ''}. La llista és a Cabina.`);
 }
 // Les claus de resposta: «t<primera pista>» per a la targeta sencera, «d<primera pista>:<disc>» per a un disc separat.
@@ -1105,7 +1110,7 @@ function blocNou(x) {
       ${q.nom === AA.VARIOUS || (a && D.preferents(db()).some(p => p.artista_id === a.id)) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
     </div>
     <div class="sf-peu"><button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}${seus ? ` <small>· en tens ${seus} d'aquest artista</small>` : ''}</button>${CS.ignora('n:' + esc(x.clau), estat.sfIgn === 'n:' + x.clau)}</div>
-    ${estat.sfIgn === 'n:' + x.clau ? CS.menu([`<button data-sfnouignora="${esc(x.clau)}">Només aquesta vegada</button>`, `<button data-sfnouignorasempre="${esc(x.clau)}">Sempre aquest disc</button>`]) : ''}</div>`;
+    ${estat.sfIgn === 'n:' + x.clau ? CS.menu(IG.deNou(db(), x, q.proposta, esc)) : ''}</div>`;
 }
 // La clau d'un disc d'una targeta, tal com la fan servir la pregunta 2 i el disc nou.
 const clauDisc = d => d.clau[0] === 'n' ? d.clau.slice(1) : d.clau[0] === 'm' ? 'msid:' + d.clau.slice(1) : null;
@@ -2461,14 +2466,14 @@ async function descarregaExcel() {
 function htmlIgnorats() {
   const l = E.ignoraSempre(db()), ld = E.ignoraDiscs(db());
   return `<div class="cap"><h1 class="h-sub">Pistes que s'ignoren sempre</h1></div>
-    <p class="subtitol">Tota pista que arriba amb un artista que comença per un d'aquests noms s'ignora sola i no compta al veredicte de la safata. Treure'n un val per al que arribi després: el que ja es va ignorar, s'hi queda.</p>
+    <p class="subtitol">Tota pista que arriba amb un artista que comença per un d'aquests noms s'ignora sola i no compta al veredicte de la safata. El que tens a l'arxiu no s'ignora mai sol. Treure'n un val per al que arribi després: el que ja es va ignorar, s'hi queda.</p>
     ${l.length ? `<div class="llista-grup">${l.map(n => `<div class="membre"><span class="txt"><b>${esc(n)}</b></span>
       <button class="treu" data-treuignora="${esc(n)}">Treu-lo</button></div>`).join('')}</div>`
       : `<p class="gris">Cap artista. Es posa amb «Ignora», a una sessió de la safata.</p>`}
     <h2 style="margin-top:22px">Discos que s'ignoren sempre</h2>
     ${ld.length ? `<div class="llista-grup">${ld.map((x, i) => `<div class="membre"><span class="txt"><b>${esc(x.titol)}</b><small>${esc(x.artista || 'diversos artistes')}</small></span>
       <button class="treu" data-treuignoradisc="${i}">Treu-lo</button></div>`).join('')}</div>`
-      : `<p class="gris">Cap disc. Es posa amb «Ignora», a un disc nou de la safata.</p>`}`;
+      : `<p class="gris">Cap disc. Es posa amb «Ignora», a la safata.</p>`}`;
 }
 function fullLloc() {
   obreFull(`<h3>On ets?</h3>
@@ -2896,11 +2901,16 @@ document.addEventListener('click', e => {
   if (d.sfignora) { const ids = idsDe(d.sfignora, tgDe(d.sfignora)); if (!ids.length) { avisa('Toca primer una portada.'); return; }
     if (estat.sfFora) delete estat.sfFora[d.sfignora.slice(1)]; delete estat.sfIgn;
     fes(E.ignora(ids), 'Ignorat. No compta i no tornarà.'); return; }
-  if (d.sfignorasempre) { const arts = artistesDe(d.sfignorasempre); if (!arts.length) { avisa('Aquestes pistes no porten nom d\'artista.'); return; }
+  if (d.sfignoradisc) { const c = tgDe(d.sfignoradisc).find(x => 't' + x.clau === d.sfignoradisc), l = c ? discsDeFora(c) : []; if (!l.length) { avisa('Toca primer una portada.'); return; }
+    if (l.length === 1) { ignoraSempreDisc(l[0]); return; }
+    obreFull(`<h3>Ignora sempre un disc</h3><p>Quan torni a sonar, s'ignorarà sol. La llista és a Cabina, per treure'l.</p>
+      <div class="canals">${l.map(x => `<button data-ignoradisc="${esc(x.clau)}">${esc(x.album)} <small>${esc(x.artista || '')}</small></button>`).join('')}</div>`); return; }
+  if (d.ignoradisc) { const x = IG.disc(db(), mbCache, d.ignoradisc); tancaFull(); if (x) ignoraSempreDisc(x); return; }
+  if (d.sfignorasempre) { const arts = IG.deFora(db(), artistesDe(d.sfignorasempre)); if (!arts.length) { avisa('Aquestes pistes no porten nom d\'artista.'); return; }
     if (arts.length === 1) { ignoraSempreArt(arts[0]); return; }
     obreFull(`<h3>Ignora sempre</h3><p>Tot el que arribi amb un artista que comenci per aquest nom s'ignorarà sol. La llista és a Cabina, per treure'n un nom.</p>
       <div class="canals">${arts.map(a => `<button data-ignoraart="${esc(a)}">${esc(a)}</button>`).join('')}</div>`); return; }
-  if (d.ignoraart) { tancaFull(); ignoraSempreArt(d.ignoraart); return; }
+  if (d.ignoraart) { if (t.closest('#full')) tancaFull(); ignoraSempreArt(d.ignoraart); return; }
   if (d.treuignora) { const nom = d.treuignora; fes(E.treuIgnoraSempre(nom), `«${nom}» ja no s'ignora sol. El que ja estava ignorat, s'hi queda.`).then(() => pintaCabina()); return; }
   if (d.ignorats) { INI.empeny(llocAra()); estat.csub = 'ign'; pintaCabina(); window.scrollTo(0, 0); marcaEnrere(); return; }
   if (d.cabina) { obreCabina(); return; }
@@ -2958,8 +2968,7 @@ document.addEventListener('click', e => {
   if (d.sfnouignora) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignora); if (!x) return;
     delete estat.sfIgn; fes(E.ignora(x.scr), (x.album || x.pista) + ': ignorat. Si torna a sonar, tornarà a sortir.'); return; }
   if (d.sfnouignorasempre) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignorasempre); if (!x) return;
-    const art = AA.deQui(db(), x, estat.nouArtDe?.[x.clau]).nom; delete estat.sfIgn;
-    fes(E.afegeixIgnoraDisc(x, art === AA.VARIOUS ? null : art), `«${x.album || x.pista}» s'ignorarà sempre. La llista és a Cabina.`); return; }
+    ignoraSempreDisc(x); return; }
   if (d.treuignoradisc) { fes(E.treuIgnoraDisc(+d.treuignoradisc), 'Ja no s\'ignora sol. El que ja estava ignorat, s\'hi queda.').then(() => pintaCabina()); return; }
   if (d.sfsenseparts) { (estat.sensePartsDe ||= {})[d.sfsenseparts] = true; pintaSafata(); return; }
   if (d.sfambparts) { if (estat.sensePartsDe) delete estat.sensePartsDe[d.sfambparts]; pintaSafata(); return; }
