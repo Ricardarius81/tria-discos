@@ -85,12 +85,14 @@ export const targeta = (p, esc, minDisc, hm) => `<div class="sf-card sf-play" da
       ${p.noms.length > 1 ? `<button data-sdplay="tria|${esc(p.clau)}">Només algunes</button>` : ''}<button data-sdplay="no|${esc(p.clau)}">No</button></div></div>`;
 
 // Els discos per triar: primer els de l'artista de les cançons marcades, després els que són en rotació; amb filtre, tot l'arxiu.
-export function discos(db, artistes, filtre = '') {
+// primers: les altres edicions que la pregunta 2 hi trobava semblants (obra XXX, ACT-1115), al davant de tot.
+export function discos(db, artistes, filtre = '', primers = []) {
   const f = E.norm(filtre);
   const tots = files(db, `SELECT e.id, e.nom_edicio, e.durada_total, e.rotacio_actual, e.portada, a.titol, ar.nom_canonic AS art FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id`);
   if (f) return tots.filter(x => E.norm(x.art + x.titol + (x.nom_edicio || '')).includes(f) || E.norm(x.titol + x.art).includes(f)).slice(0, 30);
   const seus = new Set(artistes.flatMap(a => E.candidates(db, { album: null, artista: a })).map(x => x.id));
-  return [...tots.filter(x => seus.has(x.id)).sort((a, b) => b.rotacio_actual - a.rotacio_actual), ...tots.filter(x => !seus.has(x.id) && x.rotacio_actual)].slice(0, 30);
+  const semblen = primers.map(id => tots.find(x => x.id === id)).filter(Boolean), resta = tots.filter(x => !primers.includes(x.id));
+  return [...semblen, ...resta.filter(x => seus.has(x.id)).sort((a, b) => b.rotacio_actual - a.rotacio_actual), ...resta.filter(x => !seus.has(x.id) && x.rotacio_actual)].slice(0, 30);
 }
 export const llistaDiscos = (ds, esc, IMG, inicials) => ds.map(x => `<button class="sd-disc" data-sddisc="${x.id}"><span class="hcob">${esc(inicials(x.art))}${x.portada ? IMG(x.portada) : ''}</span>
     <span class="sd-txt"><b>${esc(x.titol)}</b><small>${esc(x.art)}${x.nom_edicio ? ' · ' + esc(x.nom_edicio) : ''}${x.rotacio_actual ? ' · en rotació' : ''}</small></span><span class="sd-min">${x.durada_total}′</span></button>`).join('')

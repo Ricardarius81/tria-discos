@@ -17,6 +17,7 @@ import { OBRA_III } from './obraIII.mjs';
 import { obreSessio, obreLlocs, obreIgnora } from './cara.mjs';
 import { OBRA_XXVIII } from './obraXXVIII.mjs';
 import { OBRA_XXIX } from './obraXXIX.mjs';
+import { OBRA_XXX } from './obraXXX.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -521,10 +522,12 @@ export const COMPROVACIONS = [
     igual(await pagina.evaluate(() => window.__permisos || 0), 0, 'permisos nous demanats a Google després de recarregar (abans ' + abans + ')');
     await esperaDesat();
   } },
-  { nom: 'avís: surt sota la capçalera i no tapa la icona de la safata', async fes({ pagina }) {
-    await pagina.waitForSelector('#avis.obert', { timeout: 6000 }).catch(() => pagina.evaluate(() => document.getElementById('avis').classList.add('obert')));
+  // ACT-1115 (obra XXX): l'avís ja no surt sota la capçalera, sinó a l'esquerra de les icones. Que no tapi la safata continua igual.
+  { nom: 'avís: surt a l\'esquerra de les icones i no tapa la de la safata', async fes({ pagina }) {
+    // ACT-1115: si no n'hi ha cap d'obert, s'obre a mà com ho fa l'app, que en obrir-lo el col·loca.
+    await pagina.waitForSelector('#avis.obert', { timeout: 6000 }).catch(() => pagina.evaluate(async () => { document.getElementById('avis').classList.add('obert'); (await import('./js/avis.js?v=1')).colloca(); }));
     const a = await pagina.locator('#avis').boundingBox(), s = await pagina.locator('#btSafata').boundingBox();
-    cal(a.y >= s.y + s.height, `l'avís (y=${Math.round(a.y)}) tapa la safata (fins a y=${Math.round(s.y + s.height)})`);
+    cal(a.x + a.width <= s.x, `l'avís (fins a x=${Math.round(a.x + a.width)}) tapa la safata (des de x=${Math.round(s.x)})`);
   } },
   { nom: 'vista ampla: al portàtil, sis portades per fila i la fulla al mig; al mòbil, tres', sintetic: true, async fes({ pagina, tornaFaristol }) {
     await tornaFaristol('rot');
@@ -2653,6 +2656,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXV,    // l'obra XXV: les dues franges de preguntes, a la mateixa alçada (ACT-1098)
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
   ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
+  ...OBRA_XXX,   // l'obra XXX: l'avís a dalt, les respostes de l'edició i els botons grans (ACT-1115)
   ...OBRA_XXIX,   // l'obra XXIX: el disc nou fora de les sessions, «Més», «Ignora» i el ▶ directe (ACT-1108 a ACT-1110)
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)

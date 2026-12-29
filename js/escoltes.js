@@ -825,9 +825,9 @@ export function preguntes2(db) {
   const out = [], forcats = new Set(esUnDisc(db)), enLlista = pistesDeLlista(db), cx = per.size ? contextCandidates(db) : null;
   for (const x of per.values()) {
     const minuts = Math.round([...x.pistes.values()].reduce((a, b) => a + b, 0) / MIN) || null;
-    const c = candidates(db, { album: x.album, artista: x.artista, minuts, perArtista: caraDeDisc(x, forcats, enLlista) }, cx);
+    const disc = caraDeDisc(x, forcats, enLlista), c = candidates(db, { album: x.album, artista: x.artista, minuts, perArtista: disc }, cx);
     if (!c.length) continue;
-    out.push({ ...x, n: x.pistes.size, minuts, candidates: c.slice(0, 6) });
+    out.push({ ...x, n: x.pistes.size, minuts, disc, candidates: c.slice(0, 6) });
   }
   return out;
 }

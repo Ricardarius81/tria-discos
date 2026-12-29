@@ -39,6 +39,7 @@ import * as PP from './partspistes.js?v=1';   // obra IX b
 import * as EM from './escoltama.js?v=1';
 import * as ANYS from './anys.js?v=1';
 import * as PG from './progres.js?v=1';
+import * as AV from './avis.js?v=1';   // obra XXX: on surt l'avís groc i quant dura (ACT-1115)
 import * as O4 from './obra4.js?v=1';
 import * as RT from './retocs.js?v=1';
 import * as RA from './artista.js?v=1';
@@ -116,8 +117,8 @@ const estat = { superficie: 'entrada', sub: 'rot', ordena: false, ordreTmp: null
 function avisa(txt, desfes) {
   PG.treu();
   $('#avisTxt').textContent = txt; $('#avis').classList.add('obert');
-  $('#avisBt').style.display = desfes ? 'inline' : 'none'; estat.ultima = desfes || null;
-  clearTimeout(window._t); window._t = setTimeout(() => $('#avis').classList.remove('obert'), 6500);
+  $('#avisBt').style.display = desfes ? 'inline' : 'none'; estat.ultima = desfes || null; AV.colloca();
+  clearTimeout(window._t); window._t = setTimeout(() => $('#avis').classList.remove('obert'), AV.DURA);
 }
 // complet: les fitxes i La Cabina ocupen tota la pantalla, com la safata (3-11, Ricard). Les fulles d'acció ràpida
 // (la nota, el ▶ del grup, el canal…) es queden a mitja pantalla, perquè el fons fa de context.
@@ -930,12 +931,12 @@ function obreSonDisc(ds, tria = null) {
   // Marcades d'entrada: les que diu el ▶ o, si no, les de l'artista que més surt.
   const n = {}; for (const x of noms) n[norm(x.art)] = (n[norm(x.art)] || 0) + 1;
   const mes = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
-  estat.sonDisc = { noms, tria: tria || new Set(noms.filter(x => norm(x.art) === mes).map(x => x.clau)) };
+  estat.sonDisc = { noms, primers: ds.flatMap(d => (d.candidates || []).slice(1).map(c => c.id)), tria: tria || new Set(noms.filter(x => norm(x.art) === mes).map(x => x.clau)) };
   obreFull(SD.full(estat.sonDisc, esc, llistaSonDisc()), true);
   $('#inSonDisc').oninput = () => { $('#sdDiscos').innerHTML = llistaSonDisc($('#inSonDisc').value); I.omple($('#sdDiscos')); };
 }
 const llistaSonDisc = (f = '') => { const st = estat.sonDisc;
-  return SD.llistaDiscos(SD.discos(db(), [...new Set(st.noms.filter(x => st.tria.has(x.clau)).map(x => x.art))], f), esc, IMG, inicials); };
+  return SD.llistaDiscos(SD.discos(db(), [...new Set(st.noms.filter(x => st.tria.has(x.clau)).map(x => x.art))], f, st.primers), esc, IMG, inicials); };
 
 // El «Canvia» d'una sessió resolta. Des de la v7, també hi viu la llista de les seves cançons soltes (ACT-632).
 function obreResolta(clau) {
@@ -1044,14 +1045,16 @@ function idsDe(clau, tg) {
 // Una resposta per a uns quants discos, o d'una sessió que encara sona, és de cada disc i no de la targeta (ACT-528, ACT-1107).
 const deQui = (clau, tg) => { if (clau[0] === 'd') return 'disc'; const c = tg.find(x => 't' + x.clau === clau); return c.estat === 'oberta' || triats(c).length < perContestar(c).length ? 'disc' : 'targeta'; };
 // La pregunta 2 i el disc nou, com a bloc: dins de la targeta de la seva escolta (1-11) o, si no en té, en una targeta pròpia.
+// Obra XXX (ACT-1115): tres respostes iguals. Les altres edicions que s'hi assemblen («Una altra…») surten les primeres a l'arxiu que obre
+// «És un altre disc que ja tinc». Una cançó sola (q.disc fals) no serà un disc nou: queda solta, i el botó no diu que ho sigui.
 function blocQ2(q) {
-  const [prop, ...altres] = q.candidates;
+  const prop = q.candidates[0];
   const nomEd = c => esc(c.titol) + (c.nom_edicio ? ` <small>${esc(c.nom_edicio)}</small>` : '') + ` <small>${c.durada_total}′ · ${esc(c.art)}</small>`;
   return `<p class="sf-q">És aquesta edició?</p>
     <div class="sf-chips sf-eds">
       <button class="principal" data-q2si="${esc(q.clau)}|${prop.id}">Sí: ${nomEd(prop)}</button>
-      ${estat.q2obert === q.clau ? altres.map(c => `<button data-q2si="${esc(q.clau)}|${c.id}">${nomEd(c)}</button>`).join('') : (altres.length ? `<button data-q2altres="${esc(q.clau)}">Una altra…</button>` : '')}
-      <button class="nose" data-q2no="${esc(q.clau)}">No és cap d'aquestes</button>
+      <button data-q2no="${esc(q.clau)}">${q.disc ? 'És un disc nou' : 'No és d\'aquest disc'}</button>
+      <button data-sdobre="k:${esc(q.clau)}">És un altre disc que ja tinc</button>
     </div>`;
 }
 // ACT-787 (a): les pistes d'una caixa per actes que no diuen l'acte, cadascuna amb un botó per part (actespregunta.js).
@@ -1191,9 +1194,8 @@ function pintaSafata_() {
   const on = x => { const l = tg.filter(c => c.discos.some(d => clauDisc(d) === x.clau)).sort((p, q) => p.inici < q.inici ? 1 : -1);
     return l.length > 1 ? `Ha sonat en ${l.length} sessions · l'última, ${esc(franja(l[0]).toLowerCase())}` : l.length ? esc(franja(l[0])) : esc(quan(x.darrera)); };
   const fila = x => ({ titol: x.album || x.pista, art: x.artista });
-  const enllacSon = x => `<button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}</button>`;
   if (q2Sols.length) h += CS.seccio('Quina edició és?', q2Sols.length) + q2Sols.map(q => CS.disc(fila(q), on(q),
-    `<p class="sf-pre">${q.n === 1 ? 'Una pista' : q.n + ' pistes'}${q.minuts ? ' · ' + q.minuts + '′ del que ha sonat' : ''}${q.album ? '' : ' · sense nom d\'àlbum'}</p>${blocQ2(q)}${enllacSon(q)}`, eines)).join('');
+    `<p class="sf-pre">${q.n === 1 ? 'Una pista' : q.n + ' pistes'}${q.minuts ? ' · ' + q.minuts + '′ del que ha sonat' : ''}${q.album ? '' : ' · sense nom d\'àlbum'}</p>${blocQ2(q)}`, eines)).join('');
   if (nousSols.length) h += CS.seccio('Discos nous', nousSols.length) + nousSols.map(x => CS.disc(fila(x), on(x), blocNou(x), eines)).join('');
   // les preguntes 7, 8 i 9
   h += cua.rot.map(x => {
@@ -2868,7 +2870,6 @@ document.addEventListener('click', e => {
     const ed = q.candidates.find(c => c.id === id);
     fes(x => { E.confirmaEdicio(id, q)(x); return E.recalcula(x, { desDe: q.primera }); }, `${q.album || q.pista}: és ${ed ? ed.titol + (ed.nom_edicio ? ' (' + ed.nom_edicio + ')' : '') : 'aquesta edició'}. Queda recordat.`);
     return; }
-  if (d.q2altres) { estat.q2obert = d.q2altres; pintaSafata(); return; }
   // les targetes de sessió
   if (d.sfctx) { const [clau, ctx] = d.sfctx.split('|');
     if (E.preguntaAtencio(ctx)) { (estat.ctxTmp ||= {})[clau] = ctx; pintaSafata(); return; }
@@ -3004,7 +3005,7 @@ document.addEventListener('click', e => {
     fes(E.tocaReferencia(+id), r === 'ara' ? null : 'Segueix en rotació');
     if (r === 'ara') fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.q2no) { const q = E.preguntes2(db()).find(x => x.clau === d.q2no); if (!q) return;
-    fes(E.rebutjaEmparellament(q), `${q.album || q.pista}: no és cap d'aquestes. Serà un disc nou.`); return; }
+    fes(E.rebutjaEmparellament(q), q.disc ? `${q.album || q.pista}: és un disc nou.` : `${q.album || q.pista}: no és d'aquest disc.`); return; }
 
   // L'Historial
   if (d.hrot) { const id = +d.hrot, x = D.fitxa(db(), id); if (!x) return;

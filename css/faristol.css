@@ -1308,3 +1308,15 @@ button.sf-llom{cursor:pointer}
 .sf-resolta.sf-llom button{border:0; background:rgba(255,255,255,.93); color:#111; font:700 11.5px var(--sans); padding:7px 11px; border-radius:14px}
 .sf-resolta.sf-llom .sf-pila .hcob{width:44px; height:44px; flex-basis:44px}
 .sf-resolta.sf-llom .sf-pila .hcob + .hcob{margin-left:-30px}
+
+/* ---------- obra XXX (ACT-1115) ---------- */
+/* L'avís, a l'esquerra de les icones (js/avis.js hi posa on comença i quant fa); amb una fitxa a pantalla completa, on era (ACT-525). */
+body:not(:has(#full.obert.complet)) .avis.a-dalt{top:calc(env(safe-area-inset-top,0px) + 6px); left:var(--avis-x); width:var(--avis-w); max-width:none; transform:none; min-height:42px; border-radius:4px; cursor:pointer}
+body:not(:has(#full.obert.complet)) .avis.a-dalt.petit{top:calc(env(safe-area-inset-top,0px) + 4px); font-size:11px; line-height:1.25; padding:3px 9px; gap:8px}
+body:not(:has(#full.obert.complet)) .avis.a-dalt.petit button{font-size:12px; padding:0}
+/* Les tres respostes de «Quina edició és?»: iguals, una sota l'altra. */
+.sf-chips.sf-eds{flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:8px}
+.sf-chips.sf-eds button{min-height:50px; border-radius:13px; font:600 15px/1.25 var(--sans); padding:8px 12px; text-align:center}
+/* «Més» i «Ignora», de la mida d'un context i només amb la vora. */
+.sf-peu.gran{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:8px}
+.sf-peu.gran .mes, .sf-peu.gran .sf-descarta{min-height:50px; border-radius:13px; font-size:15px; padding:6px 8px}

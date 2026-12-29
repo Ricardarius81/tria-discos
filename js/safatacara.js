@@ -4,7 +4,7 @@
 //  · els discos, en portades de tres en tres. Tocar-ne una la deixa fora de la resposta: substitueix «Separa». Si la resposta és per
 //    a alguns, Scrobble.resposta_de és «disc»; si és per a tots, «targeta», com sempre;
 //  · els llocs, en botons grans de dos en dos; al peu, «Més» (tots els llocs, amb «No ho sé» l'últim) i «Ignora», que es desplega:
-//    només aquesta vegada o sempre (obra XXIX, ACT-1108; abans hi havia un «···», amb el canal: ara es canvia a la fitxa i a «Canvia»).
+//    només aquesta vegada o sempre; des de l'obra XXX (ACT-1115), tots dos de la mida d'un lloc (obra XXIX, ACT-1108; abans hi havia un «···», amb el canal: ara es canvia a la fitxa i a «Canvia»).
 export const rajola = (x, t, clau, { esc, IMG, inicials }) => {
   const marca = t.fet ? `<em>${esc(t.fet)}</em>` : t.sonant ? '<em>sonant</em>' : (t.triable ? '<i class="sf-ok" aria-hidden="true"></i>' : '') + (t.nou ? `<em>${esc(t.nou)}</em>` : '');
   const classe = 'sf-disc sf-tile ' + (t.fet ? 'fet' : t.sonant ? 'sf-sonant' : t.triable ? (t.triat ? 'triat' : 'fora') : 'fix');
@@ -50,4 +50,4 @@ export const disc = (x, on, cos, { esc, IMG, inicials }, tipus = '') => `<div cl
     <div class="sf-cobs un"><span class="sf-disc sf-tile"><span class="sf-cob">${esc(inicials(x.art))}${x.portada ? IMG(x.portada) : ''}</span>
       <span class="sf-txt"><span class="t">${esc(x.titol || '')}</span><span class="a">${esc(x.art || '')}</span><span class="a">${on}</span></span></span></div>${cos}</div>`;
 export const llocs = (ll, pre, clau, tots, ign, esc) => `<div class="sf-llocs">${ll.map(x => `<button class="${x === pre ? 'principal' : x === 'No ho sé' ? 'nose' : ''}" data-sfctx="${clau}|${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <div class="sf-peu"><button class="mes" data-sftots="${clau}" aria-expanded="${!!tots}">${tots ? 'Menys' : 'Més'}</button>${ignora(clau, !!ign)}</div>${ign ? menu(ign) : ''}`;
+    <div class="sf-peu gran"><button class="mes" data-sftots="${clau}" aria-expanded="${!!tots}">${tots ? 'Menys' : 'Més'}</button>${ignora(clau, !!ign)}</div>${ign ? menu(ign) : ''}`;

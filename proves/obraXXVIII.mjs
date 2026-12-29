@@ -46,7 +46,8 @@ export const OBRA_XXVIII = [
     await pagina.setViewportSize({ width: 390, height: 844 }); await pagina.evaluate(l => { document.body.dataset.lloc = l; }, abans);
     // ACT-1108 (obra XXIX): «Ignora» es desplega.
     const ig = targeta(pagina).locator('[data-sfignoramenu]'); igual((await ig.innerText()).replace(/\s+/g, ' ').trim(), '✕ Ignora ▾', 'el botó'); igual(await targeta(pagina).locator('.sf-llocs [data-sfignoramenu]').count(), 0, '«Ignora» entre els llocs');
-    const [a, b] = await Promise.all([ig.boundingBox(), targeta(pagina).locator('.sf-llocs button').first().boundingBox()]); cal(a.height < b.height && a.width < b.width, '«Ignora» no és més petit que un lloc');
+    // ACT-1115 (obra XXX): «Ignora» ja és de la mida d'un lloc; el que el distingeix és que només té la vora, sense fons.
+    const fons = l => l.evaluate(e => getComputedStyle(e).backgroundColor); cal(await fons(ig) === 'rgba(0, 0, 0, 0)' && await fons(targeta(pagina).locator('.sf-llocs button').nth(1)) !== 'rgba(0, 0, 0, 0)', '«Ignora» sembla un lloc');
   } },
   { nom: 'la cara: tocar una portada la deixa fora; la resposta és només de les marcades (resposta_de «disc») i la resta es torna a preguntar', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     await obreSessio(pagina, 'Cara Tres'); const t = targeta(pagina); igual(await t.locator('[data-sfq]').innerText(), 'On ho escoltaves?', 'la pregunta, amb totes');
