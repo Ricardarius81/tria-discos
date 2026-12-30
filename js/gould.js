@@ -112,3 +112,18 @@ export const ajustaGould = db => {
   db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_GOULD, JSON.stringify({ data: ara, edicio: id })]);
   return id;
 };
+
+// Obra XXXIII (ACT-1134): el 30-12 Ricard va voler posar la portada del Mozart al 49 i va anar a parar a la caixa sencera (Edició.portada), perquè
+// la portada gran de la fitxa canviava la de la caixa. Passa al 49 i la caixa recupera la seva. Un sol cop (marca a meta), i sense res a
+// canviar no escriu. Queda com a «triada», i no com a «sonda»: una portada endevinada la substitueix la d'una escolta (escoltes.js), que en
+// una caixa és la d'un dels seus discos.
+export const AJUST_PORTADA = 'ajust-gould-portada-xxxiii', PORTADA_49 = 'release-group/020cd496-4b3b-49c3-86c5-08adee3ada46';
+const caixaAmbEl49 = db => fila(db, `SELECT e.id, p.id AS part, p.portada AS te FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id
+  JOIN part p ON p.edicio_id = e.id AND p.numero = 49 WHERE ar.nom_canonic = 'Glenn Gould' AND a.titol = ? AND e.portada = ?`, [TITOL, PORTADA_49]);
+export const calPortadaGould = db => !fila(db, 'SELECT 1 AS x FROM meta WHERE clau = ?', [AJUST_PORTADA]) && !!caixaAmbEl49(db);
+export const ajustaPortadaGould = db => {
+  const x = caixaAmbEl49(db); if (!x) return;
+  if (!x.te) db.run('UPDATE part SET portada = ? WHERE id = ?', [PORTADA_49, x.part]);
+  db.run("UPDATE edicio SET portada = ?, portada_origen = 'triada' WHERE id = ?", ['release/' + RELEASE, x.id]);
+  db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_PORTADA, JSON.stringify({ data: new Date().toISOString() })]);
+};

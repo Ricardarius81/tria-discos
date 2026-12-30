@@ -15,7 +15,12 @@ import { numeroDActe } from './actes.js?v=1';
 const files = (db, sql, p = []) => { const s = db.prepare(sql), out = []; try { s.bind(p); while (s.step()) out.push(s.getAsObject()); } finally { s.free(); } return out; };
 const DOBLE = /\bdisc \d de \d\b/i;
 // El que busca el ▶ d'una caixa: el disc viu, i no la caixa sencera. Un nom genèric («Vol. 3», «CD 2 - …») no es pot buscar sol: llavors, la caixa.
-export const titPlay = d => d.viva?.nom && !/^(part|parte|vol|volume|cd|sacd|disc|cara|acte)\b/i.test(d.viva.nom) ? d.viva.nom.replace(/ — disc \d de \d$/, '') : d.titol;
+const GENERIC = /^(part|parte|vol|volume|cd|sacd|disc|cara|acte)\b/i, senseDisc = n => n.replace(/ — disc \d de \d$/, '');
+export const titPlay = d => d.viva?.nom && !GENERIC.test(d.viva.nom) ? senseDisc(d.viva.nom) : d.titol;
+// Obra XXXIII (ACT-1133): la portada d'un disc d'una caixa es busca pel seu nom; un nom genèric («Vol. 3»), amb el de la caixa al davant.
+export const titCerca = (d, p) => p.nom && !GENERIC.test(p.nom) ? senseDisc(p.nom) : d.titol + ' ' + (p.nom || p.numero);
+// El títol de la fulla «Canvia la portada» d'una caixa: diu sempre de què és la portada que es canvia. Un acte és una part, no un disc.
+export const titPortada = p => 'La portada ' + (!p ? 'de la caixa' : /^(acte|part|parte)\b/i.test(p.nom || '') ? 'de la part ' + p.numero : 'del disc ' + p.numero);
 export function proposa(db, artista) {
   const a = trobaArtista(db, artista); if (!a) return null;
   for (const e of files(db, 'SELECT e.id, a.titol FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.artista_id = ? AND e.rotacio_actual = 1 ORDER BY e.id', [a.id])) {

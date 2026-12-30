@@ -1337,7 +1337,8 @@ const ORIGEN_PORTADA = { sonda: 'endevinada pel títol', escolta: 'la de l\'edic
 function fullPortada(d) {
   estat.portadaDe = d;
   const t = d.titol.includes(':') ? d.titol.split(':').slice(1).join(':').trim() : d.titol;   // «Bartók: …» → sense el compositor
-  obreFull(`<h3>La portada de ${esc(d.titol)}</h3><p>${esc(d.art)}</p>
+  const caixa = d.parts?.length > 0;   // obra XXXIII (ACT-1133): en una caixa, la fulla diu de què és la portada
+  obreFull(`<h3>${caixa ? CX.titPortada(d.part) : `La portada de ${esc(d.titol)}`}</h3><p>${caixa ? `${esc(d.part?.nom || d.titol)} · ` : ''}${esc(d.art)}${caixa && !d.part ? '. La fan servir els discos que no en tenen de pròpia.' : ''}</p>
     <p style="margin:10px 0 6px"><b>Tria-la tu.</b> Si no surt, canvia el títol o buida l'artista: a la clàssica, el disc sol anar a nom del compositor.</p>
     <label class="camp"><span>Títol</span><input id="inPTit" type="text" autocomplete="off" value="${esc(t)}"></label>
     <label class="camp"><span>Artista</span><input id="inPArt" type="text" autocomplete="off" value="${esc(d.art)}"></label>
@@ -1345,11 +1346,16 @@ function fullPortada(d) {
     <div class="candidats" id="candidats"></div>
     <div class="canals" style="margin-top:16px">
       <button data-pujaportada="1">Puja-la <small>si no surt enlloc: una foto o una imatge teva</small></button>
+      ${d.part ? `<button data-portadacaixa="${d.id}">La portada de la caixa <small>la dels discos que no en tenen de pròpia</small></button>` : ''}
       ${d.portada ? `<button data-noportada="${d.partId ? 'p' + d.partId : d.id}">Treu-la <small>${d.partId ? 'la part torna a fer servir la de la caixa' : 'no és aquesta, i no en tinc cap altra'}</small></button>` : ''}
     </div>
     <input type="file" id="inPortada" accept="image/*" hidden>`, true);
   $('#inPortada').onchange = e => { const f = e.target.files?.[0]; if (f) pujaPortada(d, f); };
   cercaPortada();
+}
+// La gran de la fitxa és la del disc viu (Part.rotacio_actual) si és una caixa; sense disc viu, o demanada a part, la de la caixa (ACT-1133).
+function obrePortada(x, p) {
+  fullPortada(p ? { ...x, titol: CX.titCerca(x, p), portada: p.portada, partId: p.id, part: p } : { ...x, portada: x.portada_edicio, partId: null, part: null }); tornaA(x.id);
 }
 async function cercaPortada() {
   const caixa = $('#candidats'); if (!caixa) return;
@@ -1529,7 +1535,7 @@ function fullFitxa(d) {
   // vemos que no funciona te aviso». Consequència dita: és el primer de cada fitxa, també als discos que estan bé.
   obreFull(`<div class="fitxa-cap centrada">${fonsCap(d.portada)}
       <button class="info-i" data-info="${d.id}" aria-label="Info: la Wikipedia, MusicBrainz, Discogs, RYM i AllMusic" title="Info">i</button>
-      <button class="fitxa-portada cap-cob" data-canviaportada="${d.id}" aria-label="Canvia la portada">${d.portada ? IMG(d.portada) : `<span class="inicials">${esc(inicials(d.art))}</span>`}</button>
+      <button class="fitxa-portada cap-cob" data-canviaportada="${d.id}" aria-label="Canvia ${d.viva ? CX.titPortada(d.viva).replace('La', 'la') : 'la portada'}">${d.portada ? IMG(d.portada) : `<span class="inicials">${esc(inicials(d.art))}</span>`}</button>
       <div class="cap-txt">
         <h3><button class="tit-edita" data-canvianoms="${d.id}" aria-label="Canvia el títol o el nom">${esc(d.titol)}</button></h3><p class="cap-art">${d.artista_id ? `<button class="porta" data-fitxaartista="${d.artista_id}">${esc(d.art)}</button>` : esc(d.art)}</p>
         ${botoPrefCap(d)}
@@ -1733,9 +1739,12 @@ function blocProperSortida(id, marcat) {
     ? `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.nom !== nomP ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p><p>El que havies decidit escoltar després.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><button class="bt principal" data-posaproper="${pr.aid}">Posa'l en rotació</button>
         <a class="bt" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a></div></div>`
-    : `<div class="canals"><button data-properde="${aidP}">Tria el proper <small>de tota la seva discografia</small></button></div>`}</div>`;
+    : `<div class="canals"><button data-properde="${aidP}">Tria el proper <small>de tota la seva discografia</small></button></div>`}
+      <div class="barra-accions" style="position:static;padding:8px 0 0"><button class="bt" data-aranoproper="1">Ara no</button></div></div>`;
   const vell = f.querySelector('.bloc-proper-sortida'); if (vell) vell.outerHTML = html;
   else (f.querySelector('.escala')?.parentElement?.querySelector('.barra-accions') || f.querySelector('.escala'))?.insertAdjacentHTML('afterend', html);
+  // Obra XXXIII (ACT-1135): la pantalla baixa sola fins al bloc, que si no quedava a sota i semblava que la fulla no es tancava.
+  f.querySelector('.bloc-proper-sortida')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 // «fa X», per a la marca «Per afinar» (ACT-686): el símptoma de la ACT-676 es llegeix en aquesta xifra.
 function fa(iso) {
@@ -2607,13 +2616,14 @@ document.addEventListener('click', e => {
       if (x?.id) setTimeout(() => fes(y => { D.canviaCanal(x.id, c)(y); D.obre(x.id)(y); }, CANALS[c].propi ? null : `Canal: ${CANALS[c].nom}. Queda recordat.`), 0); return; }
     const qr = d.sfq8 || d.sfq9;
     if (qr) { const id = parseInt(qr, 10); setTimeout(() => fes(y => { E.tocaReferencia(id)(y); D.obre(id)(y); }, null), 0); return; }
+    if (d.escproper && t.closest('.bloc-proper-sortida')) { tancaFull(); return; }   // ACT-1135: ja està resolt
     if (d.obre) { const id = +d.obre; setTimeout(() => fes(D.obre(id), null), 0); if ($('#full').classList.contains('obert')) tancaFull(); }
     return;
   }
   if (t.disabled) return;
   const rot = id => D.edicio(db(), +id) || D.fitxa(db(), +id);
 
-  if (d.tornafull) { tancaFull(); return; }
+  if (d.tornafull || d.aranoproper) { tancaFull(); return; }   // «Ara no» (ACT-1135): la nota i la sortida ja són fetes
   if (t.id === 'avisBt') { const f = estat.ultima; estat.ultima = null; $('#avis').classList.remove('obert'); if (f) f(); return; }
   if (t.id === 'btConnecta' || d.connecta) { tancaFull(); connecta(true); return; }
   if (d.desaara) { tancaFull(); A.desaJa().then(r => { marcaDesat(r); if (r.desat) avisa('Desat al Drive.'); }); return; }
@@ -3069,10 +3079,11 @@ document.addEventListener('click', e => {
       return { album: ja ? x.album_tags : T.commutaIdioma(x.album_tags, v), edicio: x.tags }; }); return; }
 
   // Imatges (bloc 3.2)
-  if (d.canviaportada) { const x = rot(d.canviaportada); if (x) { fullPortada({ ...x, portada: x.portada_edicio, partId: null }); tornaA(x.id); } return; }
+  if (d.canviaportada) { const x = rot(d.canviaportada); if (x) obrePortada(x, x.viva); return; }
+  if (d.portadacaixa) { const x = rot(d.portadacaixa); if (x) obrePortada(x, null); return; }
   // La portada d'una part d'una caixa (ACT-624): la mateixa fulla, amb el títol de la part per cercar.
   if (d.portadapart) { const [id, pid] = d.portadapart.split(':').map(Number), x = rot(id), p = x?.parts.find(y => y.id === pid); if (!p) return;
-    fullPortada({ ...x, titol: x.titol + (p.nom ? ' ' + p.nom : ' ' + p.numero), portada: p.portada, partId: pid }); return; }
+    obrePortada(x, p); return; }
   if (d.cercaportada) { cercaPortada(); return; }
   if (d.reprovaportada) { I.reprova(t); return; }   // ACT-726: la portada pendent, ara mateix
   if (d.triaportada) { const x = estat.portadaDe; if (!x) return;
@@ -3361,6 +3372,7 @@ async function despresDeConnectar() {
   // ACT-1103: els nou singles de Long Trax 2,5, un sol cop.
   // Obra XXXII: la integral de Gould, un sol cop.
   if (GG.calGould(db())) await fes(GG.ajustaGould, 'La caixa de Gould ja és a l\'arxiu: les French Suites en són el disc 48.', { desfes: false, auto: true });
+  if (GG.calPortadaGould(db())) await fes(GG.ajustaPortadaGould, 'La portada del Mozart és al disc 49, i la caixa de Gould té la seva.', { desfes: false, auto: true });   // obra XXXIII (ACT-1134)
   if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }

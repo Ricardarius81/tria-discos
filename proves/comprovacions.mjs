@@ -20,6 +20,7 @@ import { OBRA_XXIX } from './obraXXIX.mjs';
 import { OBRA_XXX } from './obraXXX.mjs';
 import { OBRA_XXXI } from './obraXXXI.mjs';
 import { OBRA_XXXII } from './obraXXXII.mjs';
+import { OBRA_XXXIII } from './obraXXXIII.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2664,6 +2665,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXIX,   // l'obra XXIX: el disc nou fora de les sessions, «Més», «Ignora» i el ▶ directe (ACT-1108 a ACT-1110)
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
+  ...OBRA_XXXIII,   // l'obra XXXIII: la portada del disc viu d'una caixa, i «El proper de X» que es tanca (ACT-1133 a ACT-1135)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

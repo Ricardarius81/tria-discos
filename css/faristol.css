@@ -770,7 +770,8 @@ body .fitxa-portada .portada-espera .bt{padding:6px 0; color:var(--accent)}
 .corr-tros{margin:0 0 14px; padding-bottom:10px; border-bottom:1px solid var(--vora)}
 /* la nota en sortir de rotació (ACT-735) */
 #full.nota-sortida{border-top:4px solid var(--taronja); box-shadow:0 -10px 40px rgba(255,107,61,.28);
-  background:linear-gradient(180deg, rgba(255,107,61,.16), var(--fons-2) 150px)}
+  background:linear-gradient(180deg, rgba(255,107,61,.16), var(--fons-2) 150px) var(--fons-2)}   /* opaca: en baixar, el que hi ha a sota s'hi veia (obra XXXIII) */
+.bloc-proper-sortida{scroll-margin-bottom:24px}
 .etiq-sortida{display:block; width:max-content; background:var(--taronja); color:#1b0a03; font-weight:800; font-size:11px; letter-spacing:.8px;
   text-transform:uppercase; padding:4px 10px; border-radius:12px; margin:4px 0 10px}
 #full.nota-sortida .escala button{font-size:17px; padding:17px 6px; border-width:1.5px}
