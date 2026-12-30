@@ -1328,3 +1328,9 @@ body:not(:has(#full.obert.complet)) .avis.a-dalt.petit button{font-size:12px; pa
 .sf-peu.gran + .sf-menu{min-width:calc(50% - 4px)}
 .sf-peu + .sf-menu button{background:rgba(255,90,60,.2); color:#FFB4A0; text-align:right; min-height:46px}
 .sf-peu + .sf-menu button + button{border-top:1px solid rgba(255,180,160,.3)}
+
+/* ───────── obra XXXII (30-12): la caixa a la targeta de disc nou, i què encaixa amb els minuts del filtre ───────── */
+.sf-caixa{margin:12px 0 16px; padding-bottom:14px; border-bottom:1px solid var(--vora)}
+.sf-caixa .sf-pre{margin:8px 0 4px}
+.encaix{color:var(--accent); font-weight:700}
+.fitxa-trams{line-height:1.7; margin:0 0 6px}

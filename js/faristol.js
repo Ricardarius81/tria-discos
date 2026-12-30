@@ -11,7 +11,6 @@
 import * as A from './arxiu.js?v=21';
 import * as D from './dades.js?v=25';
 import * as E from './escoltes.js?v=16';
-import { partsPerActe } from './actes.js?v=1';
 import * as AP from './actespregunta.js?v=1';
 import * as SG from './segells.js?v=1';
 import * as LB from './listenbrainz.js?v=2';
@@ -54,6 +53,10 @@ import * as SU from './suggereix.js?v=2';   // obra XXIII: la pregunta 15, els t
 import * as IG from './ignora.js?v=1';   // obra XXXI: què ofereix «Ignora» (ACT-1118)
 import * as AA from './altreartista.js?v=1';   // obra XXIV: d'un altre artista (ACT-1092)
 import * as FR from './franja.js?v=1';   // obra XIX: les preguntes 8 i 9 a Discos en Rotació (ACT-1070)
+import * as TR from './trams.js?v=1';   // obra XXXII: les obres d'un sol cos i els seus trams
+import * as CX from './caixa.js?v=1';   // obra XXXII: «És el disc 49 de la caixa»
+import * as RL from './relleu.js?v=1';   // obra XXXII: «Tens X en rotació. El traiem?»
+import * as GG from './gould.js?v=1';   // obra XXXII: la integral de Gould, un sol cop
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
@@ -97,7 +100,7 @@ const aAttrs = e => `href="${esc(e.href)}" ${e.ext ? 'target="_blank" rel="noope
 // s'ha de preguntar: el disc no té canal (es pregunta un cop i queda desat) o, a Lleida, hi és en físic («el disc o streaming?»).
 // Camps: Edició.App d'escolta, Edició.Formats.
 const anarHi = d => d?.app_escolta && CANALS[d.app_escolta] && !(estat.lloc === 'Lleida' && d.fisic)
-  ? `${aAttrs(enllac(d.app_escolta, { art: d.art, tit: d.titol, bc: d.bc, bce: d.bce }))} data-obre="${d.id}"` : null;
+  ? `${aAttrs(enllac(d.app_escolta, { art: d.art, tit: CX.titPlay(d), bc: d.bc, bce: d.bce }))} data-obre="${d.id}"` : null;
 const aProper = pr => aAttrs(enllac(D.canalPerDefecte(db(), pr.aid), { art: pr.nom, tit: pr.proper_titol }));
 // Els canals escrits a mà (v1.35) s'afegeixen als quatre de sempre cada vegada que es pinta.
 function sincroCanals() {
@@ -152,6 +155,12 @@ function tancaFull() {
   }
   f.classList.remove('obert'); $('#fons').classList.remove('obert'); apuntaPantalla();
   if (estat.dubteProper) setTimeout(obreDubteProper, 250);
+  else if (estat.dubteRelleu) setTimeout(obreRelleu, 250);
+}
+// «Tens X en rotació. El traiem?» (obra XXXII): després d'«Era aquest el proper?», si n'hi ha, i quan no hi ha cap fulla oberta.
+function obreRelleu() {
+  const x = estat.dubteRelleu; if (!x || estat.dubteProper || $('#full').classList.contains('obert')) return;
+  estat.dubteRelleu = null; obreFull(RL.full(x, esc));
 }
 // «Era aquest el proper?» (ACT-812, 1.1): una sola vegada, quan entra en rotació un disc de l'artista que no és el proper.
 // Si hi ha una fulla oberta, espera que es tanqui.
@@ -190,9 +199,11 @@ async function fes(fn, text, { desfes = true, abans = null, auto = false, proper
   if (!auto) puntBrut = true;   // ACT-796: un canvi seu (no una lectura automàtica) pot moure Afinació
   pinta();
   if (rotAbans) { const nous = [...PR.enRotacio(A.estat.db)].filter(id => !rotAbans.has(id)), dub = nous.length ? PR.dubtesProper(A.estat.db, nous) : [];
+                  const rl = nous.length ? RL.dubtes(A.estat.db, nous, rotAbans) : [];
+                  if (rl.length) { estat.dubteRelleu = rl[0]; setTimeout(obreRelleu, 350); }
                   if (dub.length) { estat.dubteProper = dub[0]; setTimeout(obreDubteProper, 350); } }
   if (text) avisa(typeof text === 'function' ? text(res) : text,
-    desfes ? async () => { delete $('#full').dataset.encaraNo; if ($('#full').classList.contains('obert')) tancaFull();
+    desfes ? async () => { estat.dubteRelleu = null; delete $('#full').dataset.encaraNo; if ($('#full').classList.contains('obert')) tancaFull();
                            const r = await A.restaura(abans); puntBrut = true; pinta(); marcaDesat(r); } : null);
   marcaDesat();
   const r = await p; marcaDesat(r);
@@ -301,7 +312,7 @@ function fullGrup(nom) {
 function botoPlay(d, classe) {
   if (d.esperant) return '';
   return d.app_escolta
-    ? `<a class="${classe}" ${aAttrs(enllac(d.app_escolta, { art: d.art, tit: d.titol, bc: d.bc, bce: d.bce }))} data-obre="${d.id}" aria-label="Escoltar ara ${esc(d.titol)}">▶</a>`
+    ? `<a class="${classe}" ${aAttrs(enllac(d.app_escolta, { art: d.art, tit: CX.titPlay(d), bc: d.bc, bce: d.bce }))} data-obre="${d.id}" aria-label="Escoltar ara ${esc(d.titol)}">▶</a>`
     : `<button class="${classe}" data-escoltar="${d.id}" aria-label="Escoltar ara ${esc(d.titol)}">▶</button>`;
 }
 function pintaReixa() {
@@ -311,23 +322,25 @@ function pintaReixa() {
   const tots = grups(rot), ordre = tots.flatMap(d => d.grup ? d.membres.map(x => x.id) : [d.id]);
   const qs = FR.preguntes(db(), ordre), ambQ = new Set(qs.map(x => x.id));
   pintaFranja(qs);
-  $('#reixa').innerHTML = FT.filtra(tots, estat.minuts, FT.minutsRot).map(d => { if (d.grup) return tileGrup(d, prefs, FR.marca(d.membres.map(x => x.id).filter(id => ambQ.has(id))));   // obra XV: el filtre de temps (ACT-1046)
+  const marxa = estat.minuts ? TR.enMarxa(db()) : null;   // obra XXXII: el que queda d'un disc començat, i els trams
+  $('#reixa').innerHTML = FT.filtra(tots, estat.minuts, x => x.grup ? FT.minutsRot(x) : TR.opcions(x, marxa)).map(d => { if (d.grup) return tileGrup(d, prefs, FR.marca(d.membres.map(x => x.id).filter(id => ambQ.has(id))));   // obra XV: el filtre de temps (ACT-1046)
     const part = d.esperant
       ? `<span class="part">esperant</span><button class="repren" data-repren="${d.id}">Reprèn</button>`
       : (d.viva ? `<span class="part">${d.viva.nom ? esc(d.viva.nom) + ' · ' : ''}part ${d.viva.numero}/${d.parts.length}</span>` : '');
     const tags = T.curts(d.album_tags, d.tags).map(t => `<span class="tag">${esc(t)}</span>`).join('');
-    const dur = d.esperant ? '' : (d.min ? `<span class="durada">${d.min}′</span>` : `<span class="durada falta">falta la durada</span>`);
+    const encaix = d.encaix ? `<span class="part encaix">${esc(d.encaix.txt)}</span>` : '';
+    const dur = d.esperant ? '' : (d.min ? `<span class="durada">${d.encaix?.m || d.min}′</span>` : `<span class="durada falta">falta la durada</span>`);
     const tit = d.viva?.nom && d.parts.length ? d.titol : d.titol;
     const canal = d.app_escolta;
     const play = d.esperant ? '' : (canal
-      ? `<a class="escoltar" ${aAttrs(enllac(canal, { art: d.art, tit: d.titol, bc: d.bc, bce: d.bce }))} data-obre="${d.id}" aria-label="Escoltar ara ${esc(tit)}">▶</a>`
+      ? `<a class="escoltar" ${aAttrs(enllac(canal, { art: d.art, tit: CX.titPlay(d), bc: d.bc, bce: d.bce }))} data-obre="${d.id}" aria-label="Escoltar ara ${esc(tit)}">▶</a>`
       : `<button class="escoltar" data-escoltar="${d.id}" aria-label="Escoltar ara ${esc(tit)}">▶</button>`);
     return `<div class="disc${prefs.has(d.artista_id) ? ' pref' : ''}${segs.has(d.id) ? ' seg' : ''}">
       <button class="coberta ${d.portada ? 'amb-img' : ''}" data-fitxa="${d.id}" aria-label="Fitxa de ${esc(tit)}">
         ${d.portada ? IMG(d.portada) : ''}${icoPila(d.id, true)}<span class="a">${esc(d.art)}</span><span class="t">${esc(tit)}</span><span class="filet"></span>${dur}
       </button>${play}${ambQ.has(d.id) ? FR.marca([d.id]) : ''}
       <button class="nom-sota" data-fitxa="${d.id}" tabindex="-1"><span><b>${esc(tit)}</b><i>${esc(d.art)}</i></span></button>
-      <div class="peu">${part}${tags}</div>
+      <div class="peu">${encaix}${part}${tags}</div>
     </div>`;
   }).join('') || `<p class="subtitol" style="margin:6px 0 0">${estat.minuts ? FT.buit(estat.minuts) : 'No hi ha cap disc en rotació.'}</p>`;
 }
@@ -585,7 +598,8 @@ function pintaHistorial() {
     vistes = totes.filter(f => norm(text(f)).includes(filtre));
   }
   // Obra XV (ACT-1046): amb minuts, les files es fan abans per saber el número que pinten, i es filtren i ordenen per durada.
-  const fetes = estat.minuts ? FT.filtra(vistes.map(filaHistorial).filter(Boolean), estat.minuts, FT.minutsHist) : null;
+  const marxa = estat.minuts ? TR.enMarxa(db()) : null;
+  const fetes = estat.minuts ? FT.filtra(vistes.map(filaHistorial).filter(Boolean), estat.minuts, f => f.grup ? FT.minutsHist(f) : TR.opcions(f.d, marxa)) : null;
   if (fetes) vistes = fetes;
   const max = estat.histMax || FINESTRA_HIST;
   let tr = '', h = '';
@@ -614,9 +628,9 @@ function pintaHistorial() {
       <button class="hcap" data-fitxa="${d.id}" aria-label="Fitxa de ${esc(d.titol)}">
         <span class="hcob">${esc(inicials(d.art))}${d.portada ? IMG(d.portada) : ''}</span>
         <span class="htxt"><span class="htit">${esc(d.titol)}</span><span class="hart">${esc(d.art)}</span>
-          <span class="hmeta"><u>${quan(f.darrera)}</u> · ${n}</span></span>
+          <span class="hmeta"><u>${quan(f.darrera)}</u> · ${f.encaix ? `<span class="encaix">${esc(f.encaix.txt)}</span>` : n}</span></span>
       </button>
-      <span class="hdreta"><span class="hdl">${icoPila(d.id)}${d.min ? `<span class="hdur">${d.min}′</span>` : ''}</span>
+      <span class="hdreta"><span class="hdl">${icoPila(d.id)}${d.min ? `<span class="hdur">${f.encaix?.m || d.min}′</span>` : ''}</span>
         ${d.rotacio_actual ? `<span class="hja">en rotació</span>` : `<button class="hrot" data-hrot="${d.id}">＋ Rotació</button>`}</span>${botoPlay(d, 'hplay')}
     </div>`;
   }
@@ -959,7 +973,7 @@ function obreResolta(clau) {
 const nomCompte = c => c.length > 1 ? 'els dos mòbils' : (E.COMPTES.find(k => k.nom === c[0])?.feina ? 'compte de feina' : 'compte personal');
 const hm = iso => new Date(iso).toLocaleTimeString('ca-ES', { hour: '2-digit', minute: '2-digit' });
 const franja = c => quan(c.inici).replace(/ · .*/, '') + ' · ' + hm(c.inici) + ' – ' + hm(c.fi);
-const mbCache = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('tria-mb') || '{}'))); } catch { return new Map(); } })();
+const mbCache = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem('tria-mb') || '{}')).map(([k, v]) => [k, v?.actes && !v.trams ? { ...v, trams: TR.deActes(v.actes) } : v])); } catch { return new Map(); } })();
 function minDisc(d, extra = '') {
   return `<span class="sf-disc"><span class="hcob">${esc(inicials(d.art))}${d.portada ? IMG(d.portada) : ''}</span>
     <span><span class="t">${esc(d.titol || '')}</span><span class="a">${esc(d.art || '')}${d.partNom ? ' · ' + esc(d.partNom) : ''}${extra}</span></span><span class="m">${d.min || d.durada_total ? (d.min || d.durada_total) + '′' : ''}</span></span>`;
@@ -1073,7 +1087,7 @@ function blocActes(d) {
 }
 // ACT-787 (b): els actes escrits a mà d'un disc nou que MusicBrainz no dona amb pistes.
 function blocActesMa(x) {
-  if (x.proposta.parts || x.proposta.font !== 'el que ha sonat') return '';
+  if (x.proposta.trams || x.proposta.font !== 'el que ha sonat') return '';
   const a = estat.actesMaDe?.[x.clau];
   if (!a) return `<button class="sf-link" data-sfoperaactes="${esc(x.clau)}">És una òpera per actes</button>`;
   const n = parseInt(a.n, 10) || 0;
@@ -1089,23 +1103,21 @@ function blocNou(x) {
   const canal = estat.nouCanalDe?.[x.clau] || D.canalPerDefecte(db(), a?.id);
   const seus = new Set(E.candidates(db(), { album: null, artista: q.nom }).map(c => c.titol)).size;   // ACT-1111: a la vista, sense preguntar
   const pref = estat.nouPrefDe?.[x.clau], pr = PR.properDelDisc(db(), q.nom, x.album || x.pista);
-  return `<div data-nou="${esc(x.clau)}"><p class="sf-q">Disc nou: la durada i el canal</p>
+  const cx = x.album ? CX.proposa(db(), q.nom) : null;   // obra XXXII: el disc d'una caixa en rotació
+  return `<div data-nou="${esc(x.clau)}">${cx ? CX.bloc(x, cx, estat.nouCaixaDe?.[x.clau], estat.nouCaixaObert === x.clau, esc) : ''}<p class="sf-q">${cx ? 'O és un disc solt: la durada i el canal' : 'Disc nou: la durada i el canal'}</p>
     ${pr ? `<p class="sf-pre es-proper"><b>És el proper de ${esc(pr.nom)}.</b> Posa'l en rotació i la nota s'esborra.</p>` : ''}
     ${AA.blocDeQui(x, q, !!estat.nouArtObert?.[x.clau], estat.nouArtDe?.[x.clau], esc)}
     <label class="camp"><span>Durada en minuts <small class="gris">· ${x.proposta.font}</small></span>
       <input data-sfdur="${esc(x.clau)}" type="number" inputmode="numeric" min="1" value="${esc(estat.nouMinDe?.[x.clau] ?? x.proposta.minuts)}"></label>
     ${x.proposta.font === 'el que ha sonat' ? `<p class="sf-pre">Només és la del disc si l'has sentit sencer.</p>` : ''}
-    ${x.proposta.parts && estat.sensePartsDe?.[x.clau] ? `<p class="sf-pre" data-sfparts="${esc(x.clau)}">Entrarà sense parts. <button class="sf-link" data-sfambparts="${esc(x.clau)}">Torna a les parts</button></p>`
-      : x.proposta.parts ? `<p class="sf-q" data-sfparts="${esc(x.clau)}">Una caixa de ${x.proposta.parts.length} parts, una per acte <small class="gris">· segons MusicBrainz</small></p>
-      <p class="sf-pre">${x.proposta.parts.map(p => `${esc(p.nom)} · ${p.durada}′`).join('<br>')}</p>
-      <div class="sf-chips"><button class="mes" data-sfsenseparts="${esc(x.clau)}">Sense parts</button></div>` : ''}
+    ${x.proposta.trams ? TR.blocSafata(x.clau, x.proposta.trams, esc, 'segons MusicBrainz') : ''}
     ${blocActesMa(x)}
     <p class="sf-q">Per on l'escoltes?</p>
     <div class="sf-chips">${Object.keys(CANALS).map(k => `<button class="${canal === k ? 'triat' : ''}" data-sfcanal="${esc(x.clau)}|${esc(k)}">${esc(CANALS[k].nom)}</button>`).join('')}
       ${altreCanal(estat.altreCanalDe === 'nou:' + x.clau, 'nou', x.clau)}</div>
     ${canal === 'bandcamp' ? `<p class="sf-pre">El codi de Bandcamp el busca Claude cada nit. No has de fer res.</p>` : ''}
     <div class="sf-chips" style="margin-top:12px">
-      <button class="${pr ? '' : 'principal'}" data-sfnou="${esc(x.clau)}|arxiu">Desa'l</button>
+      <button class="${pr || cx ? '' : 'principal'}" data-sfnou="${esc(x.clau)}|arxiu">Desa'l</button>
       <button class="${pr ? 'principal' : ''}" data-sfnou="${esc(x.clau)}|rotacio">Desa'l i posa'l en rotació</button>
       ${q.nom === AA.VARIOUS || (a && D.preferents(db()).some(p => p.artista_id === a.id)) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
     </div>
@@ -1250,8 +1262,8 @@ async function consultaMB(nous) {
         if (!r.ok) { mbCache.set(x.mbid, null); continue; }
         const j = await r.json(), pistes = (j.media || []).flatMap(m => m.tracks || []);
         const ms_ = pistes.reduce((a, t) => a + (t.length || 0), 0);
-        // ACT-777: si totes les pistes diuen el seu acte, les parts per acte amb la seva durada (actes.js).
-        mbCache.set(x.mbid, { titol: j.title, pistes: pistes.length, minuts: pistes.every(t => t.length) ? Math.round(ms_ / 60000) : null, actes: partsPerActe(pistes) });
+        // Obra XXXII: els trams de l'obra (els actes d'una òpera, les parts d'una Passió), amb la seva durada (trams.js).
+        mbCache.set(x.mbid, { titol: j.title, pistes: pistes.length, minuts: pistes.every(t => t.length) ? Math.round(ms_ / 60000) : null, trams: TR.tramsDe(pistes) });
       } catch { mbCache.set(x.mbid, null); }
       await new Promise(r => setTimeout(r, 1100));          // MusicBrainz demana una consulta per segon
     }
@@ -1550,6 +1562,7 @@ function fullFitxa(d) {
     ${blocObra5(d)}
     <div class="fitxa-peu">${blocEsborra(d)}</div>
     <div class="llegenda"><span><i class="l-falta"></i>falta omplir</span><span><i class="l-ple"></i>omplert</span><span><i class="l-neutre"></i>no s'omple</span></div>
+    ${TR.blocFitxa(d, esc)}
     ${d.parts.length ? blocParts(d) : `<div class="canals" style="margin-top:14px"><button data-divideix="${d.id}">Divideix en parts <small>una per disc · ho pots canviar</small></button></div>`}`, true);   // obra IX b (ACT-948, ACT-949)
   // La cadena de la fitxa (ACT-742, 7): les fulles que s'obren des d'aquí són a pantalla completa, i en recarregar l'app
   // aquesta fitxa es torna a obrir (ACT-743).
@@ -2299,19 +2312,20 @@ function fullAfegeixSegell() {
 // no preferent pot quedar escrit de dues maneres en discos diferents sense avís.
 function fullSegellFitxa(id) {
   const sg = SG.segellDe(db(), id) || '', prefs = SG.nomsPreferents(db());
-  const casa = prefs.find(n => E.norm(n) === E.norm(sg)), altre = !!sg && !casa;
+  const altres = SG.altresSegells(db()), casa = prefs.find(n => E.norm(n) === E.norm(sg)), seu = casa || altres.find(n => E.norm(n) === E.norm(sg));   // obra XXXII: també els que no són preferents
   obreFull(`<h3>Segell</h3>
     <p>El de l'edició. Mai el posa la màquina per deducció: tu, o la tasca de Bandcamp quan la pàgina és la d'un segell.</p>
     <label class="camp"><span>Segell</span><select id="selSegFitxa">
       <option value=""${!sg ? ' selected' : ''}>cap</option>
-      ${prefs.map(n => `<option value="${esc(n)}"${n === casa ? ' selected' : ''}>${esc(n)}</option>`).join('')}
-      <option value="__altre"${altre ? ' selected' : ''}>Un altre…</option></select></label>
-    <div id="segAltre"${altre ? '' : ' hidden'}>
-      <label class="camp"><span>Un altre</span><input id="inSegFitxa" type="text" autocomplete="off" value="${altre ? esc(sg) : ''}"></label>
+      ${[...prefs, ...altres].map(n => `<option value="${esc(n)}"${n === seu ? ' selected' : ''}>${esc(n)}</option>`).join('')}
+      <option value="__altre">Un altre…</option></select></label>
+    <div id="segAltre" hidden>
+      <label class="camp"><span>Un altre</span><input id="inSegFitxa" type="text" autocomplete="off" value=""></label></div>
+    <div id="segPref"${sg && !casa ? '' : ' hidden'}>
       <label class="camp" style="display:flex;gap:8px;align-items:center"><input id="chkSegPref" type="checkbox"><span>i fes-lo preferent <small>entra a dalt de Segells Preferents</small></span></label>
     </div>
     <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desasegellfitxa="${id}">Desa'l</button></div>`);
-  $('#selSegFitxa').onchange = e => { const a = e.target.value === '__altre'; $('#segAltre').hidden = !a; if (a) setTimeout(() => $('#inSegFitxa')?.focus(), 30); };
+  $('#selSegFitxa').onchange = e => { const a = e.target.value === '__altre'; $('#segAltre').hidden = !a; $('#segPref').hidden = !a && (!e.target.value || prefs.includes(e.target.value)); if (a) setTimeout(() => $('#inSegFitxa')?.focus(), 30); };
   tornaA(id);
 }
 
@@ -2699,7 +2713,7 @@ document.addEventListener('click', e => {
     // Les escoltes es calculen amb la durada (Escolta.completitud): en canviar-la, es tornen a calcular (ACT-582, Variant Immersions).
     tancaFull(); fes(y => { D.canviaDurada(x.id, m, x.viva?.id)(y); recalculaEdicio(y, x.id); }, `Durada: ${m}′`); return; }
   if (d.escoltar) { const x = rot(d.escoltar); if (!x) return; tancaFull();
-    fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
+    fullEscoltar({ id: x.id, art: x.art, tit: CX.titPlay(x), min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.altrecanal) { fullEscoltar(estat.escoltant, true); return; }
   if (d.canvicanal) {
     const x = estat.escoltant; if (!x) return;
@@ -2970,8 +2984,11 @@ document.addEventListener('click', e => {
   if (d.sfnouignorasempre) { const x = E.discosNous(db(), mbCache).nous.find(y => y.clau === d.sfnouignorasempre); if (!x) return;
     ignoraSempreDisc(x); return; }
   if (d.treuignoradisc) { fes(E.treuIgnoraDisc(+d.treuignoradisc), 'Ja no s\'ignora sol. El que ja estava ignorat, s\'hi queda.').then(() => pintaCabina()); return; }
-  if (d.sfsenseparts) { (estat.sensePartsDe ||= {})[d.sfsenseparts] = true; pintaSafata(); return; }
-  if (d.sfambparts) { if (estat.sensePartsDe) delete estat.sensePartsDe[d.sfambparts]; pintaSafata(); return; }
+  // Obra XXXII: el disc nou és un disc d'una caixa en rotació.
+  if (d.sfcaixaobre) { estat.nouCaixaObert = d.sfcaixaobre; pintaSafata(); return; }
+  if (d.sfcaixa) { const i = d.sfcaixa.lastIndexOf('|'), k = d.sfcaixa.slice(0, i), x = E.discosNous(db(), mbCache).nous.find(y => y.clau === k), c = x && CX.proposa(db(), AA.deQui(db(), x, estat.nouArtDe?.[k]).nom); if (!c) return;
+    const numero = parseInt(estat.nouCaixaDe?.[k], 10) || c.numero; let r;
+    fes(y => { r = CX.posa({ edicio: +d.sfcaixa.slice(i + 1), numero, album: x.album, minuts: x.proposta.minuts })(y); }, () => `Disc ${numero} de la caixa${r.abans ? `: entra en rotació, i el ${r.abans} en surt` : ''}`); return; }
   if (d.sfacte) { const [id, n] = d.sfacte.split('|').map(Number);
     fes(y => { AP.desaActe(id, n)(y); E.recalcula(y, { desDe: E.desDePistes(y, [id]) }); }, `Acte ${n}`); return; }
   if (d.sfoperaactes) { const k = d.sfoperaactes; estat.actesMaDe ||= {};
@@ -2984,7 +3001,7 @@ document.addEventListener('click', e => {
     if (!min || min < 1) { avisa('Cap disc entra sense durada.'); return; }
     const art = AA.deQui(db(), x, estat.nouArtDe?.[k]).nom;   // ACT-1092
     const a = D.trobaArtista(db(), art), canal = estat.nouCanalDe?.[k] || D.canalPerDefecte(db(), a?.id), pref = estat.nouPrefDe?.[k];
-    fes(y => { const r = E.creaDiscNou({ album: x.album || x.pista, artista: art, recording_msid: x.recording_msid, minuts: min, canal, rotacio: on === 'rotacio', parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts, ...(ma ? { parts: ma } : {}) })(y);   // ACT-787 (c); (b), els actes a mà manen
+    fes(y => { const r = E.creaDiscNou({ album: x.album || x.pista, artista: art, recording_msid: x.recording_msid, minuts: min, canal, rotacio: on === 'rotacio', trams: ma ? TR.deActes(ma) : x.proposta.trams })(y);   // obra XXXII; ACT-787 (b), els actes a mà manen
                if (pref) D.afegeixPreferentId(r.artista_id)(y); return r; },
       `${x.album || x.pista} entra a l'arxiu${on === 'rotacio' ? ' i a la rotació' : ''}${pref ? ', i l\'artista a preferents' : ''}`); return; }
   // Obra XIX (ACT-1070): la marca d'una rajola porta la seva pregunta a la franja; les fletxes passen d'una a l'altra.
@@ -3008,11 +3025,11 @@ document.addEventListener('click', e => {
   if (d.sfq8) { const [id, r] = d.sfq8.split('|'), x = D.fitxa(db(), +id); if (!x) return;
     if (r === 'si') { estat.abansSortida = A.estat.db.export(); fes(y => { E.tocaReferencia(+id)(y); D.treu(+id)(y); }, `${x.titol} fora de rotació`, { abans: estat.abansSortida }); fullPuntuar(x); return; }
     fes(E.tocaReferencia(+id), r === 'ara' ? null : 'Encara no: segueix en rotació');
-    if (r === 'ara') fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
+    if (r === 'ara') fullEscoltar({ id: x.id, art: x.art, tit: CX.titPlay(x), min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.sfq9) { const [id, r] = d.sfq9.split('|'), x = D.fitxa(db(), +id); if (!x) return;
     if (r === 'no') { estat.abansSortida = A.estat.db.export(); fes(y => { E.tocaReferencia(+id)(y); D.treu(+id)(y); }, `${x.titol} fora de rotació`, { abans: estat.abansSortida }); fullPuntuar(x); return; }
     fes(E.tocaReferencia(+id), r === 'ara' ? null : 'Segueix en rotació');
-    if (r === 'ara') fullEscoltar({ id: x.id, art: x.art, tit: x.titol, min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
+    if (r === 'ara') fullEscoltar({ id: x.id, art: x.art, tit: CX.titPlay(x), min: x.min, canal: x.app_escolta, bc: x.bc, bce: x.bce, fisic: x.fisic }); return; }
   if (d.q2no) { const q = E.preguntes2(db()).find(x => x.clau === d.q2no); if (!q) return;
     fes(E.rebutjaEmparellament(q), q.disc ? `${q.album || q.pista}: és un disc nou.` : `${q.album || q.pista}: no és d'aquest disc.`); return; }
 
@@ -3086,7 +3103,7 @@ document.addEventListener('click', e => {
   if (d.segtreu) { tancaFull(); fes(SG.treuSegell(+d.segtreu), 'Segell tret de Segells Preferents'); return; }
   if (d.segellfitxa) { fullSegellFitxa(+d.segellfitxa); return; }
   if (d.desasegellfitxa) { const id = +d.desasegellfitxa, v = $('#selSegFitxa').value, altre = v === '__altre';
-    const n = altre ? $('#inSegFitxa').value.trim() : v, fesPref = altre && !!n && $('#chkSegPref').checked;
+    const n = altre ? $('#inSegFitxa').value.trim() : v, fesPref = !!n && !$('#segPref').hidden && $('#chkSegPref').checked;
     fes(db => { SG.canviaSegell(id, n)(db); if (fesPref) SG.afegeixSegell(n)(db); },
       n ? `Segell: ${n}${fesPref ? ' · afegit a Segells Preferents' : ''}` : 'Segell tret'); const x = rot(id); if (x) fullFitxa(x); return; }
   if (d.desaartista) { const n = $('#inNom').value.trim(); if (!n) { avisa('Cal un nom.'); return; }
@@ -3342,6 +3359,8 @@ async function despresDeConnectar() {
     [gib && 'Kenneth James Gibson', duets && 'Wil Bolton i Michael Grigoni'].filter(Boolean).join(', ') + ': ja tenen fitxa pròpia.', { desfes: false, auto: true });
   if (!J.ajust793Fet(db())) await fes(J.ajusta793, null, { desfes: false, auto: true });
   // ACT-1103: els nou singles de Long Trax 2,5, un sol cop.
+  // Obra XXXII: la integral de Gould, un sol cop.
+  if (GG.calGould(db())) await fes(GG.ajustaGould, 'La caixa de Gould ja és a l\'arxiu: les French Suites en són el disc 48.', { desfes: false, auto: true });
   if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }
@@ -3435,9 +3454,10 @@ $('#ordreSeg').addEventListener('change', e => { O4.posaOrdreSeg(e.target.value)
 DS.arrenca();   // obra XVII (ACT-1063): vesteix els desplegables d'ara i els que vinguin
 document.addEventListener('input', e => { const ka = e.target.dataset?.sfartescrit; if (ka) (estat.nouArtDe ||= {})[ka] = e.target.value;
   if (e.target.id === 'inLlista') { estat.nomLlistaTxt = e.target.value; pintaSugLlista(); }
+  const kc = e.target.dataset?.sfcaixan; if (kc) (estat.nouCaixaDe ||= {})[kc] = e.target.value;
   const am = e.target.dataset?.sfactemin; if (am) { const [k, i] = am.split('|'); const a = estat.actesMaDe?.[k]; if (a) a.min[i] = e.target.value; } });
 // ACT-787 (b): en canviar quants actes, es repinten les caselles (al «change», per no perdre el focus a cada tecla)
-document.addEventListener('change', e => { const k = e.target.dataset?.sfnactes; if (!k || !estat.actesMaDe?.[k]) return;
+document.addEventListener('change', e => { if (e.target.dataset?.sfcaixan) pintaSafata(); const k = e.target.dataset?.sfnactes; if (!k || !estat.actesMaDe?.[k]) return;
   estat.actesMaDe[k].n = e.target.value; pintaSafata(); });
 try { const l = localStorage.getItem('tria-lloc'); if (l === 'Lleida' || l === 'Fora') posaLloc(l, false); } catch {}
 try { navigator.permissions?.query({ name: 'geolocation' }).then(r => { if (r.state === 'granted') detectaLloc(false); }).catch(() => {}); } catch {}

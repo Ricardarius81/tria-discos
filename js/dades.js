@@ -24,7 +24,7 @@ import { SQL_COMPTA, esborraProperSiEsAquest } from './escoltes.js?v=16';
 // cada arxiu obert (també el que torna «Desfés») és un objecte nou: un canvi qualsevol ho torna a calcular.
 const memories = new WeakMap();
 const memo = (db, clau, f) => {
-  const n = db.exec('SELECT total_changes()')[0].values[0][0];
+  const n = (db.canvis || 0) + db.exec('SELECT total_changes()')[0].values[0][0];   // canvis: els d'abans de l'últim export (motor(), a arxiu.js)
   let m = memories.get(db); if (!m || m.n !== n) { m = { n, v: new Map() }; memories.set(db, m); }
   if (!m.v.has(clau)) m.v.set(clau, f());
   return m.v.get(clau);
@@ -47,7 +47,7 @@ export const fitxa = (db, id) => carrega(db, 'e.id = ?', [id])[0] || null;
 function carrega(db, on, params = []) {
   const eds = files(db, `
     SELECT e.id, e.album_id, e.nom_edicio, e.durada_total, e.rotacio_actual, e.app_escolta, e.codi_bandcamp, e.enllac_bandcamp, e.formats, e.tags,
-           e.darrera_obertura, e.data_referencia_rotacio, e.data_ordre_rotacio, e.portada, e.portada_origen, e.data_darrera_pregunta_puntuacio, e.per_afinar,
+           e.darrera_obertura, e.data_referencia_rotacio, e.data_ordre_rotacio, e.portada, e.portada_origen, e.data_darrera_pregunta_puntuacio, e.per_afinar, e.trams,
            a.titol, a.artista_id, a.tags AS album_tags, a.conjunt, a.posicio, ar.nom_canonic AS art,
            a.generes, a.llenguatge, a.formacio, a.instrument_solista, a.subgeneres,
            (SELECT COUNT(*) FROM edicio x WHERE x.album_id = e.album_id) AS n_edicions,

@@ -80,7 +80,7 @@ export function esborraProperSiEsAquest(db, edicioId) {
 // cada arxiu obert (també el que torna «Desfés») és un objecte nou: un canvi qualsevol ho torna a calcular.
 const memories = new WeakMap();
 const memo = (db, clau, f) => {
-  const n = db.exec('SELECT total_changes()')[0].values[0][0];
+  const n = (db.canvis || 0) + db.exec('SELECT total_changes()')[0].values[0][0];   // canvis: els d'abans de l'últim export (motor(), a arxiu.js)
   let m = memories.get(db); if (!m || m.n !== n) { m = { n, v: new Map() }; memories.set(db, m); }
   if (!m.v.has(clau)) m.v.set(clau, f());
   return m.v.get(clau);
@@ -112,6 +112,9 @@ export const REPAS = 0.5;   // ACT-815: el 50 % de Ricard (l'únic número de la
 // ACT-701 (8-11, Ricard, cas Glass Menagerie): una escolta «a mitges» es completa amb la següent del mateix disc encara que
 // sigui fora de les 15 hores, si comença dins dels 7 dies següents a l'última pista de la primera. Veure recalcula.
 export const FINESTRA_COMPLETAR = 7 * 24 * H;
+// Obra XXXII (30-12): una obra llarga. Per sobre d'aquests minuts, repetir un tros no obre una altra escolta (vegeu «reinicia»). És la
+// línia de 160′ de l'ACT-948, amb una altra feina: allà diu quan una caixa de diverses obres porta Parts.
+export const OBRA_LLARGA = 160;
 // «La mateixa pista» (ACT-694): mateix recording_msid, o mateix nom normalitzat i mateixa duration_ms amb ±2 s.
 // Campos: Scrobble.recording_msid, Scrobble.pista, Scrobble.duration_ms.
 export const MARGE_PISTA = 2000;
@@ -321,7 +324,7 @@ export const SQL_COMPTA = `(CASE WHEN s.unio IS NULL THEN (s.completitud >= ${LL
 // canviï una regla de recalcula, i també quan una migració canviï alguna cosa que recalcula llegeix (la migració el puja
 // ella mateixa, al mateix canvi). El banc ho vigila: migra una foto de l'arxiu sintètic feta amb l'estructura anterior,
 // ho torna a calcular tot i, si surt diferent i CALCUL no ha pujat, falla.
-export const CALCUL = 10;  // 10: ACT-1081, un sol llindar del 75 %, i els contextos de l'estructura 19 (obra XXII) · 9: ACT-947, la Part per les seves pistes (obra IX b) · 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
+export const CALCUL = 11;  // 11: obra XXXII, en una obra de més de 160′ repetir un tros no obre una altra escolta, i l'acte de la pista només mana en una caixa per actes · 10: ACT-1081, un sol llindar del 75 %, i els contextos de l'estructura 19 (obra XXII) · 9: ACT-947, la Part per les seves pistes (obra IX b) · 8: ACT-898, tornar a començar el disc obre escolta nova · 7: ACT-787 (a), l'acte contestat · 6: ACT-815, el «repàs»   // 2: ACT-701, completar una escolta a mitges · 3: ACT-719, la que ja compta sense ser sencera
                            // 4: ACT-730, l'última pista comptada de fiat es pot reprendre 7 dies · 5: ACT-777, l'acte del nom de la pista
 const MARCA = 'calcul-escoltes';
 const marcaDelCodi = () => String(CALCUL);
@@ -462,7 +465,9 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
     // sola Part (Part.pistes). Si casa en dues o en cap, segueix la cadena com abans: mai empitjora res.
     const idPista = ps.length > 1 && !perNomPart ? partPerPista(ps, s.pista, s.duration_ms) : null;
     const perPista = idPista !== null ? ps.find(p => p.id === idPista) : null;
-    const nActe = ps.length && !perNomPart && !perPista ? (numeroDActe(s.pista) ?? acteDe.get(s.id) ?? null) : null;   // ACT-787 (a)
+    // Obra XXXII: només si la caixa va per actes. En una caixa per òperes (la Wagner de Solti), «Act 2» no és la segona òpera.
+    const perActes = ps.length > 1 && ps.every(p => numeroDActe(p.nom) !== null);
+    const nActe = perActes && !perNomPart && !perPista ? (numeroDActe(s.pista) ?? acteDe.get(s.id) ?? null) : null;   // ACT-787 (a)
     const perActe = nActe !== null ? ps.find(p => p.numero === nActe) || null : null;
     const nPart = ps.length && !perNomPart && !perPista && !perActe ? numeroDePart(s.album, eds.get(ed).titol) : null;
     const perNom = perNomPart || perPista || perActe || (nPart !== null ? ps.find(p => p.numero === nPart) : null);       // ACT-625
@@ -479,7 +484,7 @@ export const recalcula = (db, { desDe = null, ambAnys = false } = {}) => {
     // (ACT-730, es mira abans). Camps: Scrobble.listened_at, Scrobble.duration_ms, mateixaPista, Escolta.unio.
     // Dany dit i acceptat: parar més de mitja hora, tornar a començar des del principi i deixar-lo abans de la meitat: cap
     // dels dos trossos compta.
-    const reinicia = !!u && !!u.ultima && s.t - (u.ultima.t + (u.ultima.duration_ms || 0)) > SILENCI_TARGETA && clauDe(u, s) >= 0;
+    const reinicia = !!u && !((u.durada || 0) > OBRA_LLARGA) && !!u.ultima && s.t - (u.ultima.t + (u.ultima.duration_ms || 0)) > SILENCI_TARGETA && clauDe(u, s) >= 0;
     if (retoma(u, s)) { if (s.t - u.t0 >= FINESTRA_ESCOLTA) { u.t0 = s.t; u.represa++; } }   // ACT-730
     else if (completa && !reinicia) { u.t0 = s.t; u.represa++; }
     else if (!u || reinicia || s.t - u.t0 >= FINESTRA_ESCOLTA || (clauDe(u, s) >= 0 && cobertura(u) >= ENTERA - 1e-9)) {
@@ -1179,8 +1184,8 @@ export function discosNous(db, infoMB = new Map()) {
     const gran = Math.max(0, ...durs);
     if (durs.length > 2 && Math.abs(gran - (sonat - gran)) <= Math.max(60e3, 0.05 * gran)) suma = sonat - gran;
     const prop = mbBo && mb.minuts ? { minuts: mb.minuts, font: 'segons MusicBrainz' } : { minuts: Math.max(1, Math.round(suma / MIN)), font: 'el que ha sonat' };
-    // ACT-777: una òpera que MusicBrainz té per actes entra com a caixa, una part per acte (actes.js, partsPerActe).
-    if (mbBo && mb.actes?.length) prop.parts = mb.actes;
+    // Obra XXXII (canvia l'ACT-777): una òpera entra sencera, sense Parts; els seus actes són trams (Edició.trams, trams.js).
+    if (mbBo && mb.trams?.length) prop.trams = mb.trams;
     (neix ? nous : soltes).push({ ...x, n: x.pistes.size, mbid, proposta: prop });
   }
   return { nous, soltes };
@@ -1194,7 +1199,7 @@ export const declaraDisc = clau => db => {
 };
 // Crear la fitxa del disc nou. Per defecte només entra a l'arxiu i a l'Historial (ACT-458); la rotació i els preferents
 // són dues opcions a part. Cap disc entra sense durada (§2). El nom de l'àlbum queda com a emparellament confirmat.
-export const creaDiscNou = ({ album, artista, recording_msid, minuts, canal, rotacio = false, parts = null }) => db => {
+export const creaDiscNou = ({ album, artista, recording_msid, minuts, canal, rotacio = false, trams = null }) => db => {
   if (!(minuts > 0)) throw new Error('Cap disc entra sense durada.');
   // ACT-738: des de quan tornar a calcular: la primera pista d'aquest nom, que encara no té escolta.
   const k = album ? norm(album) : null;
@@ -1207,13 +1212,9 @@ export const creaDiscNou = ({ album, artista, recording_msid, minuts, canal, rot
   const albumId = un(db, 'SELECT last_insert_rowid() AS id').id;
   const ara = new Date().toISOString();
   // ACT-856 (a): si entra a la rotació des de la safata, l'ordre és el de la seva escolta, no el de contestar ('' = que l'ordeni l'escolta).
-  db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments, data_referencia_rotacio, data_ordre_rotacio, lot_carrega, formats)
-          VALUES (?, ?, ?, ?, ?, ?, ?, 'SAFATA', '["streaming"]')`, [albumId, minuts, rotacio ? 1 : 0, canal, JSON.stringify([album ? album : clauMsid(recording_msid)]), rotacio ? ara : null, rotacio ? '' : null]);   // obra IX b (ACT-952)
+  db.run(`INSERT INTO edicio (album_id, durada_total, rotacio_actual, app_escolta, emparellaments, data_referencia_rotacio, data_ordre_rotacio, trams, lot_carrega, formats)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SAFATA', '["streaming"]')`, [albumId, minuts, rotacio ? 1 : 0, canal, JSON.stringify([album ? album : clauMsid(recording_msid)]), rotacio ? ara : null, rotacio ? '' : null, trams?.length ? JSON.stringify(trams) : null]);   // obra IX b (ACT-952)
   const id = un(db, 'SELECT last_insert_rowid() AS id').id;
-  // ACT-777: la caixa d'una òpera, una part per acte (Part.Numero, Part.Nom, Part.Durada). Viva, la primera si entra a la
-  // rotació (decisió de construcció POR RATIFICAR).
-  for (const p of parts || []) db.run('INSERT INTO part (edicio_id, numero, nom, durada, rotacio_actual) VALUES (?, ?, ?, ?, ?)',
-                                      [id, p.numero, p.nom, p.durada ?? null, rotacio && p === parts[0] ? 1 : 0]);
   if (rotacio) esborraProperSiEsAquest(db, id);
   if (desDe) recalcula(db, { desDe });
   return { id, artista_id: a.id };

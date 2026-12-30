@@ -10,10 +10,13 @@ const suma = m => m.length && m.every(x => x.min) ? m.reduce((s, x) => s + x.min
 export const minutsRot = x => x.grup ? suma(x.membres || []) : (x.esperant ? null : x.min || null);
 // Historial: la fila ja porta el «min» que pinta (filaHistorial).
 export const minutsHist = f => (f && f.min) || null;
+// Obra XXXII (30-12): «minuts» pot tornar un número o les opcions d'un disc (trams.js: el sencer, el que en queda, el tram que toca). Es queda
+// la més gran que hi cap, i va a x.encaix perquè la targeta digui què és.
 export function filtra(llista, max, minuts) {
   if (!max) return llista;
-  return llista.map((x, i) => ({ x, i, m: minuts(x) })).filter(o => o.m != null && o.m <= max)
-    .sort((a, b) => b.m - a.m || a.i - b.i).map(o => o.x);
+  const millor = v => (Array.isArray(v) ? v : v == null ? [] : [{ m: v, txt: null }]).filter(o => o.m <= max).sort((a, b) => b.m - a.m)[0];
+  return llista.map((x, i) => ({ x, i, o: millor(minuts(x)) })).filter(y => y.o)
+    .sort((a, b) => b.o.m - a.o.m || a.i - b.i).map(y => y.o.txt ? { ...y.x, encaix: y.o } : y.x);
 }
 // ACT-1048 (3): sense resultats, aquesta frase (i la fila «Si no trobes res» es queda).
 export const buit = n => `Cap disc de ${n} minuts o menys.`;

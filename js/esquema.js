@@ -363,6 +363,11 @@ export const MIGRACIONS = [
   `
   UPDATE scrobble SET context = 'Feina' WHERE context = 'Treballant';
   UPDATE escolta SET context = 'Feina' WHERE context = 'Treballant';
+  `,
+  // v21 · obra XXXII (30-12): edicio.trams, les pauses d'una sola obra (els actes d'una òpera), JSON [{ numero, nom, durada }]. L'obra
+  //   entra sencera, sense Parts, i els trams només diuen on es pot parar (trams.js). Neix buit; puja CALCUL (11) per les regles noves.
+  `
+  ALTER TABLE edicio ADD COLUMN trams TEXT;
   `
 ];
 

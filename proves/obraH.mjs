@@ -43,7 +43,8 @@ export const OBRA_H = [
     const triat = await pagina.locator(`[data-sfactepista="msid-banc-lo2"] .triat`).allInnerTexts().catch(() => []);
     igual(JSON.stringify(triat), JSON.stringify(['Acte 3']), 'la resposta queda marcada i es pot canviar');
   } },
-  { nom: 'actes (ACT-787 b): un disc nou sense pistes a MusicBrainz ofereix «És una òpera per actes»; quants actes i la durada de cadascun fan les parts, i la durada total és la suma', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
+  // Reescrita a la regla nova (ACT-1124, 30-12): els actes escrits a mà són trams, no parts.
+  { nom: 'actes (ACT-787 b, ACT-1124): un disc nou sense pistes a MusicBrainz ofereix «És una òpera per actes»; quants actes i la durada de cadascun fan els trams, i la durada total és la suma', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata }) {
     const t = Date.now() - 20 * 3600e3, m = 60e3;
     ['Medea: Ouverture', 'Dei tuoi figli', 'Solo un pianto'].forEach((nom, i) => lb.escoltes.push({ compte: 'crimsonnnnfeina', listened_at: Math.floor((t + i * 5 * m) / 1000),
       recording_msid: 'msid-banc-me' + i, track_metadata: { artist_name: 'Banc Cherubini', track_name: nom, release_name: 'Banc Medea', additional_info: { duration_ms: 5 * m } } }));
@@ -56,8 +57,9 @@ export const OBRA_H = [
     for (const [i, v] of [[1, '50'], [2, '40'], [3, '30']]) await pagina.fill(`${sel} [data-sfactemin="bancmedea|${i}"]`, v);
     await pagina.click(sel + ' [data-sfnou$="|arxiu"]');
     await esperaDesat();
-    const p = consulta(`SELECT p.numero, p.nom, p.durada FROM part p JOIN edicio e ON e.id = p.edicio_id JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Medea' ORDER BY p.numero`);
-    igual(JSON.stringify(p), JSON.stringify([{ numero: 1, nom: 'Acte 1', durada: 50 }, { numero: 2, nom: 'Acte 2', durada: 40 }, { numero: 3, nom: 'Acte 3', durada: 30 }]), 'Part.Numero, Part.Nom i Part.Durada');
+    const p = consulta(`SELECT e.trams, (SELECT COUNT(*) FROM part p WHERE p.edicio_id = e.id) AS parts FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Medea'`)[0];
+    igual(p.trams, JSON.stringify([{ numero: 1, nom: 'Acte I', durada: 50 }, { numero: 2, nom: 'Acte II', durada: 40 }, { numero: 3, nom: 'Acte III', durada: 30 }]), 'Edició.trams');
+    igual(p.parts, 0, 'cap Part');
     igual(consulta(`SELECT e.durada_total FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Medea'`)[0]?.durada_total, 120, 'Edició.Durada_total = suma dels actes');
   } },
 ];

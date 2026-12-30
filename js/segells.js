@@ -69,6 +69,13 @@ export const afegeixSegell = nom => db => {
 };
 // ACT-836 (d): els noms dels Segells Preferents, en l'ordre de la llista, per al desplegable de la fitxa.
 export const nomsPreferents = db => files(db, 'SELECT nom FROM segell_preferent ORDER BY ordre, id').map(r => r.nom);
+// Els altres segells que ja porta algun disc (Edició.segell), per ordre alfabètic i sense repetir-ne cap: el segon disc de Black Knoll
+// Editions no l'ha de tornar a escriure (obra XXXII, 30-12).
+export function altresSegells(db) {
+  const vist = new Set(nomsPreferents(db).map(norm));
+  return files(db, "SELECT TRIM(segell) AS nom FROM edicio WHERE TRIM(COALESCE(segell, '')) <> '' ORDER BY id").map(r => r.nom)
+    .filter(n => { const k = norm(n); if (vist.has(k)) return false; vist.add(k); return true; }).sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' }));
+}
 // ACT-836 (e): el logo, només a mà (segell_preferent.retrat, estructura 13). null el treu.
 export const posaLogo = (id, ref) => db => db.run('UPDATE segell_preferent SET retrat = ? WHERE id = ?', [ref || null, id]);
 export const treuSegell = id => db => db.run('DELETE FROM segell_preferent WHERE id = ?', [id]);

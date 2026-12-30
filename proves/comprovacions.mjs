@@ -19,6 +19,7 @@ import { OBRA_XXVIII } from './obraXXVIII.mjs';
 import { OBRA_XXIX } from './obraXXIX.mjs';
 import { OBRA_XXX } from './obraXXX.mjs';
 import { OBRA_XXXI } from './obraXXXI.mjs';
+import { OBRA_XXXII } from './obraXXXII.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -1339,7 +1340,7 @@ export const COMPROVACIONS = [
   { bloc: 'L\'Afinació (v1.49, ACT-656 a ACT-686)' },
   { nom: 'afinació (ACT-681, ACT-696, ACT-733): l\'arxiu és a l\'estructura 10, amb Edició.per_afinar, Edició.durada_confirmada i Àlbum.subgeneres', async fes({ consulta }) {
     // La 19 des de l'obra XXII (ACT-1080) i la 20 des del seu arreglo: número fix posat al dia.
-    igual(consulta('PRAGMA user_version')[0].user_version, 20, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X; la 19, obra XXII; la 20, el seu arreglo)');
+    igual(consulta('PRAGMA user_version')[0].user_version, 21, 'estructura de l\'arxiu (la 10 des de la ACT-733; la 11 des de la ACT-744, les Piles; la 12, els Segells Preferents, obra G; la 13, obra I; la 14, obra II; la 15, obra V; la 16, obra VIII b; la 17, obra IX b; la 18, obra X; la 19, obra XXII; la 20, el seu arreglo; la 21, obra XXXII)');
     cal(consulta('PRAGMA table_info(album)').some(c => c.name === 'subgeneres'), 'Àlbum no té la columna subgeneres (ACT-733)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'durada_confirmada'), 'Edició no té la columna durada_confirmada (ACT-696)');
     cal(consulta('PRAGMA table_info(edicio)').some(c => c.name === 'per_afinar'), 'Edició no té la columna per_afinar');
@@ -2658,6 +2659,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXVI,   // l'obra XXVI: la pregunta 12, «Quina nota li poses?», a la safata (ACT-1101)
   ...AJUSTOS,   // els ajustos únics de després de la XXVI: Long Trax 2,5 (ACT-1103)
   ...OBRA_XXX,   // l'obra XXX: l'avís a dalt, les respostes de l'edició i els botons grans (ACT-1115)
+  ...OBRA_XXXII,   // l'obra XXXII: una obra sola va sencera, la caixa de Gould i «El traiem?» (ACT-1121 a ACT-1127)
   ...OBRA_XXXI,   // l'obra XXXI: «Ignora», a sota del seu botó, i què s'ignora sempre (ACT-1117, ACT-1118)
   ...OBRA_XXIX,   // l'obra XXIX: el disc nou fora de les sessions, «Més», «Ignora» i el ▶ directe (ACT-1108 a ACT-1110)
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
@@ -2705,7 +2707,8 @@ export const COMPROVACIONS = [
     igual(partDe('msid-banc-pa1'), 952, 'Escolta.part_id de «Act 2» després de tornar a calcular');
     await pagina.click('[data-tornasafata]').catch(() => {});
   } },
-  { nom: 'actes (ACT-777): el disc nou d\'una òpera proposa una part per acte amb la seva durada, segons MusicBrainz, i en desar-lo neixen les parts', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata, fonts }) {
+  // Reescrita a la regla nova (ACT-1124, decisió de Ricard del 30-12, que canvia l'ACT-777): l'òpera entra sencera, i els actes són trams.
+  { nom: 'actes (ACT-1124): el disc nou d\'una òpera ensenya els seus actes com a trams, segons MusicBrainz, i en desar-lo entra sencer, sense parts', sintetic: true, async fes({ pagina, lb, consulta, esperaDesat, obreSafata, fonts }) {
     fonts.actiu = true;
     const tr = (title, min) => ({ title, length: min * 60e3 });
     fonts.mb.releases['mb-banc-parsifal'] = { title: 'Banc Parsifal Nou', media: [
@@ -2718,13 +2721,14 @@ export const COMPROVACIONS = [
         mbid_mapping: { release_mbid: 'mb-banc-parsifal' } } }));
     await obreSafata();
     const sel = '[data-nou="bancparsifalnou"]';
-    await pagina.waitForSelector(sel + ' [data-sfparts]', { timeout: 15000 }).catch(() => {});
+    await pagina.waitForSelector(sel + ' [data-sftrams]', { timeout: 15000 }).catch(() => {});
     const text = await pagina.locator(sel).innerText().catch(() => '');
-    cal(/3 parts/.test(text) && /105/.test(text) && /65/.test(text) && /78/.test(text), 'la safata havia de proposar 3 parts (105′, 65′, 78′): ' + text.slice(0, 300));
+    cal(/3 trams/.test(text) && /105/.test(text) && /65/.test(text) && /78/.test(text), 'la safata havia d\'ensenyar 3 trams (105′, 65′, 78′): ' + text.slice(0, 300));
     await pagina.click(sel + ' [data-sfnou$="|arxiu"]');
     await esperaDesat();
-    const p = consulta(`SELECT p.numero, p.nom, p.durada FROM part p JOIN edicio e ON e.id = p.edicio_id JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Parsifal Nou' ORDER BY p.numero`);
-    igual(JSON.stringify(p), JSON.stringify([{ numero: 1, nom: 'Acte 1', durada: 105 }, { numero: 2, nom: 'Acte 2', durada: 65 }, { numero: 3, nom: 'Acte 3', durada: 78 }]), 'Part.Numero, Part.Nom i Part.Durada de la caixa nova');
+    const p = consulta(`SELECT e.trams, (SELECT COUNT(*) FROM part p WHERE p.edicio_id = e.id) AS parts FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Parsifal Nou'`)[0];
+    igual(p.trams, JSON.stringify([{ numero: 1, nom: 'Acte I', durada: 105 }, { numero: 2, nom: 'Acte II', durada: 65 }, { numero: 3, nom: 'Acte III', durada: 78 }]), 'Edició.trams de l\'òpera nova');
+    igual(p.parts, 0, 'cap Part');
     igual(consulta(`SELECT e.durada_total FROM edicio e JOIN album a ON a.id = e.album_id WHERE a.titol = 'Banc Parsifal Nou'`)[0]?.durada_total, 248, 'Edició.Durada_total de la caixa nova');
   } },
   // ───────── obra 5: la fitxa (ACT-771, ACT-772) ─────────

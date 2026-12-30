@@ -73,15 +73,16 @@ export const OBRA_I = [
       return { dreta: c.right - b.right < 8, dalt: b.top - c.top < 8, rodo: getComputedStyle(document.querySelector('#full .fitxa-cap .info-i')).borderRadius }; });
     cal(r.dreta && r.dalt && r.rodo === '50%', 'el botó «i» havia de ser rodó i a dalt a la dreta: ' + JSON.stringify(r));
   } },
-  { nom: 'segell a la fitxa (ACT-836 d): el desplegable porta només els Segells Preferents; «Un altre» l\'escriu només en aquesta edició, i amb «i fes-lo preferent» també el crea a dalt de segell_preferent', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
+  // Reescrita a la regla nova (ACT-1128, petició de Ricard del 30-12, que canvia l'ACT-836 d): també els altres segells de l'arxiu.
+  { nom: 'segell a la fitxa (ACT-836 d, ACT-1128): el desplegable porta els Segells Preferents i, després, els altres segells de l\'arxiu; «Un altre» l\'escriu només en aquesta edició, i amb «i fes-lo preferent» també el crea a dalt de segell_preferent', sintetic: true, async fes({ pagina, consulta, esperaDesat }) {
     const id = await posa(pagina, 'Banc Artista Seg I', 'Banc Disc Seg I'); await esperaDesat();
     await pagina.evaluate(async id => { const A = await import('./js/arxiu.js?v=21'); await A.canvia(db => db.run("UPDATE edicio SET segell = 'Segell Només Arxiu' WHERE id = (SELECT MIN(id) FROM edicio WHERE id != ?)", [id])); }, id);
     await esperaDesat(); await reobre(pagina);
     const obre = async () => { await obreFitxa(pagina, id); await pagina.click(`#full [data-segellfitxa="${id}"]`); await pagina.waitForSelector('#selSegFitxa'); };
     await obre();
     const ops = await pagina.locator('#selSegFitxa option').allInnerTexts(), prefs = consulta('SELECT nom FROM segell_preferent ORDER BY ordre, id').map(r => r.nom);
-    igual(JSON.stringify(ops.slice(1, -1)), JSON.stringify(prefs), 'les opcions del desplegable (segell_preferent.nom), entre «cap» i «Un altre»');
-    cal(!ops.includes('Segell Només Arxiu'), 'un segell que només és a l\'arxiu no surt al desplegable');
+    igual(JSON.stringify(ops.slice(1, 1 + prefs.length)), JSON.stringify(prefs), 'primer, els preferents (segell_preferent.nom)');
+    igual(ops.slice(1 + prefs.length, -1).filter(o => o === 'Segell Només Arxiu').length, 1, 'després, un segell que només és a l\'arxiu (Edició.segell), un sol cop');
     await pagina.selectOption('#selSegFitxa', 'Sonic Pieces'); await pagina.click(`#full [data-desasegellfitxa="${id}"]`); await esperaDesat();
     igual(consulta(`SELECT segell FROM edicio WHERE id = ${id}`)[0].segell, 'Sonic Pieces', 'Edició.segell triat del desplegable');
     await reobre(pagina); await obre();
@@ -89,9 +90,9 @@ export const OBRA_I = [
     igual(consulta(`SELECT segell FROM edicio WHERE id = ${id}`)[0].segell, 'Banc Segell Lliure', 'Edició.segell escrit a «Un altre»');
     igual(consulta('SELECT COUNT(*) AS n FROM segell_preferent')[0].n, prefs.length, 'sense la casella, no es fa preferent');
     await reobre(pagina); await obre();
-    igual(await pagina.inputValue('#selSegFitxa'), '__altre', 'un segell que no és preferent obre el desplegable a «Un altre»');
-    igual(await pagina.inputValue('#inSegFitxa'), 'Banc Segell Lliure', 'i porta el seu nom escrit');
-    await pagina.fill('#inSegFitxa', 'Banc Segell Fet Pref'); await pagina.check('#chkSegPref'); await pagina.click(`#full [data-desasegellfitxa="${id}"]`); await esperaDesat();
+    igual(await pagina.inputValue('#selSegFitxa'), 'Banc Segell Lliure', 'un segell que no és preferent ja és a la llista, triat');
+    cal(await pagina.locator('#chkSegPref').isVisible(), 'i es pot fer preferent');
+    await pagina.selectOption('#selSegFitxa', '__altre'); await pagina.fill('#inSegFitxa', 'Banc Segell Fet Pref'); await pagina.check('#chkSegPref'); await pagina.click(`#full [data-desasegellfitxa="${id}"]`); await esperaDesat();
     igual(consulta(`SELECT segell FROM edicio WHERE id = ${id}`)[0].segell, 'Banc Segell Fet Pref', 'Edició.segell amb la casella');
     igual(consulta('SELECT nom FROM segell_preferent ORDER BY ordre, id LIMIT 1')[0].nom, 'Banc Segell Fet Pref', 'amb la casella, entra a dalt de segell_preferent');
   } },

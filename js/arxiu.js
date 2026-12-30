@@ -130,7 +130,14 @@ async function local(op, valor) {
 // ───────── SQLite ─────────
 let SQL = null;
 async function motor() {
-  if (!SQL) SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
+  if (!SQL) {
+    SQL = await initSqlJs({ locateFile: f => 'vendor/sqljs/' + f });
+    // Obra XXXII: export() tanca i torna a obrir l'arxiu, i total_changes() torna a 0. Els memo de dades.js i escoltes.js podien donar per bona
+    // una lectura d'abans quan el compte coincidia (un artista acabat de crear que no es trobava). «canvis» suma els d'abans de cada
+    // export: el compte no torna enrere, i un export sense canvis no fa oblidar res (Tots els discos no es torna a llegir a cada desat).
+    const surt = SQL.Database.prototype.export;
+    SQL.Database.prototype.export = function () { this.canvis = (this.canvis || 0) + this.exec('SELECT total_changes()')[0].values[0][0]; return surt.call(this); };
+  }
   return SQL;
 }
 function migra(db) {

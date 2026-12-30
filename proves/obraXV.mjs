@@ -10,6 +10,8 @@ const reobre = async pagina => {
   await pagina.waitForSelector('#s-faristol.activa', { timeout: 10000 });
 };
 const json = (route, o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(o) });
+// ACT-1126 (30-12, «et queden 72′»): un disc a mitges també surt, pel que en queda. Aquí es miren els que surten sencers.
+const sencers = pagina => pagina.locator('#reixa .disc:not(:has(.encaix)) .durada').allInnerTexts();
 const minuts = t => t.map(x => parseInt(x, 10)).filter(n => !isNaN(n));
 const aCabina = async pagina => {
   await pagina.evaluate(() => { if (document.querySelector('#full.obert')) document.querySelector('#fons')?.click(); if (!document.querySelector('#s-inici.activa')) document.querySelector('#btInici')?.click(); });
@@ -19,11 +21,12 @@ const aCabina = async pagina => {
 
 export const OBRA_XV = [
   { bloc: 'obra XV: el filtre de temps, «Cap d\'aquests», La Cabina i el pes (ACT-1046 a ACT-1048)' },
-  { nom: 'filtre de temps (ACT-1046): 50 a Discos en Rotació deixa Angel\'s Flight (45′) i Infinitati (41′), de més a menys; fora el grup de 100′ i Structures (60′); el número val per a l\'Historial', sintetic: true, async fes({ pagina }) {
+  { nom: 'filtre de temps (ACT-1046): 50 a Discos en Rotació deixa Angel\'s Flight (45′) i Infinitati (41′), de més a menys; fora el grup de 100′; Structures (60′), a mitges, pel que en queda (ACT-1126); el número val per a l\'Historial', sintetic: true, async fes({ pagina }) {
     await reobre(pagina);
     const abans = await pagina.locator('#reixa .durada').count();
     await pagina.fill('#minRot', '50');
-    await espera(async () => JSON.stringify(minuts(await pagina.locator('#reixa .durada').allInnerTexts())) === '[45,41]', 'Discos en Rotació amb 50: ' + JSON.stringify(await pagina.locator('#reixa .durada').allInnerTexts()), 5000);
+    await espera(async () => JSON.stringify(minuts(await sencers(pagina))) === '[45,41]', 'Discos en Rotació amb 50: ' + JSON.stringify(await sencers(pagina)), 5000);
+    cal(/Et queden/i.test(await pagina.locator('#reixa .disc', { hasText: 'Structures' }).innerText()), 'Structures (60′), a mitges, surt pel que en queda');
     igual(await pagina.locator('#minHist').inputValue(), '50', 'el mateix número a l\'Historial');
     await pagina.click('[data-sub="hist"]'); await pagina.waitForSelector('#p-hist.activa', { timeout: 5000 });
     const h = minuts(await pagina.locator('#hist .hdur').allInnerTexts());
@@ -40,7 +43,7 @@ export const OBRA_XV = [
   { nom: 'filtre de temps (ACT-1046): no es desa enlloc i s\'esborra en tancar l\'app', sintetic: true, async fes({ pagina, consulta }) {
     await reobre(pagina);
     await pagina.fill('#minRot', '44');
-    await espera(async () => JSON.stringify(minuts(await pagina.locator('#reixa .durada').allInnerTexts())) === '[41]', 'amb 44 només Infinitati', 5000);
+    await espera(async () => JSON.stringify(minuts(await sencers(pagina))) === '[41]', 'amb 44, sencer, només Infinitati', 5000);
     const ls = await pagina.evaluate(() => Object.keys(localStorage).filter(k => (localStorage.getItem(k) || '') === '44'));
     igual(ls.length, 0, 'el número desat a localStorage');
     await reobre(pagina);

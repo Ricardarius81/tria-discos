@@ -44,10 +44,11 @@ export const OBRA_F = [
     igual((await llegeix(pagina, `SELECT COUNT(*) AS n FROM pila WHERE id = ${p.id}`))[0].n, 0, 'la Pila treta');
     igual((await llegeix(pagina, `SELECT COUNT(*) AS n FROM pila_entrada WHERE pila_id = ${p.id}`))[0].n, 0, 'les entrades de la Pila treta');
   } },
-  { nom: 'fitxa (ACT-799, ACT-800): «Tria el proper de X» ofereix el següent i, amb un toc, l\'anterior; ACT-787 (c): «Sense parts» a la targeta de disc nou', async fes({ pagina }) {
+  { nom: 'fitxa (ACT-799, ACT-800): «Tria el proper de X» ofereix el següent i, amb un toc, l\'anterior; ACT-1124: una òpera nova no proposa parts', async fes({ pagina }) {
     const codi = (await import('node:fs')).readFileSync(new URL('../js/faristol.js', import.meta.url), 'utf8');
     // Obra VIII b (ACT-914): la porta «Tria el proper de X» que feia preferent desapareix, i amb ella l'anterior (ACT-912).
     cal(!codi.includes('data-triaseguent=') && !codi.includes('data-veinou='), '«Tria el proper de X», que feia preferent, encara hi és');
-    cal(codi.includes('data-sfsenseparts=') && codi.includes("parts: estat.sensePartsDe?.[k] ? null : x.proposta.parts"), 'falta «Sense parts» a la targeta de disc nou');
+    // ACT-1124 (30-12): una òpera entra sencera, sense parts, i «Sense parts» ja no fa falta.
+    cal(!codi.includes('data-sfsenseparts=') && codi.includes('x.proposta.trams'), 'una òpera nova encara proposa parts');
   } },
 ];
