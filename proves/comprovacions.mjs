@@ -21,6 +21,7 @@ import { OBRA_XXX } from './obraXXX.mjs';
 import { OBRA_XXXI } from './obraXXXI.mjs';
 import { OBRA_XXXII } from './obraXXXII.mjs';
 import { OBRA_XXXIII } from './obraXXXIII.mjs';
+import { OBRA_XXXIV } from './obraXXXIV.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2666,6 +2667,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXVIII,   // l'obra XXVIII: la cara de la safata (ACT-1107)
   ...OBRA_XXVII,   // l'obra XXVII: les cançons que són d'un disc que ja tinc (ACT-1105)
   ...OBRA_XXXIII,   // l'obra XXXIII: la portada del disc viu d'una caixa, i «El proper de X» que es tanca (ACT-1133 a ACT-1135)
+  ...OBRA_XXXIV,   // l'obra XXXIV: «Per Segell», a La Prestatgeria (ACT-1136)
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
@@ -2817,7 +2819,8 @@ export const COMPROVACIONS = [
   { nom: 'rajoles (ACT-774): Tots els discos obre les rajoles amb el buscador a dalt i el seu comptador, calculat dels camps; «Tots» obre la llista d\'abans', sintetic: true, async fes({ pagina, consulta }) {
     await pagina.evaluate(() => document.querySelector('[data-anar=\"prestatgeria\"]').click()); await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.waitForTimeout(250);
     const claus = await pagina.locator('#rajoles [data-rajola]').evaluateAll(bs => bs.map(b => b.dataset.rajola));
-    igual(JSON.stringify(claus), JSON.stringify(['tots', 'artista', 'album', 'genere', 'any', 'escoltes', 'durada', 'estrena', 'nota', 'canal', 'atzar', 'dia']), 'les rajoles, en ordre');
+    // ACT-1136 (Ricard, 30-12): s'hi afegeix «Per Segell», darrere de Per canal.
+    igual(JSON.stringify(claus), JSON.stringify(['tots', 'artista', 'album', 'genere', 'any', 'escoltes', 'durada', 'estrena', 'nota', 'canal', 'segell', 'atzar', 'dia']), 'les rajoles, en ordre');
     cal(await pagina.evaluate(() => { const c = document.getElementById('cercaArxiu'), r = document.getElementById('rajoles'); return !!c && !!r && (c.compareDocumentPosition(r) & 4) > 0; }), 'el buscador ha d\'anar a dalt de les rajoles');
     const compte = async k => (await pagina.locator(`#rajoles [data-rajola="${k}"] .rj-n`).innerText()).trim();
     const n = consulta('SELECT COUNT(*) AS n FROM edicio')[0].n;
@@ -2833,7 +2836,8 @@ export const COMPROVACIONS = [
     await pagina.click('#rajoles [data-rajola="tots"]'); await pagina.waitForTimeout(200);
     igual(await pagina.locator('#arxiu .ar-fila').count(), n, 'la rajola Tots obre la llista d\'abans, una fila per Edició');
     await pagina.evaluate(() => document.querySelector('[data-psub="tots"]').click()); await pagina.waitForTimeout(150);
-    igual(await pagina.locator('#rajoles [data-rajola]').count(), 12, 'tocar la pestanya torna a les rajoles');
+    // ACT-1136: tretze, amb «Per Segell».
+    igual(await pagina.locator('#rajoles [data-rajola]').count(), 13, 'tocar la pestanya torna a les rajoles');
   } },
   { nom: 'rajoles (ACT-774): Per Durada, les franges de Ricard (fins a 80′ sempre, per sobre només les que tenen discos), cada disc a la seva per Edició.Durada total', sintetic: true, async fes({ pagina, consulta }) {
     await pagina.click('#rajoles [data-rajola="durada"]'); await pagina.waitForTimeout(200);

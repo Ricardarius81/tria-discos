@@ -38,7 +38,7 @@ export const RAJOLES = [
   { clau: 'tots', nom: 'Tots' }, { clau: 'artista', nom: 'Per Artista' }, { clau: 'album', nom: 'Per Àlbum' },
   { clau: 'genere', nom: 'Per Gènere' }, { clau: 'any', nom: 'Per Any' }, { clau: 'escoltes', nom: 'Per Escoltes' },
   { clau: 'durada', nom: 'Per Durada' }, { clau: 'estrena', nom: 'Sense estrenar' }, { clau: 'nota', nom: 'Per nota' },
-  { clau: 'canal', nom: 'Per canal' }, { clau: 'atzar', nom: 'A l\'atzar' }, { clau: 'dia', nom: 'Tal dia com avui' }
+  { clau: 'canal', nom: 'Per canal' }, { clau: 'segell', nom: 'Per Segell' }, { clau: 'atzar', nom: 'A l\'atzar' }, { clau: 'dia', nom: 'Tal dia com avui' }
 ];
 export const esRajola = k => RAJOLES.some(r => r.clau === k);
 
@@ -62,22 +62,34 @@ function base(db) {
   return memo(db, 'rajoles', () => {
     const tots = totsElsDiscos(db), n = escoltesPerEdicio(db);
     const extra = new Map(files(db, `
-      SELECT e.id, e.estat_estrena, e.app_escolta, a.generes, a.any_original, a.artista_id,
+      SELECT e.id, e.estat_estrena, e.app_escolta, e.segell, a.generes, a.any_original, a.artista_id,
              (SELECT p.valor FROM puntuacio p WHERE p.edicio_id = e.id ORDER BY p.data DESC, p.id DESC LIMIT 1) AS nota
       FROM edicio e JOIN album a ON a.id = e.album_id`).map(r => [r.id, r]));
     const files_ = tots.map(x => { const e = extra.get(x.id) || {};
       const gs = llista(e.generes).filter(Boolean);
       return { ...x, escoltes: n.get(x.id) || 0, estrena: e.estat_estrena, canal: e.app_escolta || null, genere: gs[0] || null, generes: gs,
-               any: e.any_original ?? null, nota: e.nota ?? null, artista_id: e.artista_id }; });
+               any: e.any_original ?? null, nota: e.nota ?? null, artista_id: e.artista_id, segell: String(e.segell || '').trim() || null }; });
     const c = { tots: files_.length, artista: new Set(files_.map(x => x.artista_id)).size, album: new Set(files_.map(x => x.album_id)).size,
                 genere: 0, any: 0, escoltes: 0, durada: files_.length, estrena: 0, nota: 0, canal: 0, atzar: files_.length };
     for (const x of files_) {
       if (x.genere) c.genere++; if (x.any != null) c.any++; if (x.escoltes) c.escoltes++;
       if (x.estrena === 'Sense estrenar') c.estrena++; if (x.nota != null) c.nota++; if (x.canal) c.canal++;
     }
-    const des = files(db, 'SELECT MIN(data_hora) AS d FROM escolta')[0]?.d || null;
-    return { files: files_, c, des };
+    const des = files(db, 'SELECT MIN(data_hora) AS d FROM escolta')[0]?.d || null, sg = segells(db, files_);
+    c.segell = sg.length;
+    return { files: files_, c, des, sg };
   });
+}
+
+// Obra XXXIV (ACT-1136): Per Segell. Tots els segells de l'arxiu, preferents o no: els que porta algun disc (Edició.segell) i els Segells
+// Preferents (segell_preferent.nom), encara que no en tinguin cap. Dues grafies del mateix nom són un sol segell, com a la fitxa del segell
+// (artista.js); surt amb el nom del preferent o, si no ho és, amb la grafia que més discos porten. El nom també es pot cercar.
+function segells(db, fs) {
+  const m = new Map(), sec = k => { if (!m.has(k)) m.set(k, { noms: new Map(), pref: null, files: [] }); return m.get(k); };
+  for (const r of files(db, 'SELECT nom FROM segell_preferent ORDER BY ordre, id')) if (normP(r.nom)) sec(normP(r.nom)).pref ||= r.nom;
+  for (const x of fs) { const k = normP(x.segell); if (!k) continue; const s = sec(k); s.noms.set(x.segell, (s.noms.get(x.segell) || 0) + 1); s.files.push({ ...x, cerca: x.cerca + ' ' + k }); }
+  return [...m.values()].map(s => { const nom = s.pref || [...s.noms].sort((a, b) => b[1] - a[1])[0][0]; return { titol: nom, clau: nom, pref: !!s.pref, files: s.files }; })
+    .sort((a, b) => CA.compare(a.titol, b.titol));
 }
 
 // Tal dia com avui: les escoltes que compten d'aquest dia i mes, d'anys anteriors. Una fila per disc i any.
@@ -103,6 +115,7 @@ export function textCompte(clau, c) {
   const n = c[clau], dsc = n === 1 ? 'disc' : 'discos';
   if (clau === 'artista') return `${n} ${n === 1 ? 'artista' : 'artistes'}`;
   if (clau === 'album') return `${n} ${n === 1 ? 'àlbum' : 'àlbums'}`;
+  if (clau === 'segell') return `${n} ${n === 1 ? 'segell' : 'segells'}`;
   if (clau === 'dia') return `${n} ${n === 1 ? 'escolta' : 'escoltes'} · ${c.des ? 'compta des del ' + ddmmaaaa(c.des) : 'encara cap escolta: compta des del primer dia'}`;
   return `${n} ${dsc}`;
 }
@@ -137,6 +150,7 @@ export function seccions(db, clau, ara = new Date()) {
     case 'estrena': return [{ titol: '', files: fs.filter(x => x.estrena === 'Sense estrenar') }];
     case 'nota': return agrupa(fs.filter(x => x.nota != null), x => x.nota, ([a], [b]) => b - a);
     case 'canal': return agrupa(fs.filter(x => x.canal), x => x.canal, ([a, la], [b, lb]) => lb.length - la.length || CA.compare(a, b));
+    case 'segell': return base(db).sg;
     case 'atzar': return [{ titol: '', files: [...fs].sort((x, y) => atzar(x.id) - atzar(y.id)) }];
     case 'dia': { const per = new Map(fs.map(x => [x.id, x]));
       return agrupa(delDia(db, ara).filter(r => per.has(r.id)).map(r => ({ ...per.get(r.id), any_escolta: r.any })), x => x.any_escolta, ([a], [b]) => b - a); }
@@ -148,7 +162,7 @@ export function seccions(db, clau, ara = new Date()) {
 // L'ordre natural de cada rajola és el de la ACT-789; triar l'altre gira les seccions i les files de dins (a Per Gènere,
 // dins de cada tram: la principal sempre davant de «També»). A l'atzar no en té. El mòbil el recorda per a cada rajola.
 export const ORDRE_NATURAL = { tots: 'asc', artista: 'asc', album: 'asc', genere: 'asc', any: 'asc', escoltes: 'desc', durada: 'asc',
-  estrena: 'asc', nota: 'desc', canal: 'desc', dia: 'desc' };
+  estrena: 'asc', nota: 'desc', canal: 'desc', segell: 'asc', dia: 'desc' };
 const ORDRE_RJ = 'tria-ordre-rajoles';
 const ordresRj = () => { try { const v = JSON.parse(localStorage.getItem(ORDRE_RJ) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 export function ordreRajola(clau) { const n = ORDRE_NATURAL[clau]; if (!n) return null; const v = ordresRj()[clau]; return v === 'asc' || v === 'desc' ? v : n; }
