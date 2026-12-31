@@ -407,6 +407,8 @@ body[data-estil="ricard"] .canals a,
 body[data-estil="ricard"] .canals button{border-radius:12px; border-color:var(--vora)}
 body[data-estil="ricard"] .escala button{font-family:var(--titol); font-weight:700; border-radius:12px}
 /* ---------- v10 ---------- */
+/* obra XXXVI: la segona fila de botons d'un «Proper», més discreta */
+.marcador .barra-accions.segona{position:static; padding:2px 0 0}
 .marcador .barra-accions,.full .barra-accions,.superficie#s-artista .barra-accions{background:none}
 body[data-estil="ricard"] .reixa .coberta{border-radius:9px; padding:9px 9px 34px; box-shadow:0 8px 18px rgba(0,0,0,.5)}
 body[data-estil="ricard"] .reixa .coberta .t{font-size:14.5px; padding:0 26px 0 0}

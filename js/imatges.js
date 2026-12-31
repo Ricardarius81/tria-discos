@@ -106,7 +106,7 @@ export async function url(ref) {
 // Sense connexió no es marca res: no és que MusicBrainz no respongui (decisió de construcció, per ratificar).
 // Consequència dita: si MusicBrainz està caigut dies, la marca s'hi queda dies.
 export const pendents = new Set();
-const esPortadaCAA = ref => /^(release|release-group)\//.test(ref || '');
+const esPortadaCAA = ref => /^((release|release-group)\/|https:\/\/coverartarchive\.org\/)/.test(ref || '');   // obra XXXVI: també una imatge concreta
 export const TEXT_PENDENT = 'Portada pendent · MusicBrainz no respon, es tornarà a provar';
 
 // Omple totes les imatges pendents d'un tros de pantalla. Si una no arriba, treu-la i deixa el text.

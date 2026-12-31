@@ -57,6 +57,7 @@ import * as TR from './trams.js?v=1';   // obra XXXII: les obres d'un sol cos i 
 import * as CX from './caixa.js?v=1';   // obra XXXII: «És el disc 49 de la caixa»
 import * as RL from './relleu.js?v=1';   // obra XXXII: «Tens X en rotació. El traiem?»
 import * as GG from './gould.js?v=1';   // obra XXXII: la integral de Gould, un sol cop
+import * as DC from './descobreix.js?v=1';   // obra XXXVI: les portades tancades d'una caixa
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
 const $ = s => document.querySelector(s);
@@ -195,7 +196,7 @@ async function fes(fn, text, { desfes = true, abans = null, auto = false, proper
   let res;
   const rotAbans = auto || !proper ? null : PR.enRotacio(A.estat.db);   // ACT-812 (1.1): què entra en rotació amb aquest canvi
   // Les Piles (ACT-707, ACT-744): dins de cada canvi, les entrades que una escolta nova ha tret de la seva Pila.
-  const p = A.canvia(d => { res = fn(d); P.sortides(d); }, { auto });
+  const p = A.canvia(d => { res = fn(d); P.sortides(d); DC.descobreix(d); }, { auto });   // obra XXXVI: la portada d'una part s'obre quan passa a viva
   if (!auto) puntBrut = true;   // ACT-796: un canvi seu (no una lectura automàtica) pot moure Afinació
   pinta();
   if (rotAbans) { const nous = [...PR.enRotacio(A.estat.db)].filter(id => !rotAbans.has(id)), dub = nous.length ? PR.dubtesProper(A.estat.db, nous) : [];
@@ -408,7 +409,8 @@ function pintaArtista(aid) {
   const r = a.rot, pt = prs[0]?.proper_titol || null;
   const blocProper = prs.map((pr, i) => `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p>${i ? '' : `<p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>`}
         <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a>
-        <button class="bt" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
+        <button class="bt" data-posaproper="${pr.aid}">Posa'l en rotació</button></div>
+        <div class="barra-accions segona"><button class="bt discret" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
   const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
     ${!r && !pt && p ? (darrer ? `<div class="marcador"><p class="cita">L'últim que ha sonat: ${esc(darrer)}.</p><p>A «El proper de ${esc(a.nom)}» surt marcat.</p></div>`
@@ -2285,7 +2287,8 @@ function fullSegell(id) {
   const pr = s.proper_titol ? `<div class="marcador"><p class="cita">El proper: ${esc(s.proper_titol)}${s.proper_artista ? ', de ' + esc(s.proper_artista) : ''}.</p>
       <p>Quan entri en rotació, la nota s'esborra.</p>
       <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aAttrs(enllac(canal, { art: s.proper_artista || '', tit: s.proper_titol }))}>Busca'l a ${esc(nomCanal(canal))}</a>
-      <button class="bt discret" data-segtreuproper="${s.id}">Treu-lo</button></div></div>` : '';
+      <button class="bt" data-segenrotacio="${s.id}">Posa'l en rotació</button></div>
+      <div class="barra-accions segona"><button class="bt discret" data-segtreuproper="${s.id}">Treu-lo</button></div></div>` : '';
   obreFull(`<h3>${esc(s.nom)}</h3>
     <p class="subtitol">${r ? `Ara estudies ${esc(r.titol)} (${esc(r.art)}).` : s.darrer ? `L'últim que ha sonat: ${esc(s.darrer.titol)} (${esc(s.darrer.art)}).` : 'Encara no ha sonat res seu des que la màquina arrenca.'}
       ${s.n ? ` ${s.n === 1 ? 'Un disc' : s.n + ' discos'} a l'arxiu amb aquest segell.` : ''}</p>
@@ -3119,6 +3122,9 @@ document.addEventListener('click', e => {
   if (d.segpropma) { fullProperSegell(+d.segpropma); return; }
   if (d.segdesaproper) { const t_ = $('#inSegTit').value.trim(); if (!t_) { avisa('Cal el títol.'); return; }
     tancaFull(); fes(SG.posaProperSegell(+d.segdesaproper, $('#inSegArt').value.trim(), t_), `El proper: ${t_}`); return; }
+  if (d.segenrotacio) { const s = SG.segellsPreferents(db()).find(x => x.id === +d.segenrotacio); if (!s?.proper_titol) return;   // obra XXXVI
+    const a = s.proper_artista && D.trobaArtista(db(), s.proper_artista);
+    fullAfegeixDisc({ art: s.proper_artista || '', tit: s.proper_titol, canal: a ? D.canalPerDefecte(db(), a.id) : (s.rot || s.darrer)?.app_escolta || 'amazon' }); return; }
   if (d.segtreuproper) { tancaFull(); fes(SG.posaProperSegell(+d.segtreuproper, null, null), 'Nota del proper treta'); return; }
   if (d.seglogo) { $('#inLogo')?.click(); return; }
   if (d.segtreulogo) { tancaFull(); fes(SG.posaLogo(+d.segtreulogo, null), 'Logo tret'); return; }
@@ -3384,6 +3390,7 @@ async function despresDeConnectar() {
   // Obra XXXII: la integral de Gould, un sol cop.
   if (GG.calGould(db())) await fes(GG.ajustaGould, 'La caixa de Gould ja és a l\'arxiu: les French Suites en són el disc 48.', { desfes: false, auto: true });
   if (GG.calPortadaGould(db())) await fes(GG.ajustaPortadaGould, 'La portada del Mozart és al disc 49, i la caixa de Gould té la seva.', { desfes: false, auto: true });   // obra XXXIII (ACT-1134)
+  if (DC.calFundes(db())) await fes(DC.ajustaFundes, n => `Gould: ${n} portades de discos que ja has escoltat. Les altres sortiran quan els obris.`, { desfes: false, auto: true });   // obra XXXVI
   if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }

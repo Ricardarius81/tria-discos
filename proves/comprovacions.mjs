@@ -23,6 +23,7 @@ import { OBRA_XXXII } from './obraXXXII.mjs';
 import { OBRA_XXXIII } from './obraXXXIII.mjs';
 import { OBRA_XXXIV } from './obraXXXIV.mjs';
 import { OBRA_XXXV } from './obraXXXV.mjs';
+import { OBRA_XXXVI } from './obraXXXVI.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2670,6 +2671,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXXIII,   // l'obra XXXIII: la portada del disc viu d'una caixa, i «El proper de X» que es tanca (ACT-1133 a ACT-1135)
   ...OBRA_XXXIV,   // l'obra XXXIV: «Per Segell», a La Prestatgeria (ACT-1136)
   ...OBRA_XXXV,   // l'obra XXXV: la portada de la caixa, a La Prestatgeria (ACT-1139)
+  ...OBRA_XXXVI,   // l'obra XXXVI: les portades tancades d'una caixa i «Posa'l en rotació» al Proper
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
