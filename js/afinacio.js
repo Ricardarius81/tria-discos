@@ -142,7 +142,7 @@ export function llistaAfinacio(db) {
   const n = escoltesPerEdicio(db), sosp = duradesSospitoses(db);
   const out = files(db, `
     SELECT e.id, e.album_id, e.nom_edicio, e.durada_total, e.per_afinar, e.rotacio_actual,
-           COALESCE((SELECT p.portada FROM part p WHERE p.edicio_id = e.id AND p.rotacio_actual = 1), e.portada) AS portada,
+           COALESCE(e.portada, (SELECT p.portada FROM part p WHERE p.edicio_id = e.id AND p.rotacio_actual = 1)) AS portada,
            (SELECT COUNT(*) FROM edicio x WHERE x.album_id = e.album_id) AS n_edicions,
            a.titol, a.generes, a.llenguatge, a.formacio, ar.nom_canonic AS art
     FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id`)

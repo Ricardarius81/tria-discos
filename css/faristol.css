@@ -995,6 +995,7 @@ header.barra{gap:10px}
 .fd-val{flex:1; min-width:0; overflow-wrap:anywhere; font-size:14.5px}
 .fd-val.min{font-family:var(--titol); font-weight:800; font-size:19px; color:var(--accent)}
 .fd-val.falta{color:var(--taronja,#FF6B3D)}
+.fd-fila.falta{border-color:var(--taronja,#FF6B3D); background:var(--taronja-fons)}
 .fd-ed{flex:none; width:36px; height:36px; border-radius:18px; display:grid; place-items:center; color:var(--os-2); background:rgba(255,255,255,.05)}
 /* Piles: el nom obre la fitxa de la Pila. */
 .pila-nom{appearance:none; display:flex; align-items:center; gap:10px; width:100%; background:none; border:0; padding:12px 2px 8px; color:var(--os); cursor:pointer; text-align:left}

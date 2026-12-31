@@ -857,7 +857,7 @@ function pintaAgrupacions() {
   const gs = D.grupsArxiu(db());
   const filaGrup = g => {
     const m = g.membres, total = m.every(x => x.min) ? m.reduce((a, x) => a + x.min, 0) : null;
-    return `<button class="ar-fila ag-fila" data-grup="${esc(g.nom)}">${mosaic(m.map(x => x.portada).filter(Boolean), titolGrup(g.nom, m))}
+    return `<button class="ar-fila ag-fila" data-grup="${esc(g.nom)}">${mosaic(m.map(D.portadaColleccio).filter(Boolean), titolGrup(g.nom, m))}
       <span class="htxt"><span class="htit">${esc(titolGrup(g.nom, m))}</span><span class="hart">${esc([...new Set(m.map(x => x.art))].join(' · '))}</span>
         <span class="hmeta">${m.length} discos${m.some(x => x.rotacio_actual) ? ' · ' + m.filter(x => x.rotacio_actual).length + ' en rotació' : ''}</span></span>
       <span class="m">${total ? total + '′' : ''}</span></button>`;
@@ -1522,7 +1522,8 @@ const filesDades = (d, edicio) => `<div class="fitxa-dades">
     ${filaSegell(d)}</div>`;
 // Obra VIII (ACT-888): fora de la seva fitxa, el nom obre la fitxa (el segell, la del segell); el llapis, a part, el canvia.
 const filaSegell = d => { const sg = SG.segellDe(db(), d.id);
-  return `<div class="fd-fila fd-doble"><span class="fd-et">Segell</span>${sg ? `<button class="fd-val porta" data-fitxasegell="${esc(sg)}">${esc(sg)}</button>` : '<span class="fd-val">cap</span>'}
+  // ACT-1141: sense segell, la fila surt en taronja (Edició.segell buit), i tocar el text també l'edita.
+  return `<div class="fd-fila fd-doble${sg ? '' : ' falta'}"><span class="fd-et">Segell</span>${sg ? `<button class="fd-val porta" data-fitxasegell="${esc(sg)}">${esc(sg)}</button>` : `<button class="fd-val porta falta" data-segellfitxa="${d.id}">falta el segell</button>`}
     <button class="fd-ed" data-segellfitxa="${d.id}" aria-label="Canvia el segell">${LLAPIS}</button></div>`; };
 function fullFitxa(d) {
   const canal = d.app_escolta ? CANALS[d.app_escolta]?.nom || nomCanal(d.app_escolta) : (d.fisic ? 'disc físic' : '');
@@ -1982,7 +1983,7 @@ function blocEsborra(d) {
 
 // La caixa sencera a la fitxa (ACT-624): totes les parts, amb número, títol, durada i estat, i la portada de cada una.
 // L'estat surt de Part.Rotació actual (viva) i Part.Data darrera escolta (escoltada); si no, pendent.
-// La reixa i Tots els discos fan servir la portada de la part viva si en té; si no, la de la caixa.
+// La reixa fa servir la portada de la part viva si en té; La Prestatgeria, la de la caixa (ACT-1139).
 function blocParts(d) {
   return `<h3 style="margin:4px 0 8px">La caixa · ${d.parts.length} parts</h3><div class="parts-caixa">${d.parts.map(p => {
     const est = p.rotacio_actual ? ['viva', 'viva'] : p.data_darrera_escolta ? ['escoltada', ''] : ['pendent', ''];

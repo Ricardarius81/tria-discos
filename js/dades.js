@@ -380,14 +380,15 @@ export const esborraEdicio = id => db => {
 
 // ───────── La Prestatgeria · Tots els discos (ACT-622, ACT-636 i ACT-637) ─────────
 // Una fila per edició (ACT-637, opció A), amb la seva portada i la seva durada, ordenades per artista (Artista.nom_canonic),
-// títol i edició. Sense filtres (ACT-636). La portada és la mateixa que a la reixa: la de la part viva si en té (ACT-624).
+// títol i edició. Sense filtres (ACT-636). La portada d'una caixa és aquí la de la caixa, i només si no
+// en té, la de la part viva; a la reixa és al revés (ACT-1139, canvia l'ACT-624 a La Prestatgeria).
 // Una consulta sola, sense la fitxa sencera de cada disc: la fitxa es carrega en tocar la fila.
 // ACT-738: un sol comparador (localeCompare amb opcions en crea un a cada comparació: deu vegades més lent). Mateix ordre.
 const CA = new Intl.Collator('ca', { sensitivity: 'base' });
 export function totsElsDiscos(db) {
   return files(db, `
     SELECT e.id, e.album_id, e.nom_edicio, e.durada_total, e.rotacio_actual,
-           COALESCE((SELECT p.portada FROM part p WHERE p.edicio_id = e.id AND p.rotacio_actual = 1), e.portada) AS portada,
+           COALESCE(e.portada, (SELECT p.portada FROM part p WHERE p.edicio_id = e.id AND p.rotacio_actual = 1)) AS portada,
            (SELECT COUNT(*) FROM part p WHERE p.edicio_id = e.id) AS n_parts,
            (SELECT COUNT(*) FROM edicio x WHERE x.album_id = e.album_id) AS n_edicions,
            a.titol, ar.nom_canonic AS art, ar.variants
@@ -399,6 +400,8 @@ export function totsElsDiscos(db) {
 // ───────── La Prestatgeria · Agrupacions: els grups (§7.5) ─────────
 // Tots els grups de l'arxiu (Àlbum.Conjunt amb dos àlbums o més), en rotació o no. L'ordre és el mateix que el de les
 // llistes (ACT-635): el que ha sonat o s'ha obert més recentment, primer (decisió de construcció de Claude, per ratificar).
+// La portada d'un disc a La Prestatgeria (ACT-1139): la de l'edició, i si no en té, la que es pinta a la reixa.
+export const portadaColleccio = d => d.portada_edicio || d.portada;
 export function grupsArxiu(db) {
   const noms = files(db, 'SELECT conjunt, COUNT(*) AS n FROM album WHERE conjunt IS NOT NULL GROUP BY conjunt HAVING n > 1').map(r => r.conjunt);
   // ACT-792: per l'última escolta de qualsevol dels seus discos (Escolta.data_hora), no per la Data de referència de rotació

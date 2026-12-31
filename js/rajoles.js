@@ -37,8 +37,8 @@ const llista = s => { try { const v = JSON.parse(s || '[]'); return Array.isArra
 export const RAJOLES = [
   { clau: 'tots', nom: 'Tots' }, { clau: 'artista', nom: 'Per Artista' }, { clau: 'album', nom: 'Per Àlbum' },
   { clau: 'genere', nom: 'Per Gènere' }, { clau: 'any', nom: 'Per Any' }, { clau: 'escoltes', nom: 'Per Escoltes' },
-  { clau: 'durada', nom: 'Per Durada' }, { clau: 'estrena', nom: 'Sense estrenar' }, { clau: 'nota', nom: 'Per nota' },
-  { clau: 'canal', nom: 'Per canal' }, { clau: 'segell', nom: 'Per Segell' }, { clau: 'atzar', nom: 'A l\'atzar' }, { clau: 'dia', nom: 'Tal dia com avui' }
+  { clau: 'durada', nom: 'Per Durada' }, { clau: 'estrena', nom: 'Sense Estrenar' }, { clau: 'nota', nom: 'Per Nota' },
+  { clau: 'canal', nom: 'Per Canal' }, { clau: 'segell', nom: 'Per Segell' }, { clau: 'atzar', nom: 'A l\'Atzar' }, { clau: 'dia', nom: 'Tal Dia com Avui' }
 ];
 export const esRajola = k => RAJOLES.some(r => r.clau === k);
 
