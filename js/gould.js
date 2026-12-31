@@ -127,3 +127,24 @@ export const ajustaPortadaGould = db => {
   db.run("UPDATE edicio SET portada = ?, portada_origen = 'triada' WHERE id = ?", ['release/' + RELEASE, x.id]);
   db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_PORTADA, JSON.stringify({ data: new Date().toISOString() })]);
 };
+
+// Obra XXXVIII (ACT-1151, ACT-1155): del llibret (31-12), el 80 dura 50:50 i el 81, 37:29; amb ells la caixa fa 3647' (3559 + 88:19) i ja no és
+// provisional. I els noms: el ▶ busca artista + Part.nom (titPlay, caixa.js), i els dels lloms del 79, el 80, el 81 i nou més no trobaven el seu
+// disc a l'streaming (provat a Apple Music, un per un). Passen a dir-se com allà. Només es canvia el que encara és com va entrar. Un sol cop.
+export const AJUST_FINAL = 'ajust-gould-final-xxxviii';
+const NOMS = { 54: 'Bach: The Three Sonatas for Viola da Gamba and Keyboard, BWV 1027-1029',
+  59: 'Bach: The Six Sonatas for Violin and Keyboard, BWV 1014-1019 — disc 1 de 2', 60: 'Bach: The Six Sonatas for Violin and Keyboard, BWV 1014-1019 — disc 2 de 2',
+  61: 'Bach: The English Suites Nos. 1-6, BWV 806-811 — disc 1 de 2', 62: 'Bach: The English Suites Nos. 1-6, BWV 806-811 — disc 2 de 2',
+  63: 'Sibelius: Three Sonatines, Op. 67 & Three Lyric Pieces, Op. 41', 66: 'Bach: Toccatas Vol. 1, BWV 910, 912 & 913', 67: 'Bach: Toccatas Vol. 2, BWV 911 & 914-916',
+  77: 'Beethoven: Piano Sonatas No. 12, Op. 26 & No. 13, Op. 27, No. 1', 79: 'Glenn Gould: Concert Dropout',
+  80: 'Glenn Gould Discusses His Goldberg Variations with Tim Page', 81: 'Glenn Gould über Johann Sebastian Bach' };
+const laCaixa = db => fila(db, `SELECT e.id FROM edicio e JOIN album a ON a.id = e.album_id JOIN artista ar ON ar.id = a.artista_id
+  WHERE ar.nom_canonic = 'Glenn Gould' AND a.titol = ? AND (SELECT COUNT(*) FROM part p WHERE p.edicio_id = e.id) = 81 LIMIT 1`, [TITOL])?.id;
+export const calFinalGould = db => !fila(db, 'SELECT 1 AS x FROM meta WHERE clau = ?', [AJUST_FINAL]) && !!laCaixa(db);
+export const ajustaFinalGould = db => {
+  const id = laCaixa(db); if (!id) return;
+  for (const [n, min] of [[80, 51], [81, 37]]) db.run('UPDATE part SET durada = ? WHERE edicio_id = ? AND numero = ? AND durada IS NULL', [min, id, n]);
+  db.run('UPDATE edicio SET durada_total = 3647 WHERE id = ? AND durada_total = 3559', [id]);
+  for (const [n, nom] of Object.entries(NOMS)) db.run('UPDATE part SET nom = ? WHERE edicio_id = ? AND numero = ? AND nom = ?', [nom, id, +n, DISCOS[n - 1][0]]);
+  db.run('INSERT OR REPLACE INTO meta (clau, valor) VALUES (?, ?)', [AJUST_FINAL, JSON.stringify({ data: new Date().toISOString(), edicio: id })]);
+};

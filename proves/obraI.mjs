@@ -81,7 +81,8 @@ export const OBRA_I = [
     const obre = async () => { await obreFitxa(pagina, id); await pagina.click(`#full [data-segellfitxa="${id}"]`); await pagina.waitForSelector('#selSegFitxa'); };
     await obre();
     const ops = await pagina.locator('#selSegFitxa option').allInnerTexts(), prefs = consulta('SELECT nom FROM segell_preferent ORDER BY ordre, id').map(r => r.nom);
-    igual(JSON.stringify(ops.slice(1, 1 + prefs.length)), JSON.stringify(prefs), 'primer, els preferents (segell_preferent.nom)');
+    // ACT-1158 (obra XXXVIII, 31-12): els preferents, per ordre alfabètic i amb l'estrella; abans, en l'ordre de la llista i sense marca.
+    igual(JSON.stringify(ops.slice(1, 1 + prefs.length)), JSON.stringify([...prefs].sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' })).map(n => '★ ' + n)), 'primer, els preferents (segell_preferent.nom)');
     igual(ops.slice(1 + prefs.length, -1).filter(o => o === 'Segell Només Arxiu').length, 1, 'després, un segell que només és a l\'arxiu (Edició.segell), un sol cop');
     await pagina.selectOption('#selSegFitxa', 'Sonic Pieces'); await pagina.click(`#full [data-desasegellfitxa="${id}"]`); await esperaDesat();
     igual(consulta(`SELECT segell FROM edicio WHERE id = ${id}`)[0].segell, 'Sonic Pieces', 'Edició.segell triat del desplegable');

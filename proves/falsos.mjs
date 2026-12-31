@@ -92,7 +92,7 @@ export const GSI_FALS = `window.google = { accounts: { oauth2: { initTokenClient
 // com sempre, perquè la sonda de portades i fotos no canviï de comportament.
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 export class FontsFalses {
-  constructor() { this.actiu = false; this.wp = { cerques: {}, pagines: {}, extractes: {} }; this.mb = { artistes: {}, grups: {}, releases: {}, cerquesRelease: {}, segells: {} }; this.discogs = {}; this.caa = {}; this.crides = []; }
+  constructor() { this.actiu = false; this.wp = { cerques: {}, pagines: {}, extractes: {} }; this.mb = { artistes: {}, grups: {}, releases: {}, cerquesRelease: {}, segells: {}, perGrup: {} }; this.discogs = {}; this.caa = {}; this.crides = []; }
   async atén(route) {
     if (!this.actiu) return false;
     const u = new URL(route.request().url()), q = u.searchParams;
@@ -140,6 +140,11 @@ export class FontsFalses {
         const e = Object.values(this.mb.segells).find(x => x.id === q.get('label')); if (!e) return false;
         const off = +q.get('offset') || 0; this.crides.push('mb edicions del segell ' + e.id);
         await json({ 'release-count': e.releases.length, releases: e.releases.slice(off, off + 100) }); return true;
+      }
+      // Obra XXXVIII: les edicions d'un àlbum amb els seus segells (release-group + inc=labels).
+      if (u.pathname === '/ws/2/release' && this.mb.perGrup[q.get('release-group')]) {
+        const l = this.mb.perGrup[q.get('release-group')]; this.crides.push('mb edicions del grup ' + q.get('release-group'));
+        await json({ 'release-count': l.length, releases: l }); return true;
       }
       if (u.pathname === '/ws/2/artist/') {
         const s = q.get('query') || '', k = Object.keys(this.mb.artistes).find(k => s.includes('"' + k + '"'));

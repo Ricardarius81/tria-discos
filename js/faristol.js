@@ -409,9 +409,9 @@ function pintaArtista(aid) {
   const prs = AB.propersDelAbast(db(), a.id);
   const r = a.rot, pt = prs[0]?.proper_titol || null;
   const blocProper = prs.map((pr, i) => `<div class="marcador"><p class="cita">El proper: ${esc(pr.proper_titol)}${pr.aid !== a.id ? ` <small>· ${esc(pr.nom)}</small>` : ''}.</p>${i ? '' : `<p>Quan aquest disc entri en rotació, aquesta nota s'esborra. Si n'entra un altre seu, la nota s'espera.</p>`}
-        <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a>
-        <button class="bt" data-posaproper="${pr.aid}">Posa'l en rotació</button></div>
-        <div class="barra-accions segona"><button class="bt discret" data-properde="${a.id}">Canvia'l</button><button class="bt discret" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
+        <div class="proper-botons"><a class="bt principal" ${aProper(pr)} data-escproper="${pr.aid}">Escoltar ara</a>
+        <button class="bt" data-posaproper="${pr.aid}">Posa'l en rotació</button>
+        <button class="bt menor" data-properde="${a.id}">Canvia'l</button><button class="bt menor" data-treuproper="${pr.aid}">Treu-lo</button></div></div>`).join('');
   const darrer = !r && !pt && p ? PR.darrerQueHaSonat(db(), a.id) : null;
   const cos = `${r ? `<div class="marcador ${r.portada ? 'amb-cob' : ''}">${r.portada ? `<span class="cob-fila">${IMG(r.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(r.titol)}.</p><p>És a En Rotació.</p></div></div>` : ''}${blocProper}
     ${!r && !pt && p ? (darrer ? `<div class="marcador"><p class="cita">L'últim que ha sonat: ${esc(darrer)}.</p><p>A «El proper de ${esc(a.nom)}» surt marcat.</p></div>`
@@ -1127,7 +1127,7 @@ function blocNou(x) {
       <button class="${pr ? 'principal' : ''}" data-sfnou="${esc(x.clau)}|rotacio">Desa'l i posa'l en rotació</button>
       ${q.nom === AA.VARIOUS || (a && D.preferents(db()).some(p => p.artista_id === a.id)) ? '' : `<button class="${pref ? 'triat' : ''}" data-sfnoupref="${esc(x.clau)}">${pref ? '✓ ' : ''}Afegeix l'artista a preferents</button>`}
     </div>
-    <div class="sf-peu"><button class="sf-link" data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}${seus ? ` <small>· en tens ${seus} d'aquest artista</small>` : ''}</button>${CS.ignora('n:' + esc(x.clau), estat.sfIgn === 'n:' + x.clau)}</div>
+    <div class="sf-peu"><div class="sf-chips"><button data-sdobre="k:${esc(x.clau)}">${SD.etiqueta(1)}${seus ? ` <small><i>· </i>en tens ${seus} d'aquest artista</small>` : ''}</button></div>${CS.ignora('n:' + esc(x.clau), estat.sfIgn === 'n:' + x.clau)}</div>
     ${estat.sfIgn === 'n:' + x.clau ? CS.menu(IG.deNou(db(), x, q.proposta, esc)) : ''}</div>`;
 }
 // La clau d'un disc d'una targeta, tal com la fan servir la pregunta 2 i el disc nou.
@@ -2288,9 +2288,9 @@ function fullSegell(id) {
   const canal = ref?.app_escolta || 'amazon';
   const pr = s.proper_titol ? `<div class="marcador"><p class="cita">El proper: ${esc(s.proper_titol)}${s.proper_artista ? ', de ' + esc(s.proper_artista) : ''}.</p>
       <p>Quan entri en rotació, la nota s'esborra.</p>
-      <div class="barra-accions" style="position:static;padding:4px 0 0"><a class="bt principal" ${aAttrs(enllac(canal, { art: s.proper_artista || '', tit: s.proper_titol }))}>Busca'l a ${esc(nomCanal(canal))}</a>
-      <button class="bt" data-segenrotacio="${s.id}">Posa'l en rotació</button></div>
-      <div class="barra-accions segona"><button class="bt discret" data-segtreuproper="${s.id}">Treu-lo</button></div></div>` : '';
+      <div class="proper-botons"><a class="bt principal" ${aAttrs(enllac(canal, { art: s.proper_artista || '', tit: s.proper_titol }))}>Busca'l a ${esc(nomCanal(canal))}</a>
+      <button class="bt" data-segenrotacio="${s.id}">Posa'l en rotació</button>
+      <button class="bt menor sol" data-segtreuproper="${s.id}">Treu-lo</button></div></div>` : '';
   obreFull(`<h3>${esc(s.nom)}</h3>
     <p class="subtitol">${r ? `Ara estudies ${esc(r.titol)} (${esc(r.art)}).` : s.darrer ? `L'últim que ha sonat: ${esc(s.darrer.titol)} (${esc(s.darrer.art)}).` : 'Encara no ha sonat res seu des que la màquina arrenca.'}
       ${s.n ? ` ${s.n === 1 ? 'Un disc' : s.n + ' discos'} a l'arxiu amb aquest segell.` : ''}</p>
@@ -2336,20 +2336,20 @@ function fullAfegeixSegell() {
 // edició, i la casella «i fes-lo preferent» a més el crea a segell_preferent (entra a dalt). Consequència acceptada: un segell
 // no preferent pot quedar escrit de dues maneres en discos diferents sense avís.
 function fullSegellFitxa(id, delLlista = false) {   // delLlista: s'ha obert des de L'Afinació i, en desar, s'hi queda (obra XXXVII)
-  const sg = SG.segellDe(db(), id) || '', prefs = SG.nomsPreferents(db());
+  const sg = SG.segellDe(db(), id) || '', prefs = SG.preferentsAZ(db());   // ACT-1158: A-Z i amb ★; l'ordre de la seva llista no canvia
   const altres = SG.altresSegells(db()), casa = prefs.find(n => E.norm(n) === E.norm(sg)), seu = casa || altres.find(n => E.norm(n) === E.norm(sg));   // obra XXXII: també els que no són preferents
   obreFull(`<h3>Segell</h3>
     <p>El de l'edició. Mai el posa la màquina per deducció: tu, o la tasca de Bandcamp quan la pàgina és la d'un segell.</p>
     <label class="camp"><span>Segell</span><select id="selSegFitxa">
       <option value=""${!sg ? ' selected' : ''}>— falta —</option>
-      ${[...prefs, ...altres, ...SG.ESTATS].map(n => `<option value="${esc(n)}"${n === seu || n === sg ? ' selected' : ''}>${esc(n)}</option>`).join('')}
+      ${[...prefs, ...altres, ...SG.ESTATS].map((n, i) => `<option value="${esc(n)}"${n === seu || n === sg ? ' selected' : ''}>${i < prefs.length ? '★ ' : ''}${esc(n)}</option>`).join('')}
       <option value="__altre">Un altre…</option></select></label>
     <div id="segAltre" hidden>
       <label class="camp"><span>Un altre</span><input id="inSegFitxa" type="text" autocomplete="off" value=""></label></div>
     <div id="segPref"${sg && !casa && !SG.esEstat(sg) ? '' : ' hidden'}>
       <label class="camp" style="display:flex;gap:8px;align-items:center"><input id="chkSegPref" type="checkbox"><span>i fes-lo preferent <small>entra a dalt de Segells Preferents</small></span></label>
     </div>
-    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desasegellfitxa="${id}"${delLlista ? ' data-dellista="1"' : ''}>Desa'l</button></div>`);
+    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desasegellfitxa="${id}"${delLlista ? ' data-dellista="1"' : ''}>Desa'l</button></div>`, delLlista);   // des de la llista, a pantalla completa com des de la fitxa: a mitja, la fulla tallava el desplegable
   $('#selSegFitxa').onchange = e => { const a = e.target.value === '__altre'; $('#segAltre').hidden = !a; $('#segPref').hidden = !a && (!e.target.value || prefs.includes(e.target.value) || SG.esEstat(e.target.value)); if (a) setTimeout(() => $('#inSegFitxa')?.focus(), 30); };
   if (!delLlista) tornaA(id);
 }
@@ -3396,6 +3396,7 @@ async function despresDeConnectar() {
   if (GG.calPortadaGould(db())) await fes(GG.ajustaPortadaGould, 'La portada del Mozart és al disc 49, i la caixa de Gould té la seva.', { desfes: false, auto: true });   // obra XXXIII (ACT-1134)
   if (SA.calProjekt(db())) await fes(SA.ajustaProjekt, '«Projekt Records» ara es diu «Projekt», com a MusicBrainz.', { desfes: false, auto: true });   // obra XXXVII
   if (DC.calFundes(db())) await fes(DC.ajustaFundes, n => `Gould: ${n} portades de discos que ja has escoltat. Les altres sortiran quan els obris.`, { desfes: false, auto: true });   // obra XXXVI
+  if (GG.calFinalGould(db())) await fes(GG.ajustaFinalGould, 'Gould: els discos 80 i 81 ja tenen durada, i dotze es diuen com a l\'streaming.', { desfes: false, auto: true });   // obra XXXVIII
   if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
     try { await A.copiaAlDrive('abans del car pendent del 30-10'); }

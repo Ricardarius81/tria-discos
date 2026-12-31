@@ -74,6 +74,7 @@ export const afegeixSegell = nom => db => {
 };
 // ACT-836 (d): els noms dels Segells Preferents, en l'ordre de la llista, per al desplegable de la fitxa.
 export const nomsPreferents = db => files(db, 'SELECT nom FROM segell_preferent ORDER BY ordre, id').map(r => r.nom);
+export const preferentsAZ = db => nomsPreferents(db).sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' }));   // ACT-1158
 // Els altres segells que ja porta algun disc (Edició.segell), per ordre alfabètic i sense repetir-ne cap: el segon disc de Black Knoll
 // Editions no l'ha de tornar a escriure (obra XXXII, 30-12).
 export function altresSegells(db) {

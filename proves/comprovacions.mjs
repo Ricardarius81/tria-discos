@@ -25,6 +25,7 @@ import { OBRA_XXXIV } from './obraXXXIV.mjs';
 import { OBRA_XXXV } from './obraXXXV.mjs';
 import { OBRA_XXXVI } from './obraXXXVI.mjs';
 import { OBRA_XXXVII } from './obraXXXVII.mjs';
+import { OBRA_XXXVIII } from './obraXXXVIII.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2677,6 +2678,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXXV,   // l'obra XXXV: la portada de la caixa, a La Prestatgeria (ACT-1139)
   ...OBRA_XXXVI,   // l'obra XXXVI: les portades tancades d'una caixa i «Posa'l en rotació» al Proper
   ...OBRA_XXXVII,   // l'obra XXXVII: els discos sense segell, a L'Afinació
+  ...OBRA_XXXVIII,  // l'obra XXXVIII: Gould (79 a 81), els quatre botons del proper, els segells per l'àlbum i el seu desplegable
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

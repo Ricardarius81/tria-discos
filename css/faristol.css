@@ -407,8 +407,6 @@ body[data-estil="ricard"] .canals a,
 body[data-estil="ricard"] .canals button{border-radius:12px; border-color:var(--vora)}
 body[data-estil="ricard"] .escala button{font-family:var(--titol); font-weight:700; border-radius:12px}
 /* ---------- v10 ---------- */
-/* obra XXXVI: la segona fila de botons d'un «Proper», més discreta */
-.marcador .barra-accions.segona{position:static; padding:2px 0 0}
 .marcador .barra-accions,.full .barra-accions,.superficie#s-artista .barra-accions{background:none}
 body[data-estil="ricard"] .reixa .coberta{border-radius:9px; padding:9px 9px 34px; box-shadow:0 8px 18px rgba(0,0,0,.5)}
 body[data-estil="ricard"] .reixa .coberta .t{font-size:14.5px; padding:0 26px 0 0}
@@ -1347,3 +1345,15 @@ body:not(:has(#full.obert.complet)) .avis.a-dalt.petit button{font-size:12px; pa
 .sf-caixa .sf-pre{margin:8px 0 4px}
 .encaix{color:var(--accent); font-weight:700}
 .fitxa-trams{line-height:1.7; margin:0 0 6px}
+
+/* ---------- obra XXXVIII (31-12) ---------- */
+/* Els botons del Proper (ACT-1156): dues columnes iguals; «Canvia'l» i «Treu-lo», també botons, un punt més apagats. */
+.proper-botons{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; padding-top:4px}
+.proper-botons .bt{width:100%; min-height:44px; padding-left:8px; padding-right:8px; text-align:center; line-height:1.2}
+.proper-botons .bt.menor{background:var(--fons-3); border-color:var(--vora); color:var(--os-2)}
+.proper-botons .bt.sol{grid-column:1 / -1}
+/* «És d'un disc que ja tinc», a la targeta de disc nou: un botó com els altres (ACT-1159). */
+.sf-peu .sf-chips{flex:1 1 auto; min-width:0}
+.sf-peu .sf-chips button{text-align:left; min-height:38px}
+.sf-peu .sf-chips small{display:block; font-size:12px; color:var(--os-2)}
+.sf-peu .sf-chips small i{font-size:0}   /* el punt només és per a qui ho llegeix en veu alta: a la vista, el text va a sota */
