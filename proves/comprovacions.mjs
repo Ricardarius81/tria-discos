@@ -26,6 +26,7 @@ import { OBRA_XXXV } from './obraXXXV.mjs';
 import { OBRA_XXXVI } from './obraXXXVI.mjs';
 import { OBRA_XXXVII } from './obraXXXVII.mjs';
 import { OBRA_XXXVIII } from './obraXXXVIII.mjs';
+import { OBRA_XXXIX } from './obraXXXIX.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2679,6 +2680,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXXVI,   // l'obra XXXVI: les portades tancades d'una caixa i «Posa'l en rotació» al Proper
   ...OBRA_XXXVII,   // l'obra XXXVII: els discos sense segell, a L'Afinació
   ...OBRA_XXXVIII,  // l'obra XXXVIII: Gould (79 a 81), els quatre botons del proper, els segells per l'àlbum i el seu desplegable
+  ...OBRA_XXXIX,  // l'obra XXXIX: els segells proposats, amb un MusicBrainz que falla
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },
