@@ -686,6 +686,15 @@ body[data-estil="ricard"] .full.complet{border-radius:0}
 .gen-triat button{border:1px dashed var(--vora-2); background:none; color:var(--os-2); border-radius:14px; padding:4px 10px; font:13px var(--sans); cursor:pointer}
 .gen-eix{margin:12px 0 8px; font:700 11px var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--os-3)}
 .afi-motiu{color:var(--accent)}
+/* obra XXXVII: els discos sense segell, amb el proposat a sota de la fila */
+#afiSegells .ag-cap{margin-top:30px}
+#afiSegells .subtitol{margin:0 0 6px}
+.afi-segell{border-bottom:1px solid var(--vora); padding:0 0 12px}
+.afi-segell .ar-fila{border-bottom:0; padding-bottom:6px}
+.afi-segell .sf-chips{padding-left:62px}
+.afi-segell.curta{display:flex; align-items:center; padding:0}
+.afi-segell.curta .ar-fila{flex:1; min-width:0; padding-bottom:8px}
+.afi-segell.curta .sf-chips{flex:none; padding-left:0}
 .avis-caixa{border-left:3px solid var(--accent); padding:4px 0 4px 10px; color:var(--os)}
 .part-fila.tria-part{width:100%; background:none; border:0; border-bottom:1px solid var(--vora); text-align:left; color:var(--os); cursor:pointer; font:14px var(--sans)}
 .part-fila.tria-part .mini{display:grid; place-items:center; font:700 14px var(--sans); color:var(--os-2)}

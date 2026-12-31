@@ -9,6 +9,7 @@
 //   mòbil (localStorage), fora de l'arxiu; només Manual es pot arrossegar.
 import { totsElsDiscos } from './dades.js?v=25';
 import { escoltesPerEdicio } from './afinacio.js?v=4';
+import { esEstat } from './segells.js?v=1';
 import { SQL_COMPTA } from './escoltes.js?v=16';
 
 const files = (db, sql, p = []) => {
@@ -76,7 +77,7 @@ function base(db) {
       if (x.estrena === 'Sense estrenar') c.estrena++; if (x.nota != null) c.nota++; if (x.canal) c.canal++;
     }
     const des = files(db, 'SELECT MIN(data_hora) AS d FROM escolta')[0]?.d || null, sg = segells(db, files_);
-    c.segell = sg.length;
+    c.segell = sg.filter(s => !s.estat).length;
     return { files: files_, c, des, sg };
   });
 }
@@ -88,8 +89,8 @@ function segells(db, fs) {
   const m = new Map(), sec = k => { if (!m.has(k)) m.set(k, { noms: new Map(), pref: null, files: [] }); return m.get(k); };
   for (const r of files(db, 'SELECT nom FROM segell_preferent ORDER BY ordre, id')) if (normP(r.nom)) sec(normP(r.nom)).pref ||= r.nom;
   for (const x of fs) { const k = normP(x.segell); if (!k) continue; const s = sec(k); s.noms.set(x.segell, (s.noms.get(x.segell) || 0) + 1); s.files.push({ ...x, cerca: x.cerca + ' ' + k }); }
-  return [...m.values()].map(s => { const nom = s.pref || [...s.noms].sort((a, b) => b[1] - a[1])[0][0]; return { titol: nom, clau: nom, pref: !!s.pref, files: s.files }; })
-    .sort((a, b) => CA.compare(a.titol, b.titol));
+  return [...m.values()].map(s => { const nom = s.pref || [...s.noms].sort((a, b) => b[1] - a[1])[0][0]; return { titol: nom, clau: nom, pref: !!s.pref, estat: esEstat(nom), files: s.files }; })
+    .sort((a, b) => a.estat - b.estat || CA.compare(a.titol, b.titol));   // obra XXXVII: «Autoeditat» i «Desconegut», al final
 }
 
 // Tal dia com avui: les escoltes que compten d'aquest dia i mes, d'anys anteriors. Una fila per disc i any.
@@ -169,7 +170,8 @@ export function ordreRajola(clau) { const n = ORDRE_NATURAL[clau]; if (!n) retur
 export function posaOrdreRajola(clau, v) { if (!ORDRE_NATURAL[clau]) return; try { localStorage.setItem(ORDRE_RJ, JSON.stringify({ ...ordresRj(), [clau]: v })); } catch {} }
 export function ordena(ss, clau, ordre = ordreRajola(clau)) {
   if (!ordre || ordre === ORDRE_NATURAL[clau]) return ss;
-  return [...ss].reverse().map(s => ({ ...s, files: [...s.files].reverse(), ...(s.tambe ? { tambe: [...s.tambe].reverse() } : {}) }));
+  const r = [...ss].reverse().map(s => ({ ...s, files: [...s.files].reverse(), ...(s.tambe ? { tambe: [...s.tambe].reverse() } : {}) }));
+  return clau === 'segell' ? r.sort((a, b) => a.estat - b.estat) : r;   // obra XXXVII: «Autoeditat» i «Desconegut», al final en tots dos ordres
 }
 
 // ───────── l'ordre dels Artistes Preferents (ACT-775) ─────────

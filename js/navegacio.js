@@ -7,6 +7,7 @@
 // - ACT-691 i ACT-692: tornar d'una subpantalla (la fitxa d'un preferent, la safata) torna a la mateixa alçada.
 // - ACT-769: el punt taronja de L'Afinació, encès sempre que la llista (afinacio.js, llistaAfinacio) no és buida.
 import * as F from './afinacio.js?v=4';
+import { enFalten } from './segellsafi.js?v=1';
 
 export const TRENTA_MINUTS = 30 * 60e3;   // ACT-918 (abans 15, ACT-770): xifra de Ricard, sense calibrar
 const PANTALLA = 'tria-pantalla', APARADOR = 'tria-aparador';
@@ -39,4 +40,4 @@ export function tornaAlcada(clau, on) {
   return true;
 }
 
-export const hiHaPerAfinar = db => { const { marcats, resta } = F.llistaAfinacio(db); return marcats.length + resta.length > 0; };
+export const hiHaPerAfinar = db => { const { marcats, resta } = F.llistaAfinacio(db); return marcats.length + resta.length > 0 || enFalten(db); };   // obra XXXVII: també els discos sense segell

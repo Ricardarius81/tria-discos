@@ -24,6 +24,7 @@ import { OBRA_XXXIII } from './obraXXXIII.mjs';
 import { OBRA_XXXIV } from './obraXXXIV.mjs';
 import { OBRA_XXXV } from './obraXXXV.mjs';
 import { OBRA_XXXVI } from './obraXXXVI.mjs';
+import { OBRA_XXXVII } from './obraXXXVII.mjs';
 import { OBRA_IV } from './obraIV.mjs';
 import { OBRA_V } from './obraV.mjs';
 import { OBRA_VI } from './obraVI.mjs';
@@ -2323,6 +2324,9 @@ export const COMPROVACIONS = [
   { nom: 'còpia (ACT-750 e): uns 10 s després d\'obrir, mai amb una fulla oberta; La Cabina diu «Fent la còpia…»; la parella entra junta, i una meitat vella va a la paperera', sintetic: true, async fes({ pagina, drive, context }) {
     const avui = new Date().toISOString().slice(0, 10);
     const copiesAvui = () => [...drive.fitxers.values()].filter(f => !f.trashed && f.name.includes('· còpia de seguretat ' + avui));
+    // La còpia que l'app fa en obrir el bloc puja dues meitats: s'espera que hagi acabat, perquè la segona no arribi després de llençar la primera i
+    // sembli feta abans d'hora (causa trobada a l'ACT-1146; corregida amb l'OK de Ricard, ACT-1148). El que es mira no canvia.
+    await espera(() => copiesAvui().length === 2, 'la còpia de l\'obertura no ha acabat', 15000);
     for (const f of copiesAvui()) f.trashed = true;   // que avui encara no n'hi hagi cap
     // una meitat d'una còpia de fa tres dies (l'Excel no va arribar): no compta i va a la paperera
     const fa3 = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
@@ -2672,6 +2676,7 @@ export const COMPROVACIONS = [
   ...OBRA_XXXIV,   // l'obra XXXIV: «Per Segell», a La Prestatgeria (ACT-1136)
   ...OBRA_XXXV,   // l'obra XXXV: la portada de la caixa, a La Prestatgeria (ACT-1139)
   ...OBRA_XXXVI,   // l'obra XXXVI: les portades tancades d'una caixa i «Posa'l en rotació» al Proper
+  ...OBRA_XXXVII,   // l'obra XXXVII: els discos sense segell, a L'Afinació
 
   // ───────── el que no ha de passar mai ─────────
   { bloc: 'obra 4: Parsifal, les òperes per actes (ACT-777)' },

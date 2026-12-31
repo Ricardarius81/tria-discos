@@ -25,6 +25,10 @@ const files = (db, sql, p = []) => {
 const un = (db, sql, p = []) => files(db, sql, p)[0] || null;
 const llista = s => { try { const v = s ? JSON.parse(s) : []; return Array.isArray(v) ? v : [String(v)]; } catch { return s ? [String(s)] : []; } };
 
+// Obra XXXVII: dos estats d'Edició.segell que no són un segell. «Autoeditat»: no en té. «Desconegut»: l'he buscat i no surt.
+export const AUTOEDITAT = 'Autoeditat', DESCONEGUT = 'Desconegut', ESTATS = [AUTOEDITAT, DESCONEGUT];
+export const esEstat = nom => ESTATS.some(x => norm(x) === norm(nom));
+
 // El número de catàleg: el de darrere de qualsevol prefix.
 export function numeroCataleg(c) {
   const m = String(c ?? '').match(/(\d+)\D*$/);
@@ -62,6 +66,7 @@ export function edicionsDeSegellsPreferents(db) {
 
 export const afegeixSegell = nom => db => {
   nom = String(nom || '').trim(); if (!nom) return { error: 'Escriu el nom del segell.' };
+  if (esEstat(nom)) return { error: `«${nom}» no és un segell.` };
   if (files(db, 'SELECT nom FROM segell_preferent').some(r => norm(r.nom) === norm(nom))) return { error: `${nom} ja és a Segells Preferents.` };
   const o = (un(db, 'SELECT MIN(ordre) AS m FROM segell_preferent')?.m ?? 1) - 1;   // entra a dalt, com els artistes nous (14-10, opció A)
   db.run('INSERT INTO segell_preferent (nom, ordre, data_alta) VALUES (?, ?, ?)', [nom, o, new Date().toISOString()]);
@@ -72,7 +77,7 @@ export const nomsPreferents = db => files(db, 'SELECT nom FROM segell_preferent 
 // Els altres segells que ja porta algun disc (Edició.segell), per ordre alfabètic i sense repetir-ne cap: el segon disc de Black Knoll
 // Editions no l'ha de tornar a escriure (obra XXXII, 30-12).
 export function altresSegells(db) {
-  const vist = new Set(nomsPreferents(db).map(norm));
+  const vist = new Set([...nomsPreferents(db), ...ESTATS].map(norm));
   return files(db, "SELECT TRIM(segell) AS nom FROM edicio WHERE TRIM(COALESCE(segell, '')) <> '' ORDER BY id").map(r => r.nom)
     .filter(n => { const k = norm(n); if (vist.has(k)) return false; vist.add(k); return true; }).sort((a, b) => a.localeCompare(b, 'ca', { sensitivity: 'base' }));
 }
@@ -88,7 +93,8 @@ export const releaseDeLEdicio = (db, edicioId) => un(db, `SELECT p.caa_release_m
 // 7.2: el segell de MusicBrainz entra sol només si ve de l'edició exacta i l'edició no en té cap.
 export const segellDeMB = (edicioId, release, mb) => db => {
   if (!mb?.segell || !release || mb.release !== release) return false;
-  db.run("UPDATE edicio SET segell = ? WHERE id = ? AND (segell IS NULL OR segell = '')", [mb.segell, edicioId]);
+  const nom = /^\[no label\]$/i.test(mb.segell) ? AUTOEDITAT : mb.segell; if (/^\[.*\]$/.test(nom)) return false;   // obra XXXVII: «[no label]» no és un nom
+  db.run("UPDATE edicio SET segell = ? WHERE id = ? AND (segell IS NULL OR segell = '')", [nom, edicioId]);
   return true;
 };
 // El segell d'una edició (Edició.segell), tal com és escrit.

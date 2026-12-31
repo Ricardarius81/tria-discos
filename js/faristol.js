@@ -57,6 +57,7 @@ import * as TR from './trams.js?v=1';   // obra XXXII: les obres d'un sol cos i 
 import * as CX from './caixa.js?v=1';   // obra XXXII: «És el disc 49 de la caixa»
 import * as RL from './relleu.js?v=1';   // obra XXXII: «Tens X en rotació. El traiem?»
 import * as GG from './gould.js?v=1';   // obra XXXII: la integral de Gould, un sol cop
+import * as SA from './segellsafi.js?v=1';   // obra XXXVII: els discos sense segell, a L'Afinació
 import * as DC from './descobreix.js?v=1';   // obra XXXVI: les portades tancades d'una caixa
 import * as FT from './filtretemps.js?v=1';   // obra XV: el filtre de temps (ACT-1046)   // obra X b: «Divideix en parts» per pistes (ACT-973) i la casella Membres (ACT-977)
 
@@ -445,7 +446,7 @@ function pintaSegellA(nom) {
     <div class="cap-artista centrada cap-segell">${fonsCap(s.logo || s.rot?.portada || null)}
       ${s.sid ? `<button class="retrat-gran segell${s.logo ? ' logo' : ''}" data-segell="${s.sid}" aria-label="El logo i el proper de ${esc(s.nom)}">${esc(inicials(s.nom))}${s.logo ? IMG(s.logo) : ''}</button>`
               : `<span class="retrat-gran segell">${esc(inicials(s.nom))}</span>`}
-      <div><h1>${esc(s.nom)}</h1>${estrella('estrellaseg', s.nom, !!s.sid, s.nom)}</div>
+      <div><h1>${esc(s.nom)}</h1>${SG.esEstat(s.nom) ? '' : estrella('estrellaseg', s.nom, !!s.sid, s.nom)}</div>
     </div>
     ${s.rot ? `<div class="marcador ${s.rot.portada ? 'amb-cob' : ''}">${s.rot.portada ? `<span class="cob-fila">${IMG(s.rot.portada)}</span>` : ''}<div><p class="cita">Ara estudies ${esc(s.rot.titol)}.</p><p>${esc(s.rot.art)}</p></div></div>` : ''}
     ${blocTres(s.tres, s.n, 'segell', s.nom)}
@@ -693,7 +694,7 @@ function pintaArxiu() {
   const filtra = ll => ll.filter(x => (!fl || fl.ids.has(x.id)) && (!f || x.cerca.includes(f)));
   const fs = ss.map(s => ({ ...s, files: filtra(s.files), ...(s.tambe ? { tambe: filtra(s.tambe) } : {}) }));
   const n = fs.reduce((a, s) => a + s.files.length, 0);
-  $('#arxiuCompte').textContent = f ? `${n} de ${tots} discos` : clau === 'segell' ? `${ss.length} segells · ${tots} de ${R.comptes(db()).tots} discos tenen el segell posat` : (clau === 'tots' ? `${tots} discos, per artista` : `${tots} ${tots === 1 ? 'disc' : 'discos'}`);
+  $('#arxiuCompte').textContent = f ? `${n} de ${tots} discos` : clau === 'segell' ? `${ss.filter(s => !s.estat).length} segells · ${tots} de ${R.comptes(db()).tots} discos tenen el segell posat` : (clau === 'tots' ? `${tots} discos, per artista` : `${tots} ${tots === 1 ? 'disc' : 'discos'}`);
   // Per Segell (ACT-1136): el nom obre la fitxa del segell; ★, si és preferent.
   const cap2 = s => clau === 'segell' ? `<button class="porta" data-fitxasegell="${esc(s.clau)}">${esc(s.titol)}</button>${s.pref ? ' ★' : ''}${s.files.length ? ' ' + s.files.length : ' · cap disc encara'}` : esc(titol(s)) + compte(s);
   const titol = s => clau === 'canal' ? nomCanal(s.clau) : clau === 'nota' ? `${s.titol} ★` : s.titol;
@@ -827,6 +828,7 @@ function fullTriaPila(edId) {
 function pintaAfinacio() {
   const caixa = $('#afinacio'); if (!caixa) return;
   const { marcats, resta } = F.llistaAfinacio(db()), n = marcats.length + resta.length;
+  const sg = $('#afiSegells'); sg.innerHTML = SA.html(db(), estat.maxSegells || SA.PAS, { esc, inicials, img: IMG, escoltes: escoltesTxt });
   $('#afiCompte').textContent = n ? `${n} discos · ${marcats.length} per afinar` : '';
   const fila = x => `<button class="ar-fila afi-fila" data-fitxa="${x.id}">
       <span class="hcob">${esc(inicials(x.art))}${x.portada ? IMG(x.portada) : ''}</span>
@@ -835,7 +837,7 @@ function pintaAfinacio() {
       <span class="m">${x.durada_total}′</span></button>`;
   caixa.innerHTML = n ? marcats.map(fila).join('') + resta.map(fila).join('')
     : '<p class="subtitol" style="margin:14px 0 0">Res per afinar: tots els discos tenen gènere, i cap no és marcat.</p>';
-  I.omple(caixa);
+  I.omple(caixa); I.omple(sg);
 }
 // Sense cap portada encara, les inicials del nom, com les files de l'Historial.
 const mosaic = (refs, nom = '') => refs.length
@@ -2333,23 +2335,23 @@ function fullAfegeixSegell() {
 // ACT-836 (d): el desplegable porta només els Segells Preferents; «Un altre» escriu un segell qualsevol només en aquesta
 // edició, i la casella «i fes-lo preferent» a més el crea a segell_preferent (entra a dalt). Consequència acceptada: un segell
 // no preferent pot quedar escrit de dues maneres en discos diferents sense avís.
-function fullSegellFitxa(id) {
+function fullSegellFitxa(id, delLlista = false) {   // delLlista: s'ha obert des de L'Afinació i, en desar, s'hi queda (obra XXXVII)
   const sg = SG.segellDe(db(), id) || '', prefs = SG.nomsPreferents(db());
   const altres = SG.altresSegells(db()), casa = prefs.find(n => E.norm(n) === E.norm(sg)), seu = casa || altres.find(n => E.norm(n) === E.norm(sg));   // obra XXXII: també els que no són preferents
   obreFull(`<h3>Segell</h3>
     <p>El de l'edició. Mai el posa la màquina per deducció: tu, o la tasca de Bandcamp quan la pàgina és la d'un segell.</p>
     <label class="camp"><span>Segell</span><select id="selSegFitxa">
-      <option value=""${!sg ? ' selected' : ''}>cap</option>
-      ${[...prefs, ...altres].map(n => `<option value="${esc(n)}"${n === seu ? ' selected' : ''}>${esc(n)}</option>`).join('')}
+      <option value=""${!sg ? ' selected' : ''}>— falta —</option>
+      ${[...prefs, ...altres, ...SG.ESTATS].map(n => `<option value="${esc(n)}"${n === seu || n === sg ? ' selected' : ''}>${esc(n)}</option>`).join('')}
       <option value="__altre">Un altre…</option></select></label>
     <div id="segAltre" hidden>
       <label class="camp"><span>Un altre</span><input id="inSegFitxa" type="text" autocomplete="off" value=""></label></div>
-    <div id="segPref"${sg && !casa ? '' : ' hidden'}>
+    <div id="segPref"${sg && !casa && !SG.esEstat(sg) ? '' : ' hidden'}>
       <label class="camp" style="display:flex;gap:8px;align-items:center"><input id="chkSegPref" type="checkbox"><span>i fes-lo preferent <small>entra a dalt de Segells Preferents</small></span></label>
     </div>
-    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desasegellfitxa="${id}">Desa'l</button></div>`);
-  $('#selSegFitxa').onchange = e => { const a = e.target.value === '__altre'; $('#segAltre').hidden = !a; $('#segPref').hidden = !a && (!e.target.value || prefs.includes(e.target.value)); if (a) setTimeout(() => $('#inSegFitxa')?.focus(), 30); };
-  tornaA(id);
+    <div class="barra-accions" style="position:static;padding:0"><button class="bt principal" data-desasegellfitxa="${id}"${delLlista ? ' data-dellista="1"' : ''}>Desa'l</button></div>`);
+  $('#selSegFitxa').onchange = e => { const a = e.target.value === '__altre'; $('#segAltre').hidden = !a; $('#segPref').hidden = !a && (!e.target.value || prefs.includes(e.target.value) || SG.esEstat(e.target.value)); if (a) setTimeout(() => $('#inSegFitxa')?.focus(), 30); };
+  if (!delLlista) tornaA(id);
 }
 
 function fullAfegeixArtista() {
@@ -3129,11 +3131,13 @@ document.addEventListener('click', e => {
   if (d.seglogo) { $('#inLogo')?.click(); return; }
   if (d.segtreulogo) { tancaFull(); fes(SG.posaLogo(+d.segtreulogo, null), 'Logo tret'); return; }
   if (d.segtreu) { tancaFull(); fes(SG.treuSegell(+d.segtreu), 'Segell tret de Segells Preferents'); return; }
-  if (d.segellfitxa) { fullSegellFitxa(+d.segellfitxa); return; }
+  if (d.posasegell) { const i = d.posasegell.indexOf('|'), n = d.posasegell.slice(i + 1); fes(SG.canviaSegell(+d.posasegell.slice(0, i), n), 'Segell: ' + n); return; }   // obra XXXVII
+  if (d.messegells) { estat.maxSegells = (estat.maxSegells || SA.PAS) + SA.PAS; pintaAfinacio(); return; }
+  if (d.segellfitxa) { fullSegellFitxa(+d.segellfitxa, !!d.dellista); return; }
   if (d.desasegellfitxa) { const id = +d.desasegellfitxa, v = $('#selSegFitxa').value, altre = v === '__altre';
     const n = altre ? $('#inSegFitxa').value.trim() : v, fesPref = !!n && !$('#segPref').hidden && $('#chkSegPref').checked;
     fes(db => { SG.canviaSegell(id, n)(db); if (fesPref) SG.afegeixSegell(n)(db); },
-      n ? `Segell: ${n}${fesPref ? ' · afegit a Segells Preferents' : ''}` : 'Segell tret'); const x = rot(id); if (x) fullFitxa(x); return; }
+      n ? `Segell: ${n}${fesPref ? ' · afegit a Segells Preferents' : ''}` : 'Segell tret'); if (d.dellista) { tancaFull(); return; } const x = rot(id); if (x) fullFitxa(x); return; }
   if (d.desaartista) { const n = $('#inNom').value.trim(); if (!n) { avisa('Cal un nom.'); return; }
     tancaFull(); fes(D.afegeixPreferent(n), r => r.jaHiEra ? n + ' ja hi era.' : n + ' afegit a Artistes Preferents'); return; }
   if (t.id === 'btOrdena') {
@@ -3390,6 +3394,7 @@ async function despresDeConnectar() {
   // Obra XXXII: la integral de Gould, un sol cop.
   if (GG.calGould(db())) await fes(GG.ajustaGould, 'La caixa de Gould ja és a l\'arxiu: les French Suites en són el disc 48.', { desfes: false, auto: true });
   if (GG.calPortadaGould(db())) await fes(GG.ajustaPortadaGould, 'La portada del Mozart és al disc 49, i la caixa de Gould té la seva.', { desfes: false, auto: true });   // obra XXXIII (ACT-1134)
+  if (SA.calProjekt(db())) await fes(SA.ajustaProjekt, '«Projekt Records» ara es diu «Projekt», com a MusicBrainz.', { desfes: false, auto: true });   // obra XXXVII
   if (DC.calFundes(db())) await fes(DC.ajustaFundes, n => `Gould: ${n} portades de discos que ja has escoltat. Les altres sortiran quan els obris.`, { desfes: false, auto: true });   // obra XXXVI
   if (J.calLongTrax(db())) await fes(J.ajustaLongTrax, 'Long Trax 2,5: ja reconeix les seves cançons.', { desfes: false, auto: true });
   if (!D.ajustFet(db())) {   // (amb l'arxiu d'abans del 30-10; ja aplicat, no torna a passar)
@@ -3408,7 +3413,7 @@ async function despresDeConnectar() {
       <ul class="fitxa-dades">${fets.map(f => `<li><span>${esc(f)}</span></li>`).join('')}</ul>
       <p>Si alguna cosa no quadra, «Desfés» a l'avís ho torna tot enrere.</p>`);
   }
-  sondes();
+  sondes().then(buscaSegells);
   bustia();
   CR.sincronitza();   // obra XIV: la Cara B, casos i respostes (ACT-1049)
   copiaAuto();
@@ -3448,6 +3453,12 @@ async function bustia() {
 const PROVATS = 'tria-sonda-provats-2', SETMANA = 7 * 864e5;   // -2: la cerca millorada del 30-10 torna a provar-ho tot
 function provats() { try { return JSON.parse(localStorage.getItem(PROVATS) || '{}'); } catch { return {}; } }
 function apunta(clau) { const p = provats(); p[clau] = Date.now(); try { localStorage.setItem(PROVATS, JSON.stringify(p)); } catch {} }
+// Obra XXXVII: el segell que MusicBrainz diu de cada edició que no en té, com a proposta. Després de la sonda, que també li pregunta.
+let buscantSegells = false;
+async function buscaSegells() {
+  if (buscantSegells || !navigator.onLine || !A.estat.db) return; buscantSegells = true;
+  try { await SA.busca(db(), lot => fes(SA.desaPropostes(lot), null, { desfes: false, auto: true })); } finally { buscantSegells = false; }
+}
 let sondant = false;
 async function sondes() {
   if (sondant || !navigator.onLine) return; sondant = true;
